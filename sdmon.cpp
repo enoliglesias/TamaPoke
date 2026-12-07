@@ -346,6 +346,7 @@ void SdMon::unload() {
 //   LS\n                                   -> listado de /mons
 //   SDINFO\n                               -> espacio, y si la tarjeta se lee o se puede formatear
 //   SDFORMAT\n                             -> formatea una tarjeta que no monta; si ya se lee, ERR
+//   BAUD <rate>\n                          -> "OK" y cambia la velocidad del puerto serie
 // Usar con tools/send_sd.py
 // ---------------------------------------------------------------------------
 
@@ -398,6 +399,25 @@ bool sdSerialCommand(const String &line) {
     if (remaining != 0) SpriteFS.remove(path);
     sdDirty = (remaining == 0);
     Serial.println(remaining == 0 ? "DONE" : "ERR");
+    return true;
+  } else if (line.startsWith("BAUD ")) {
+    // On boards whose Serial is a real UART behind a USB bridge (the P4 Knob's
+    // CH343), 41 MB of sprites take about an hour at 115200. Over USB CDC the
+    // rate means nothing, so it is accepted and ignored. A reboot goes back to
+    // 115200.
+    static const uint32_t kRates[] = {115200, 230400, 460800, 921600, 1500000, 2000000};
+    uint32_t baud = line.substring(5).toInt();
+    bool known = false;
+    for (uint32_t r : kRates) known = known || (r == baud);
+    if (!known) {
+      Serial.println("ERR");
+      return true;
+    }
+    Serial.println("OK");
+#if !ARDUINO_USB_CDC_ON_BOOT
+    Serial.flush();
+    Serial.updateBaudRate(baud);
+#endif
     return true;
   } else if (line == "SDINFO") {  // diagnostico remoto de "no me reconoce la SD"
 #if BOARD_AMOLED_175C

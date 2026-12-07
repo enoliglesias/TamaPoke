@@ -265,9 +265,12 @@ once before the first flash. Waveshare publishes the demo as
 `firmware/ESP32-P4-Knob-Touch-AMOLED-1.75_FactoryOnly_*.bin` in the examples
 repo, to restore it.
 
-Sprites stay on the microSD card, as on the original 1.75. `tools/send_sd.py`
-works over the CH343 at 115200 baud, which is slow for the whole pack; copying
-`tools/sdcard/` to the card on a computer is faster.
+Sprites stay on the microSD card, as on the original 1.75. Serial goes through
+the CH343 at 115200 baud, so the whole pack (41 MB) would take about an hour:
+`tools/send_sd.py --port <port> --baud 921600` first sends `BAUD 921600`, which
+switches the board's UART until the next reboot, and loads it in about
+9 minutes (76 KB/s). Copying `tools/sdcard/mons/` to the card on a computer
+also works.
 
 ## File-by-file changes
 
@@ -279,7 +282,8 @@ works over the CH343 at 115200 baud, which is slow for the whole pack; copying
 | `TamaPoke.ino` | P4 display objects. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
 | `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. |
-| `sdmon.cpp` | `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. |
+| `sdmon.cpp` | `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). |
+| `tools/send_sd.py` | `--baud`: sends `BAUD` (retrying while the board boots, since opening the port resets it) and goes back to 115200 at the end. |
 | `nettime.cpp` / `bttime.cpp` | Behind `HAS_WIFI` / `HAS_BT`, with stubs that answer `ERR` to the serial commands. |
 | `trainingcapture.*` | Gated by `HAS_LOCK_CONTROLS`. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |

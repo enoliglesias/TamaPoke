@@ -4,6 +4,8 @@
   python3 tools/send_sd.py                  # envia tools/sdcard/mons/*.bin
   python3 tools/send_sd.py --port /dev/cu.usbmodem101
   python3 tools/send_sd.py --ls             # lista lo que hay en la SD
+  python3 tools/send_sd.py --port COM5 --baud 921600
+      # boards with a USB-UART bridge (ESP32-P4 Knob): 115200 takes about an hour
 """
 import argparse
 import glob
@@ -31,10 +33,29 @@ def wait_line(ser, expect, timeout=10):
             return False
     return False
 
+def set_baud(ser, baud, timeout=15):
+    """Asks the board for another serial rate (BAUD command) and follows it.
+
+    Retries for `timeout` seconds: opening the port can reset the board, and it
+    ignores commands until it has booted. Returns False if it never answers OK.
+    """
+    end = time.time() + timeout
+    while time.time() < end:
+        ser.reset_input_buffer()
+        ser.write(f"BAUD {baud}\n".encode())
+        if wait_line(ser, 'OK', 2):
+            time.sleep(0.05)  # the board switches once "OK" has left its UART
+            ser.baudrate = baud
+            ser.reset_input_buffer()
+            return True
+    return False
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port')
     ap.add_argument('--ls', action='store_true')
+    ap.add_argument('--baud', type=int, default=115200,
+                    help='transfer rate (BAUD command); 921600 on the ESP32-P4 Knob')
     args = ap.parse_args()
 
     port = args.port or find_port()
@@ -43,6 +64,17 @@ def main():
     time.sleep(1.5)
     ser.reset_input_buffer()
 
+    if args.baud != 115200:
+        if not set_baud(ser, args.baud):
+            sys.exit(f"the board did not accept BAUD {args.baud} (firmware too old?)")
+        print(f"baud {args.baud}")
+    try:
+        send(ser, args)
+    finally:
+        if args.baud != 115200:
+            set_baud(ser, 115200, timeout=5)
+
+def send(ser, args):
     if args.ls:
         ser.write(b'LS\n')
         wait_line(ser, 'DONE', 5)

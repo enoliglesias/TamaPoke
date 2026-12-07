@@ -275,7 +275,8 @@ libraries can't drive), the knob, the vibration motor and light sleep.
 **Flashing replaces Waveshare's factory demo**; it's in their repo as
 `firmware/ESP32-P4-Knob-Touch-AMOLED-1.75_FactoryOnly_*.bin`. The web installer
 only carries the S3 build, so flash the P4 with the commands above and load the
-sprites with `tools/send_sd.py` (below) or by copying the `tools/sdcard/mons/`
+sprites with `tools/send_sd.py --port <port> --baud 921600` (about 9 minutes;
+at the default 115200 it takes an hour) or by copying the `tools/sdcard/mons/`
 folder to the root of a FAT32 card. Details in [`PORTING.md`](PORTING.md).
 
 ### Easiest install: the web installer
@@ -518,7 +519,7 @@ What the firmware does to save power (the policy is in `power.h`, covered by `te
 runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio test) ·
 `REG` (Pokédex) · `EGGS` (simulate 20 eggs) · `GAL` (gallery) · `CAREDAY` ·
 `TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
-`LS` / `PUT` (SD files).
+`LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 
