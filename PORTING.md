@@ -279,13 +279,16 @@ also works.
 | `board.h` | `BOARD_P4_KNOB_175` block (pins, capabilities). New capability macros with defaults that keep the other boards as they were: `HAS_LOCK_CONTROLS` (= `BOARD_AMOLED_175C` unless a board sets it), `HAS_WIFI`, `HAS_BT`, `HAS_LIGHT_SLEEP` (all 1). |
 | `pin_config.h` | The S3 Waveshare block also skips `BOARD_P4_KNOB_175`. |
 | `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with two frame buffers, CO5300 init. It is the output of the usual full-frame `Arduino_Canvas`, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. |
-| `TamaPoke.ino` | P4 display objects. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
+| `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration pill and the haptic events (`hapticEvents`). The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
 | `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. |
 | `sdmon.cpp` | `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). |
 | `tools/send_sd.py` | `--baud`: sends `BAUD` (retrying while the board boots, since opening the port resets it) and goes back to 115200 at the end. |
 | `nettime.cpp` / `bttime.cpp` | Behind `HAS_WIFI` / `HAS_BT`, with stubs that answer `ERR` to the serial commands. |
 | `trainingcapture.*` | Gated by `HAS_LOCK_CONTROLS`. |
+| `knob.h` / `knob.cpp` | **New.** Knob decoder: an interrupt per edge and a task that counts a detent once its switch has held low for 2 ms (Waveshare's `knob_service.c`). The loop takes the steps with `knobTakeSteps()`. |
+| `haptic.h` / `haptic.cpp` | **New.** Vibration patterns on an `esp_timer`, levels 0-3 saved as `vib`, and the system-timer guard (below). Empty inline versions when `HAS_HAPTIC` is 0. |
+| `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
 | `.github/workflows/ci.yml` | `firmware-p4` job: the P4 build on core 3.3.12, separate from the S3 builds pinned to 3.3.10. |
 
@@ -306,7 +309,19 @@ DISPON/SLPOUT go through the DBI command channel while the video keeps running.
   and are compiled out. Waveshare's `KnobWireless` archive only exposes a scan
   and an A2DP sink. The clock comes from the PCF85063 and the clock screen.
 - **Light sleep.** It would stop the DSI video stream; the loop just waits.
-- The knob, the vibration motor and the IMU are not used.
+- The IMU is not used.
+
+## Knob and vibration motor
+
+The knob has two switches, CW on GPIO 20 and CCW on GPIO 21, each pulled low
+once per detent (5 ms or more, detents at least 12 ms apart). The motor is on a
+DRV8837: IN1 (22) high spins it, both high brakes it.
+
+A spinning motor disturbs this board enough that the SYSTIMER counters now and
+then jump back by seconds, and the interrupt watchdog then resets the chip
+(Waveshare's finding). While a pattern plays and for 200 ms after, a GPTimer
+checks the counters every 500 us and puts back one that went backwards, as
+Waveshare's `haptic_service.c` does. `haptic:` lines on Serial report each repair.
 
 ## Tested on hardware
 
@@ -315,6 +330,7 @@ orientation, touch position, PMU and RTC detection, and microSD mount.
 
 ## Remaining checks (on hardware)
 
+- Knob direction and feel of the clicks; vibration patterns and levels.
 - ES8389 sound and level.
 - `SDFORMAT`.
 - PWR triple-press lock: panel sleep and wake over DSI; BOOT mute.

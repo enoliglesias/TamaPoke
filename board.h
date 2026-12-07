@@ -245,6 +245,14 @@
 #define HAS_BT 0
 // Light sleep would stop the DSI video stream that refreshes the panel.
 #define HAS_LIGHT_SLEEP 0
+// Rotary knob: one switch per direction, closed once per detent (knob.cpp)
+#define HAS_KNOB 1
+#define KNOB_CW_PIN 20
+#define KNOB_CCW_PIN 21
+// Vibration motor on a DRV8837 (haptic.cpp)
+#define HAS_HAPTIC 1
+#define HAPTIC_IN1_PIN 22
+#define HAPTIC_IN2_PIN 23
 #define BOARD_NAME "ESP32-P4-Knob-Touch-AMOLED-1.75"
 #endif
 
@@ -276,4 +284,12 @@
 // Light sleep on battery with the screen off (power.h)
 #ifndef HAS_LIGHT_SLEEP
 #define HAS_LIGHT_SLEEP 1
+#endif
+
+// Rotary knob (knob.h) and vibration motor (haptic.h); only the P4 Knob has them
+#ifndef HAS_KNOB
+#define HAS_KNOB 0
+#endif
+#ifndef HAS_HAPTIC
+#define HAS_HAPTIC 0
 #endif

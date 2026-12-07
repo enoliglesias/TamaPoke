@@ -37,8 +37,8 @@ progression, battery (AXP2101) and PWR button, anti-burn-in dimming,
 **starter choice on first run**, and a one-click **web installer** (S3 only).
 
 On the P4 knob board, display, touch, PMU, RTC and microSD are tested on
-hardware; Wi-Fi/Bluetooth time sync, the knob and the vibration motor are not
-supported yet.
+hardware, and the knob and the vibration motor are used (see its section);
+Wi-Fi/Bluetooth time sync is not supported yet.
 
 Pending: wild encounters / battle (designed, not implemented), 3D case, soak
 test. See **Roadmap**.
@@ -271,7 +271,24 @@ Serial (flashing, sprites over USB, commands) goes through the board's CH343
 USB-UART bridge at 115200. Controls are
 those of the 1.75C: triple-PWR pocket lock, BOOT mute. Not supported yet: Wi-Fi
 and Bluetooth time sync (the radios sit on an ESP32 co-processor the Arduino
-libraries can't drive), the knob, the vibration motor and light sleep.
+libraries can't drive), the IMU and light sleep.
+
+**Knob.** It has no push switch, so a tap confirms what it highlights:
+- Food menu, starter choice and Pokédex grid: turning moves a highlight (the
+  Pokédex turns its pages on its own); a tap anywhere off the items picks the
+  highlighted one, and a tap on an item still picks that item. Without turning,
+  everything works as on the other boards.
+- Pokédex detail: previous / next number. Stat card: its four pages.
+- Clock: turning changes the highlighted field; tap the hours or the minutes to
+  choose which one.
+- Ball minigame: turning moves your Pokémon, and the ball bounces off its head;
+  tapping the ball still works.
+
+**Vibration** (strong, medium, light or off: the pill with a phone on the clock
+screen): a click per knob detent, a heartbeat when you pet it, a knock on each
+egg tap, a shake when it hatches, a tremor that grows through the evolution, a
+bump on each ball hit, and a buzz when it gets hungry, can evolve or is about to
+run away, also with the screen off and at night.
 **Flashing replaces Waveshare's factory demo**; it's in their repo as
 `firmware/ESP32-P4-Knob-Touch-AMOLED-1.75_FactoryOnly_*.bin`. The web installer
 only carries the S3 build, so flash the P4 with the commands above and load the
@@ -519,7 +536,9 @@ What the firmware does to save power (the policy is in `power.h`, covered by `te
 runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio test) ·
 `REG` (Pokédex) · `EGGS` (simulate 20 eggs) · `GAL` (gallery) · `CAREDAY` ·
 `TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
-`LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot).
+`LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot) ·
+`SHOT` (the screen as raw RGB565; `tools/shot.py --port <port> out.png` saves a PNG) · `TAP <x> <y>` /
+`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 

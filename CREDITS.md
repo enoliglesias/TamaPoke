@@ -36,7 +36,7 @@ Huge thanks to that whole community for an enormous amount of work.
 | XPowersLib (AXP2101 PMU) | [Lewis He / lewisxhe](https://github.com/lewisxhe/XPowersLib) |
 | U8g2 (CJK font data only) | [olikraus](https://github.com/olikraus/u8g2) |
 | Board and pinout | [Waveshare ESP32-S3-Touch-AMOLED-1.75](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75) |
-| P4 Knob pinout, CO5300 MIPI-DSI bring-up and ES8389 init (Apache-2.0; the ES8389 values come from Espressif's esp_codec_dev) | [Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 examples](https://github.com/waveshareteam/ESP32-P4-Knob-Touch-AMOLED-1.75) |
+| P4 Knob pinout, CO5300 MIPI-DSI bring-up, ES8389 init, knob decoding and the vibration motor's drive and system-timer guard (Apache-2.0; the ES8389 values come from Espressif's esp_codec_dev) | [Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 examples](https://github.com/waveshareteam/ESP32-P4-Knob-Touch-AMOLED-1.75) |
 | Web installer | [ESP Web Tools](https://esphome.github.io/esp-web-tools/) (Nabu Casa) |
 
 TamaPoke's own code (firmware and tools) is original work.

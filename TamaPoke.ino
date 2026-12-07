@@ -56,7 +56,18 @@
 #include "bootbutton.h"
 #include "screenlock.h"
 #include "trainingcapture.h"
+#include "knob.h"
+#include "haptic.h"
 #include <Preferences.h>
+
+// Types used in function signatures go here: the Arduino builder inserts its
+// generated prototypes before the first function, ahead of later definitions.
+// Where the knob acts: the screen on show, or nothing (locked, dialogs, keyboard...)
+enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME };
+// One pill of the settings row (clock screen); w = 0 when the board has no such setting
+#define PILL_H 30
+enum SettingPill : uint8_t { PILL_SND, PILL_VIB, PILL_BRI, PILL_LANG, PILL_COUNT };
+struct PillRect { int16_t x, y, w; };
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
@@ -226,6 +237,14 @@ uint16_t sackHits = 0;
 float sackShake = 0;
 uint8_t sackGain = 0;
 bool sackNewHi = false;
+
+// Knob (P4 Knob). knobSel is the highlight a detent moves on the screen on show,
+// -1 until the knob is first used there, so touch-only play looks as before:
+// food 0-3, starter row 0-2, Pokedex number 1-151 (0 and up = shown).
+int16_t knobSel = -1;
+uint8_t clockField = 0;  // clock screen: the knob changes 0 the hours, 1 the minutes
+bool gameKnob = false;   // minigame: the knob moved the pet, so it stops chasing the ball
+int knobInjected = 0;    // detents from the KNOB serial command (tests without hands)
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -718,6 +737,8 @@ void setup() {
   startBootTimeSync();  // background: Wi-Fi NTP, else the paired phone over BLE
 
   audioBegin();  // ES8311 + I2S + amplificador (suena un jingle de arranque)
+  hapticBegin();
+  knobBegin();
 
 #if HAS_LOCK_CONTROLS
   pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
@@ -764,18 +785,26 @@ void loop() {
   // (incluye el caso de cumplir al despertar). canEvolveNow es false durmiendo.
   static bool wasEvoReady = false;
   bool evoReady = pet.wantEvolveButton();
-  if (evoReady && !wasEvoReady) sfxPlay(SFX_MEDAL);
+  if (evoReady && !wasEvoReady) {
+    sfxPlay(SFX_MEDAL);
+    hapticPlay(HFX_ALERT_EVOLVE);
+  }
   wasEvoReady = evoReady;
   // aviso sombrio cuando el bicho esta a punto de escaparse por abandono
   static bool wasRunReady = false;
   bool runReady = pet.canRunawayNow();
-  if (runReady && !wasRunReady) sfxPlay(SFX_DENY);
+  if (runReady && !wasRunReady) {
+    sfxPlay(SFX_DENY);
+    hapticPlay(HFX_ALERT_RUNAWAY);
+  }
   wasRunReady = runReady;
+  hapticEvents(now);
 
 #if HAS_LOCK_CONTROLS
   pollPwrButton();  // lock input before handling touch/BOOT in this pass
 #endif
   handleTouch();
+  handleKnob();
   handleSerial();
 #if HAS_LOCK_CONTROLS
   pollBootButton();
@@ -968,6 +997,86 @@ void idleWait(PowerCtx c) {
   delay(idleDelayMs(c));
 }
 
+// Vibration that follows the pet: the hunger alert, the hatch, and a tremor that
+// grows through the evolution animation. Alerts fire once, when the state starts,
+// with the screen on or off; the evolve and runaway alerts sit with their sounds.
+void hapticEvents(uint32_t now) {
+  static bool hungry = false;
+  if (pet.isEgg() || pet.ceremony) {
+    hungry = false;
+  } else if (!hungry && pet.fullness < 30) {
+    hungry = true;
+    hapticPlay(HFX_ALERT_HUNGRY);
+  } else if (hungry && pet.fullness >= 40) {
+    hungry = false;  // re-armed once it has eaten, so a stat hovering at 30 buzzes once
+  }
+
+  static int8_t wasEgg = -1;
+  bool egg = pet.isEgg();
+  if (wasEgg == 1 && !egg) hapticPlay(HFX_HATCH);
+  wasEgg = egg;
+
+  static uint32_t nextPulse = 0;
+  static bool flashed = false;
+  if (pet.evolving()) {
+    float t = pet.evolveT();
+    if (t > 0.9f) {
+      if (!flashed) hapticPulse(320);  // with the flash that reveals the new form
+      flashed = true;
+    } else if ((int32_t)(now - nextPulse) >= 0) {
+      uint16_t on = 25 + (uint16_t)(60 * t);           // longer kicks...
+      nextPulse = now + on + 300 - (uint32_t)(240 * t);  // ...ever closer together
+      hapticPulse(on);
+    }
+  } else {
+    flashed = false;
+    nextPulse = now;
+  }
+}
+
+void onTap(int16_t x, int16_t y);
+void onSwipe(int dir);
+void onSwipeV(int dir);
+
+// Test commands for the knob, touch and screen without hands on the board:
+// KNOB <n> turns n detents, TAP <x> <y> taps, SWIPE L|R|U|D swipes, SHOT sends the
+// frame (tools/shot.py), VIB <0-3> sets the vibration, BUZZ <n> plays effect n.
+static bool uiSerialCommand(const String &line) {
+  if (line.startsWith("KNOB ")) {
+    knobInjected += line.substring(5).toInt();
+  } else if (line.startsWith("TAP ")) {
+    int sp = line.indexOf(' ', 4);
+    if (sp < 0) { Serial.println("ERR"); return true; }
+    wakeUI();
+    onTap(line.substring(4, sp).toInt(), line.substring(sp + 1).toInt());
+  } else if (line.startsWith("SWIPE ")) {
+    char d = line.charAt(6);
+    wakeUI();
+    if (d == 'L') onSwipe(-1);
+    else if (d == 'R') onSwipe(1);
+    else if (d == 'U') onSwipeV(-1);
+    else if (d == 'D') onSwipeV(1);
+    else { Serial.println("ERR"); return true; }
+  } else if (line == "SHOT") {
+    // raw RGB565 of the canvas as last drawn; at 115200 it takes ~40 s, so
+    // tools/shot.py raises the rate with BAUD first
+    uint16_t *fb = gfx->getFramebuffer();
+    if (!fb) { Serial.println("ERR"); return true; }
+    Serial.printf("SHOT %d %d\n", LCD_WIDTH, LCD_HEIGHT);
+    Serial.write((const uint8_t *)fb, (size_t)LCD_WIDTH * LCD_HEIGHT * sizeof(uint16_t));
+    Serial.println();
+  } else if (line.startsWith("VIB ")) {
+    hapticSetLevel(line.substring(4).toInt());
+    Serial.printf("vib=%u\n", hapticLevel());
+  } else if (line.startsWith("BUZZ ")) {
+    hapticPlay((HapticFx)line.substring(5).toInt());
+  } else {
+    return false;
+  }
+  Serial.println("DONE");
+  return true;
+}
+
 // ---------- consola serie (provision de SD + depuracion) ----------
 
 void handleSerial() {
@@ -997,6 +1106,7 @@ void handleSerial() {
     pairingFeedback = false;
   }
   if (btSerialCommand(line)) return;
+  if (uiSerialCommand(line)) return;
 
   if (line == "HATCH") {
     pet.eggTap(); pet.eggTap(); pet.eggTap();
@@ -1185,6 +1295,99 @@ void drainTrainingTouch() {
 #endif
 
 // el toque se resuelve al LEVANTAR el dedo para distinguir tap de deslizar
+static KnobCtx knobCtx() {
+  if (screenIsLocked() || screenOff) return KC_NONE;
+  if (pet.awaitingStarter()) return KC_STARTER;
+  if (galleryOpen) return KC_GALLERY;
+  if (gameOpen) return gameOverUntil ? KC_NONE : KC_GAME;
+  if (sackOpen || kbOpen) return KC_NONE;
+  if (clockOpen) return KC_CLOCK;
+  if (cardOpen) return KC_CARD;
+  if (pet.ceremony || choiceKind || confirmUntil) return KC_NONE;
+  return feedMenuUntil ? KC_FEED : KC_NONE;
+}
+
+// Moves a highlight over n items and stops at both ends. The first detent only
+// shows it: on the first item turning clockwise, on the last one the other way;
+// the detents after it, if they came together, move it.
+static int16_t knobMove(int16_t sel, int steps, int16_t n) {
+  if (sel < 0) {
+    sel = steps > 0 ? 0 : n - 1;
+    steps -= steps > 0 ? 1 : -1;
+  }
+  int v = sel + steps;
+  return v < 0 ? 0 : (v >= n ? n - 1 : v);
+}
+
+void handleKnob() {
+  int steps = knobTakeSteps() + knobInjected;
+  knobInjected = 0;
+  KnobCtx ctx = knobCtx();
+  static KnobCtx lastCtx = KC_NONE;
+  if (ctx != lastCtx) {  // a new screen starts with no highlight
+    lastCtx = ctx;
+    knobSel = -1;
+    clockField = 0;
+    gameKnob = false;
+  }
+  // the knob task clicks each detent at once, on the screens where it moves something
+  knobSetTicks(ctx != KC_NONE && ctx != KC_GAME && dimStage == 0);
+  if (!steps || ctx == KC_NONE) return;
+  if (dimStage > 0) {  // like a touch, the first turn on a dimmed screen only wakes it
+    wakeUI();
+    return;
+  }
+  wakeUI();
+  switch (ctx) {
+    case KC_STARTER:
+      knobSel = knobMove(knobSel, steps, 3);
+      break;
+    case KC_FEED:
+      knobSel = knobMove(knobSel, steps, 4);
+      feedMenuUntil = millis() + 6000;  // turning keeps the menu open
+      break;
+    case KC_CARD: {
+      int p = (int)cardPage + steps;
+      cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
+      break;
+    }
+    case KC_GALLERY:
+      if (galleryDetail) {  // detail: previous / next Pokedex number
+        int d = galleryDetail + steps;
+        d = d < 1 ? 1 : (d > 151 ? 151 : d);
+        if (d != galleryDetail) {
+          galleryDetail = d;
+          galleryPmd.load(d, pet.isShinyRegistered(d));
+        }
+        knobSel = galleryDetail;
+      } else {  // grid: the highlight walks the numbers and turns the pages
+        if (knobSel < 1) {  // first detent: shown on this page's first or last number
+          int first = galleryPage * 16 + 1;
+          knobSel = steps > 0 ? first : min(first + 15, 151);
+          steps -= steps > 0 ? 1 : -1;
+        }
+        int d = knobSel + steps;
+        knobSel = d < 1 ? 1 : (d > 151 ? 151 : d);
+        galleryPage = (knobSel - 1) / 16;
+        galleryDirty = true;
+      }
+      break;
+    case KC_CLOCK:
+      if (clockField == 0) clockH = ((clockH + steps) % 24 + 24) % 24;
+      else clockM = ((clockM + steps) % 60 + 60) % 60;
+      if (knobSel < 0) knobSel = 0;  // show which field turns
+      break;
+    case KC_GAME:
+      gameKnob = true;
+      gamePetX += steps * 22;
+      if (gamePetX < CX - 150) gamePetX = CX - 150;
+      if (gamePetX > CX + 150) gamePetX = CX + 150;
+      break;
+    case KC_NONE:
+      break;
+  }
+}
+
 void handleTouch() {
   if (screenIsLocked()) return;  // no touch I2C transactions or actions while locked
 #if HAS_LOCK_CONTROLS
@@ -1361,13 +1564,15 @@ void onSwipe(int dir) {
 void onTap(int16_t x, int16_t y) {
   // Serial.printf("TOUCH %d %d\n", x, y);  // diagnostico (silenciado: satura el log)
   if (pet.awaitingStarter()) {  // primera partida: elegir inicial
+    int pick = -1;
     for (int i = 0; i < 3; i++) {
       int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-      if (x >= 70 + UI_DX && x <= 396 + UI_DX && y >= ry && y <= ry + STARTER_ROW_H) {
-        pet.chooseStarter(STARTER_DEX[i]);
-        sfxPlay(SFX_TAP);
-        break;
-      }
+      if (x >= 70 + UI_DX && x <= 396 + UI_DX && y >= ry && y <= ry + STARTER_ROW_H) pick = i;
+    }
+    if (pick < 0) pick = knobSel;  // a tap off the rows confirms the knob's highlight
+    if (pick >= 0) {
+      pet.chooseStarter(STARTER_DEX[pick]);
+      sfxPlay(SFX_TAP);
     }
     return;
   }
@@ -1419,8 +1624,12 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (feedMenuUntil) {       // selector de comida
-    if (timeLeft(feedMenuUntil) && y >= 288 && y <= 352 && x >= 101 + UI_DX && x < 365 + UI_DX) {
-      int item = (x - 101 - UI_DX) / 66;
+    int item = -1;
+    if (timeLeft(feedMenuUntil)) {
+      if (y >= 288 && y <= 352 && x >= 101 + UI_DX && x < 365 + UI_DX) item = (x - 101 - UI_DX) / 66;
+      else item = knobSel;  // a tap off the menu confirms the knob's highlight (none: closes it)
+    }
+    if (item >= 0) {
       if (item == 3) pet.feedCandy();
       else pet.feedBerry(item);
       sfxPlay(SFX_EAT);
@@ -1431,6 +1640,7 @@ void onTap(int16_t x, int16_t y) {
   if (pet.isEgg()) {
     pet.eggTap();
     sfxPlay(SFX_TAP);
+    hapticPlay(HFX_EGG_CRACK);  // the hatch, if this tap opened it, follows from the loop
     return;
   }
   // boton de evolucion: abre el dialogo evolucionar/mantener
@@ -1466,7 +1676,10 @@ void onTap(int16_t x, int16_t y) {
   if (inPetZone(x, y)) {
     Serial.println("PET");
     pet.caress();
-    if (!pet.sleeping) sfxPlay(SFX_HEART);
+    if (!pet.sleeping) {
+      sfxPlay(SFX_HEART);
+      hapticPlay(HFX_HEART);
+    }
   }
 }
 
@@ -1597,6 +1810,17 @@ static inline void fillBackdrop(uint16_t colour) {
 #endif
 }
 
+// The knob's highlight: a pale orange backing with a gold edge. Called twice,
+// with `under` before the box's content is drawn and again after it, so the
+// backing sits behind the content and the edge on top.
+static void drawKnobFocus(int x, int y, int w, int h, int r, bool under) {
+  if (under) {
+    gfx->fillRoundRect(x, y, w, h, r, lerp565(UI_BAR_WARN, UI_WHITE, 5, 8));
+  } else {
+    for (int k = 0; k < 2; k++) gfx->drawRoundRect(x + k, y + k, w - 2 * k, h - 2 * k, r, UI_BAR_WARN);
+  }
+}
+
 void renderStarterSelect() {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
@@ -1610,6 +1834,7 @@ void renderStarterSelect() {
     const DexEntry &de = DEX_TBL[d];
     int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
     gfx->fillRoundRect(70 + UI_DX, ry, 326, STARTER_ROW_H, 14, lerp565(de.accent, UI_WHITE, 6, 8));
+    if (knobSel == i) drawKnobFocus(70 + UI_DX, ry, 326, STARTER_ROW_H, 14, true);
     gfx->drawRoundRect(70 + UI_DX, ry, 326, STARTER_ROW_H, 14, de.accent);
     const uint8_t *th = thumbs.get(d);     // miniatura del inicial (si la SD esta lista)
     if (th) drawThumb(th, 76 + UI_DX, ry - 5, 3, false);
@@ -1617,6 +1842,7 @@ void renderStarterSelect() {
     setSize(3);
     setCur(178 + UI_DX, ry + 24);
     printT(dexName(d));
+    if (knobSel == i) drawKnobFocus(70 + UI_DX, ry, 326, STARTER_ROW_H, 14, false);
   }
   flushUI();
 }
@@ -1756,11 +1982,14 @@ static uint32_t screenKey() {
   uint32_t h = 2166136261u;
   h = mixKey(h, pet.awaitingStarter() ? 1 : kbOpen ? 2 : clockOpen ? 3 : 4 + cardPage);
   h = mixKey(h, sdEpoch);
+  h = mixKey(h, (uint32_t)(knobSel + 1));
   if (kbOpen) {
     h = mixKey(h, nameLen);
     for (int i = 0; i < nameLen; i++) h = mixKey(h, (uint8_t)nameBuf[i]);
   } else if (clockOpen) {
     h = mixKey(h, clockH * 60 + clockM);
+    h = mixKey(h, clockField);
+    h = mixKey(h, hapticLevel());
     h = mixKey(h, audioEnabled());
     h = mixKey(h, audioVolume());
     h = mixKey(h, userDim);
@@ -1900,10 +2129,13 @@ bool render() {
     } else {
       gfx->fillRoundRect(101 + UI_DX, 288, 264, 64, 14, UI_WHITE);
       gfx->drawRoundRect(101 + UI_DX, 288, 264, 64, 14, inkColor());
+      int fx = 104 + UI_DX + knobSel * 66;  // the knob's highlight, one 66 px cell per item
+      if (knobSel >= 0) drawKnobFocus(fx, 291, 60, 58, 10, true);
       drawMap(SPR_ICON_FOOD, 16, 110 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_BERRY_B, 16, 176 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_BERRY_G, 16, 242 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_CANDY, 16, 308 + UI_DX, 296, 3, false);
+      if (knobSel >= 0) drawKnobFocus(fx, 291, 60, 58, 10, false);
     }
   }
 
@@ -1946,6 +2178,8 @@ bool render() {
 
 // ---------- minijuego: toques con la pokeball ----------
 
+void gameHit(float dx);
+
 void startGame() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
   gameOpen = true;
@@ -1955,6 +2189,7 @@ void startGame() {
   gameNewHi = false;
   hitTime = 0;
   gamePetX = CX;
+  gameKnob = false;
   lastGameStep = millis();
   respawnBall();
 }
@@ -1981,18 +2216,44 @@ void gameTap(int16_t x, int16_t y) {
     gameOpen = false;
     return;
   }
-  if (hitBall) {  // toque a la bola!
-    gameScore++;
-    sfxPlay(SFX_PLAY);
-    // golpe mas suave: impulso moderado que crece poco a poco con la puntuacion
-    float lift = 6.6f + (gameScore > 16 ? 3.5f : gameScore * 0.22f);
-    ballVY = -lift;
-    ballVX += dx * 0.12f;
-    if (ballVX > 6.5f) ballVX = 6.5f;
-    if (ballVX < -6.5f) ballVX = -6.5f;
-    hitX = ballX;
-    hitY = ballY;
-    hitTime = millis();
+  if (hitBall) gameHit(dx);  // toque a la bola!
+}
+
+// a hit from a tap or from the pet's head; dx is how far off-centre it struck
+void gameHit(float dx) {
+  gameScore++;
+  sfxPlay(SFX_PLAY);
+  hapticPlay(HFX_TAP);
+  // golpe mas suave: impulso moderado que crece poco a poco con la puntuacion
+  float lift = 6.6f + (gameScore > 16 ? 3.5f : gameScore * 0.22f);
+  ballVY = -lift;
+  ballVX += dx * 0.12f;
+  if (ballVX > 6.5f) ballVX = 6.5f;
+  if (ballVX < -6.5f) ballVX = -6.5f;
+  hitX = ballX;
+  hitY = ballY;
+  hitTime = millis();
+}
+
+#define GAME_GROUND 394  // los pies del bicho en el minijuego
+#define BALL_R 24        // la pokeball se dibuja de 48x48
+
+// Top and half width of the pet's head in the minigame, from the idle frame and
+// the same scale drawPmdActM() picks (at most 3 here).
+static void gameHead(int &top, int &half) {
+  top = GAME_GROUND - 100;
+  half = 40;
+  if (pmd.loaded) {
+    const PmdAct &a = pmd.acts[PMD_IDLE];
+    if (!a.frames || !a.h) return;
+    int s = 170 / a.h;
+    s = s < 2 ? 2 : (s > 3 ? 3 : s);
+    top = GAME_GROUND - (a.base ? a.base : a.h) * s;
+    half = a.w * s * 3 / 8;  // the sprite canvas has air on both sides
+  } else if (mon.loaded) {
+    int s = (mon.h * 2 > 130) ? 1 : 2;
+    top = GAME_GROUND - mon.h * s;
+    half = mon.w * s * 3 / 8;
   }
 }
 
@@ -2026,6 +2287,16 @@ void stepGame() {
     ballX = CX + nx * 205;
     ballY = CY + ny * 205;
   }
+  // knob mode: the ball bounces off the pet's head instead of needing a tap
+  if (gameKnob && ballVY > 0) {
+    int top, half;
+    gameHead(top, half);
+    float off = ballX - gamePetX;
+    if (ballY + BALL_R >= top && ballY < top + 30 && fabsf(off) < half + BALL_R / 2) {
+      ballY = top - BALL_R;
+      gameHit(off);
+    }
+  }
   if (ballY > 384) {  // al suelo
     if (++gameMisses >= 3) {
       gameNewHi = (gameScore > pet.gameHi);
@@ -2036,11 +2307,13 @@ void stepGame() {
       respawnBall();
     }
   }
-  // el bicho la sigue por abajo
-  float chase = (ballX - gamePetX) * 0.12f;
-  if (chase > 7) chase = 7;
-  if (chase < -7) chase = -7;
-  gamePetX += chase * k;
+  // el bicho la sigue por abajo, salvo que lo lleve la rueda
+  if (!gameKnob) {
+    float chase = (ballX - gamePetX) * 0.12f;
+    if (chase > 7) chase = 7;
+    if (chase < -7) chase = -7;
+    gamePetX += chase * k;
+  }
 }
 
 // ---------- saco de entrenamiento (entrena la fuerza) ----------
@@ -2354,24 +2627,41 @@ void drawClockBtn(int x, int y, const char *l) {
   printT(l);
 }
 
-// pildoras de idioma centradas en y; rellena la activa
-#define LANG_PILL_Y 296
-#define LANG_PILL_H 30
-#define LANG_PILL_X (336 + UI_DX)          // pildora de idioma (cicla LANG_COUNT al tocar)
-#define LANG_PILL_W 96
-#define SND_PILL_X (34 + UI_DX)          // pildora de sonido (cicla alto, medio, bajo y apagado)
-#define SND_PILL_W 96
-#define BRI_PILL_X (183 + UI_DX)         // pildora de brillo, centrada (cicla los niveles al tocar)
-#define BRI_PILL_W 100
+// Settings row: sound, vibration (boards with a motor), brightness and language.
+// Each pill cycles its value when tapped.
+static PillRect settingsPill(uint8_t i) {
+#if HAS_HAPTIC
+  return { (int16_t)(CX - 202 + i * 104), 296, 92 };  // four narrower pills in the same row
+#else
+  static const PillRect R[PILL_COUNT] = { {34 + UI_DX, 296, 96}, {0, 0, 0}, {183 + UI_DX, 296, 100}, {336 + UI_DX, 296, 96} };
+  return R[i];
+#endif
+}
+static bool inPill(const PillRect &p, int16_t x, int16_t y) {
+  return p.w && x >= p.x && x < p.x + p.w && y >= p.y && y <= p.y + PILL_H;
+}
 static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "NL" };
 
 // tres barras crecientes (brillo, volumen); las `lit` primeras van rellenas
-static void drawLevelBars(int x, int lit) {
+static void drawLevelBars(int x, int pillY, int lit) {
   for (int i = 0; i < 3; i++) {
-    int bh = 8 + i * 5, bx = x + i * 14, by = LANG_PILL_Y + LANG_PILL_H - 6 - bh;
+    int bh = 8 + i * 5, bx = x + i * 14, by = pillY + PILL_H - 6 - bh;
     if (i < lit) gfx->fillRect(bx, by, 9, bh, UI_BAR_OK);
     gfx->drawRect(bx, by, 9, bh, UI_INK);
   }
+}
+
+// X de 3 px de grueso: sonido o vibracion apagados
+static void drawOffMark(int xx, int sy) {
+  for (int d = -1; d <= 1; d++) {
+    gfx->drawLine(xx - 7 + d, sy - 7, xx + 7 + d, sy + 7, UI_BAR_BAD);
+    gfx->drawLine(xx - 7 + d, sy + 7, xx + 7 + d, sy - 7, UI_BAR_BAD);
+  }
+}
+
+static void drawPillFrame(const PillRect &p) {
+  gfx->fillRoundRect(p.x, p.y, p.w, PILL_H, 8, UI_WHITE);
+  gfx->drawRoundRect(p.x, p.y, p.w, PILL_H, 8, UI_INK);
 }
 
 void renderClock() {
@@ -2383,11 +2673,16 @@ void renderClock() {
   setCur(centerX(T(S_SET_TIME), 3), 44);
   printT(T(S_SET_TIME));
 
+  // the knob turns the highlighted field; a tap on the digits picks the field
+  int fx = clockField == 0 ? CX - 113 : CX + 13;
+  if (knobSel >= 0) drawKnobFocus(fx, 100, 100, 72, 12, true);
   char t[8];
   snprintf(t, sizeof(t), "%02d:%02d", clockH, clockM);
+  gfx->setTextColor(UI_INK);
   setSize(7);
   setCur(CX - 105, 108);
   printT(t);
+  if (knobSel >= 0) drawKnobFocus(fx, 100, 100, 72, 12, false);
 
   drawClockBtn(104 + UI_DX, 190, "-");  // hora -
   drawClockBtn(170 + UI_DX, 190, "+");  // hora +
@@ -2400,47 +2695,59 @@ void renderClock() {
   setCur(276 + UI_DX, 256);
   printT(T(S_MIN));
 
-  // sonido (izquierda de la fila): un altavoz y tres barras con el volumen, o una X si esta apagado
-  gfx->fillRoundRect(SND_PILL_X, LANG_PILL_Y, SND_PILL_W, LANG_PILL_H, 8, UI_WHITE);
-  gfx->drawRoundRect(SND_PILL_X, LANG_PILL_Y, SND_PILL_W, LANG_PILL_H, 8, UI_INK);
+  // sonido: un altavoz y tres barras con el volumen, o una X si esta apagado
   {
-    int sx = SND_PILL_X + 18, sy = LANG_PILL_Y + LANG_PILL_H / 2;
+    PillRect p = settingsPill(PILL_SND);
+    drawPillFrame(p);
+    int sx = p.x + 18, sy = p.y + PILL_H / 2;
     gfx->fillRect(sx, sy - 4, 5, 8, UI_INK);                           // cuerpo del altavoz
     gfx->fillTriangle(sx + 4, sy, sx + 12, sy - 9, sx + 12, sy + 9, UI_INK);  // bocina
-    if (audioEnabled()) {
-      drawLevelBars(SND_PILL_X + 46, VOL_LEVELS - audioVolume());
-    } else {
-      int xx = SND_PILL_X + 58;
-      for (int d = -1; d <= 1; d++) {  // X de 3 px de grueso
-        gfx->drawLine(xx - 7 + d, sy - 7, xx + 7 + d, sy + 7, UI_BAR_BAD);
-        gfx->drawLine(xx - 7 + d, sy + 7, xx + 7 + d, sy - 7, UI_BAR_BAD);
-      }
-    }
+    if (audioEnabled()) drawLevelBars(p.x + p.w - 50, p.y, VOL_LEVELS - audioVolume());
+    else drawOffMark(p.x + p.w - 38, sy);
   }
 
-  // nivel de brillo (centro de la fila): un sol y tres barras, las encendidas son el nivel
-  gfx->fillRoundRect(BRI_PILL_X, LANG_PILL_Y, BRI_PILL_W, LANG_PILL_H, 8, UI_WHITE);
-  gfx->drawRoundRect(BRI_PILL_X, LANG_PILL_Y, BRI_PILL_W, LANG_PILL_H, 8, UI_INK);
+#if HAS_HAPTIC
+  // vibracion: un movil con ondas a los lados y tres barras con la fuerza, o una X
   {
-    int sx = BRI_PILL_X + 26, sy = LANG_PILL_Y + LANG_PILL_H / 2;
+    PillRect p = settingsPill(PILL_VIB);
+    drawPillFrame(p);
+    int vx = p.x + 16, sy = p.y + PILL_H / 2;
+    gfx->drawRoundRect(vx, sy - 9, 11, 18, 3, UI_INK);
+    gfx->fillRect(vx + 4, sy + 5, 3, 2, UI_INK);
+    gfx->drawLine(vx - 4, sy - 4, vx - 4, sy + 4, UI_INK);
+    gfx->drawLine(vx - 7, sy - 2, vx - 7, sy + 2, UI_INK);
+    gfx->drawLine(vx + 14, sy - 4, vx + 14, sy + 4, UI_INK);
+    gfx->drawLine(vx + 17, sy - 2, vx + 17, sy + 2, UI_INK);
+    if (hapticLevel()) drawLevelBars(p.x + p.w - 50, p.y, hapticLevel());
+    else drawOffMark(p.x + p.w - 38, sy);
+  }
+#endif
+
+  // nivel de brillo: un sol y tres barras, las encendidas son el nivel
+  {
+    PillRect p = settingsPill(PILL_BRI);
+    drawPillFrame(p);
+    int sx = p.x + 26, sy = p.y + PILL_H / 2;
     gfx->fillCircle(sx, sy, 5, UI_INK);
     static const int8_t RAY[8][2] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1} };
     for (int i = 0; i < 8; i++) {
       int k = i < 4 ? 8 : 6, e = i < 4 ? 11 : 9;  // las diagonales algo mas cortas
       gfx->drawLine(sx + RAY[i][0] * k, sy + RAY[i][1] * k, sx + RAY[i][0] * e, sy + RAY[i][1] * e, UI_INK);
     }
-    drawLevelBars(BRI_PILL_X + 52, BRIGHT_LEVELS - userDim);
+    drawLevelBars(p.x + p.w - 48, p.y, BRIGHT_LEVELS - userDim);
   }
 
-  // selector de idioma: una pildora que cicla los 6 idiomas al tocar
-  gfx->fillRoundRect(LANG_PILL_X, LANG_PILL_Y, LANG_PILL_W, LANG_PILL_H, 8, UI_WHITE);
-  gfx->drawRoundRect(LANG_PILL_X, LANG_PILL_Y, LANG_PILL_W, LANG_PILL_H, 8, UI_INK);
-  char lp[10];
-  snprintf(lp, sizeof(lp), "%s >", LANG_CODES[gLang]);
-  gfx->setTextColor(UI_INK);
-  setSize(2);
-  setCur(LANG_PILL_X + (LANG_PILL_W - textW(lp, 2)) / 2, LANG_PILL_Y + 8);
-  printT(lp);
+  // selector de idioma: una pildora que cicla los idiomas al tocar
+  {
+    PillRect p = settingsPill(PILL_LANG);
+    drawPillFrame(p);
+    char lp[10];
+    snprintf(lp, sizeof(lp), "%s >", LANG_CODES[gLang]);
+    gfx->setTextColor(UI_INK);
+    setSize(2);
+    setCur(p.x + (p.w - textW(lp, 2)) / 2, p.y + 8);
+    printT(lp);
+  }
 
   gfx->fillRoundRect(133 + UI_DX, 340, 200, 48, 14, UI_BAR_OK);
   gfx->setTextColor(UI_BG_DAY);
@@ -2463,6 +2770,13 @@ void renderClock() {
 }
 
 void clockTap(int16_t x, int16_t y) {
+#if HAS_KNOB
+  if (y >= 100 && y <= 172 && x >= CX - 113 && x <= CX + 113) {  // las cifras: campo de la rueda
+    clockField = x < CX ? 0 : 1;
+    if (knobSel < 0) knobSel = 0;
+    return;
+  }
+#endif
   if (y >= 190 && y <= 248) {  // fila de botones +/-
     if (x >= 104 + UI_DX && x < 162 + UI_DX) clockH = (clockH + 23) % 24;
     else if (x >= 170 + UI_DX && x < 228 + UI_DX) clockH = (clockH + 1) % 24;
@@ -2470,34 +2784,38 @@ void clockTap(int16_t x, int16_t y) {
     else if (x >= 318 + UI_DX && x < 376 + UI_DX) clockM = (clockM + 1) % 60;
     return;
   }
-  if (y >= LANG_PILL_Y && y <= LANG_PILL_Y + LANG_PILL_H) {
-    if (x >= SND_PILL_X && x < SND_PILL_X + SND_PILL_W) {  // cicla sonido: alto, medio, bajo, apagado
-      if (!audioEnabled()) {
-        audioSetVolume(0);
-        audioSetEnabled(true);
-      } else if (audioVolume() + 1 < VOL_LEVELS) {
-        audioSetVolume(audioVolume() + 1);
-      } else {
-        audioSetEnabled(false);
-      }
-      if (audioEnabled()) sfxPlay(SFX_TAP);    // se oye el nivel nuevo
-      return;
+  if (inPill(settingsPill(PILL_SND), x, y)) {  // cicla sonido: alto, medio, bajo, apagado
+    if (!audioEnabled()) {
+      audioSetVolume(0);
+      audioSetEnabled(true);
+    } else if (audioVolume() + 1 < VOL_LEVELS) {
+      audioSetVolume(audioVolume() + 1);
+    } else {
+      audioSetEnabled(false);
     }
-    if (x >= BRI_PILL_X && x < BRI_PILL_X + BRI_PILL_W) {  // cicla brillo: alto, medio, bajo
-      userDim = (userDim + 1) % BRIGHT_LEVELS;
-      Preferences p;
-      p.begin("tamapoke", false);
-      p.putUChar("bri", userDim);
-      p.end();
-      sfxPlay(SFX_TAP);
-      return;
-    }
-    if (x >= LANG_PILL_X && x < LANG_PILL_X + LANG_PILL_W) {  // cicla idioma
-      setLang((Lang)((gLang + 1) % LANG_COUNT));
-      applyLangFont();  // la fuente cambia con el idioma
-      sfxPlay(SFX_TAP);
-      return;
-    }
+    if (audioEnabled()) sfxPlay(SFX_TAP);    // se oye el nivel nuevo
+    return;
+  }
+  if (inPill(settingsPill(PILL_VIB), x, y)) {  // cicla vibracion: fuerte, media, suave, apagada
+    uint8_t lv = hapticLevel();
+    hapticSetLevel(lv == 0 ? HAPTIC_LEVELS - 1 : lv - 1);
+    hapticPlay(HFX_HEART);                   // se nota la fuerza nueva
+    return;
+  }
+  if (inPill(settingsPill(PILL_BRI), x, y)) {  // cicla brillo: alto, medio, bajo
+    userDim = (userDim + 1) % BRIGHT_LEVELS;
+    Preferences p;
+    p.begin("tamapoke", false);
+    p.putUChar("bri", userDim);
+    p.end();
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (inPill(settingsPill(PILL_LANG), x, y)) {  // cicla idioma
+    setLang((Lang)((gLang + 1) % LANG_COUNT));
+    applyLangFont();  // la fuente cambia con el idioma
+    sfxPlay(SFX_TAP);
+    return;
   }
   if (y >= 340 && y <= 388 && x >= 133 + UI_DX && x <= 333 + UI_DX) { applyClock(); return; }
 }
@@ -2886,6 +3204,7 @@ void renderGallery() {
       int16_t dex = galleryPage * 16 + r * 4 + c + 1;
       if (dex > 151) break;
       int x = GAL_X + c * GAL_CELL, y = GAL_Y + r * GAL_CELL;
+      if (dex == knobSel) drawKnobFocus(x + 3, y + 3, GAL_CELL - 6, GAL_CELL - 6, 10, true);
       const uint8_t *t = thumbs.get(dex);
       if (t) {
         drawThumb(t, x, y, 2, !pet.isRegistered(dex));
@@ -2903,6 +3222,7 @@ void renderGallery() {
         setCur(x + 24, y + 32);
         printT(num);
       }
+      if (dex == knobSel) drawKnobFocus(x + 3, y + 3, GAL_CELL - 6, GAL_CELL - 6, 10, false);
     }
   }
   // puntos de pagina
@@ -2926,11 +3246,14 @@ void galleryTap(int16_t x, int16_t y) {
     return;
   }
   // mismo motivo que en el teclado: filtrar antes de dividir
-  if (x < GAL_X || y < GAL_Y) return;
-  int c = (x - GAL_X) / GAL_CELL, r = (y - GAL_Y) / GAL_CELL;
-  if (c > 3 || r > 3) return;
-  int16_t dex = galleryPage * 16 + r * 4 + c + 1;
-  if (dex > 151) return;
+  int16_t dex = 0;
+  if (x >= GAL_X && y >= GAL_Y) {
+    int c = (x - GAL_X) / GAL_CELL, r = (y - GAL_Y) / GAL_CELL;
+    if (c <= 3 && r <= 3) dex = galleryPage * 16 + r * 4 + c + 1;
+  }
+  if (dex == 0) dex = knobSel;  // a tap off the grid confirms the knob's highlight
+  if (dex < 1 || dex > 151) return;
+  if (knobSel >= 1) knobSel = dex;  // back on the grid, the highlight is where you were
   galleryDetail = dex;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));
 }
