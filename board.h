@@ -261,6 +261,8 @@
 #define HAS_HAPTIC 1
 #define HAPTIC_IN1_PIN 22
 #define HAPTIC_IN2_PIN 23
+// Particles at the pet's key moments (fx.cpp)
+#define HAS_PARTICLES 1
 #define BOARD_NAME "ESP32-P4-Knob-Touch-AMOLED-1.75"
 #endif
 
@@ -300,4 +302,7 @@
 #endif
 #ifndef HAS_HAPTIC
 #define HAS_HAPTIC 0
+#endif
+#ifndef HAS_PARTICLES
+#define HAS_PARTICLES 0
 #endif

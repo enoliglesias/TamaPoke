@@ -289,6 +289,7 @@ also works.
 | `trainingcapture.*` | Gated by `HAS_LOCK_CONTROLS`. |
 | `knob.h` / `knob.cpp` | **New.** Knob decoder: an interrupt per edge and a task that counts a detent once its switch has held low for 2 ms (Waveshare's `knob_service.c`). The loop takes the steps with `knobTakeSteps()`. |
 | `haptic.h` / `haptic.cpp` | **New.** Vibration patterns on an `esp_timer`, levels 0-3 saved as `vib`, and the system-timer guard (below). Empty inline versions when `HAS_HAPTIC` is 0. |
+| `fx.h` / `fx.cpp` | **New.** Particles at the pet's key moments (below). Empty inline versions when `HAS_PARTICLES` is 0. |
 | `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
 | `.github/workflows/ci.yml` | `firmware-p4` job: the P4 build on core 3.3.12, separate from the S3 builds pinned to 3.3.10. |
@@ -325,6 +326,17 @@ side of a gallery detail, the one under the knob's highlight in the grid, and th
 next form once the pet can evolve. Receiving files over serial (`PUT`) or
 formatting the card empties the cache. Boards that do not set
 `SPRITE_CACHE_BYTES` read from the card as before.
+
+## Particles
+
+`fx.cpp` keeps a pool of 96 particles that `fxDraw()` moves and draws once per
+frame, over the pet and under the bottom panel. They are four-point sparkles that
+twinkle, pixel hearts and spinning shell shards. `fxEvents()` in the sketch sends
+them out: a stream of hearts while the pet likes something (instead of the fixed
+heart), shards on each tap on the egg and a burst at the hatch, and through an
+evolution sparkles drawn in towards the pet that burst out with the new form.
+Streams only run on the main screen. The serial command `FX <n>` plays one over
+the scene without touching the pet (0 hearts, 1 egg crack, 2 hatch, 3 evolution).
 
 ## What is not supported yet
 

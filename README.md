@@ -538,7 +538,7 @@ runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio tes
 `TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
 `LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot) ·
 `SHOT` (the screen as raw RGB565; `tools/shot.py --port <port> out.png` saves a PNG) · `TAP <x> <y>` /
-`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n).
+`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 

@@ -58,6 +58,7 @@
 #include "trainingcapture.h"
 #include "knob.h"
 #include "haptic.h"
+#include "fx.h"
 #include <Preferences.h>
 
 // Types used in function signatures go here: the Arduino builder inserts its
@@ -807,6 +808,7 @@ void loop() {
   }
   wasRunReady = runReady;
   hapticEvents(now);
+  fxEvents(now);
 
 #if HAS_LOCK_CONTROLS
   pollPwrButton();  // lock input before handling touch/BOOT in this pass
@@ -1042,6 +1044,41 @@ void hapticEvents(uint32_t now) {
   }
 }
 
+// Particles at the pet's key moments (fx.h): the shell flying apart at the hatch,
+// a stream of hearts while it likes something, and sparkles that gather in through
+// an evolution and burst out with the new form. Streams only run on the main screen.
+void fxEvents(uint32_t now) {
+#if HAS_PARTICLES
+  static int8_t wasEgg = -1;
+  const bool egg = pet.isEgg();
+  if (wasEgg == 1 && !egg) fxBurst(FX_HATCH, CX, PET_CY, now);
+  wasEgg = egg;
+
+  const bool onScene = !screenOff && !pet.awaitingStarter() && !pet.ceremony && !galleryOpen &&
+                       !gameOpen && !sackOpen && !kbOpen && !clockOpen && !cardOpen;
+  static uint32_t nextEmit = 0;
+  static bool burst = false;
+  if (pet.evolving()) {
+    const float t = pet.evolveT();
+    if (t > 0.9f) {
+      if (!burst) fxBurst(FX_EVOLVE_BURST, CX, PET_GROUND - 96, now);
+      burst = true;
+    } else if (onScene && (int32_t)(now - nextEmit) >= 0) {
+      fxBurst(FX_EVOLVE_GATHER, CX, PET_GROUND - 96, now);
+      nextEmit = now + 140 - (uint32_t)(80 * t);  // thicker towards the reveal
+    }
+  } else {
+    burst = false;
+    if (onScene && !egg && pet.showHeart() && (int32_t)(now - nextEmit) >= 0) {
+      fxBurst(FX_HEART, (int)beh.x, PET_GROUND - 170, now);
+      nextEmit = now + 320;
+    }
+  }
+#else
+  (void)now;
+#endif
+}
+
 void onTap(int16_t x, int16_t y);
 void onSwipe(int dir);
 void onSwipeV(int dir);
@@ -1082,6 +1119,25 @@ static bool uiSerialCommand(const String &line) {
     Serial.printf("vib=%u\n", hapticLevel());
   } else if (line.startsWith("BUZZ ")) {
     hapticPlay((HapticFx)line.substring(5).toInt());
+  } else if (line.startsWith("FX ")) {
+    // plays a particle effect over the scene, without touching the pet:
+    // 0 hearts, 1 egg crack, 2 hatch, 3 evolution
+    uint32_t now = millis();
+    int fx = line.substring(3).toInt();
+    wakeUI();
+    if (fx == 0) {
+      for (int i = 0; i < 8; i++) fxBurst(FX_HEART, CX, PET_GROUND - 150, now + i * 250);
+    } else if (fx == 1) {
+      fxBurst(FX_EGG_CRACK, CX, PET_CY, now);
+    } else if (fx == 2) {
+      fxBurst(FX_HATCH, CX, PET_CY, now);
+    } else if (fx == 3) {
+      for (int i = 0; i < 16; i++) fxBurst(FX_EVOLVE_GATHER, CX, PET_GROUND - 96, now + i * 100);
+      fxBurst(FX_EVOLVE_BURST, CX, PET_GROUND - 96, now + 1700);
+    } else {
+      Serial.println("ERR");
+      return true;
+    }
   } else {
     return false;
   }
@@ -1655,6 +1711,7 @@ void onTap(int16_t x, int16_t y) {
     pet.eggTap();
     sfxPlay(SFX_TAP);
     hapticPlay(HFX_EGG_CRACK);  // the hatch, if this tap opened it, follows from the loop
+    fxBurst(FX_EGG_CRACK, CX, PET_CY, millis());
     return;
   }
   // boton de evolucion: abre el dialogo evolucionar/mantener
@@ -2095,6 +2152,7 @@ bool render() {
       for (auto &c : CRACK1) gfx->fillRect(x + c[0] * s, y + c[1] * s, s, s, INK_K);
     if (pet.eggCracks() >= 2)
       for (auto &c : CRACK2) gfx->fillRect(x + c[0] * s, y + c[1] * s, s, s, INK_K);
+    fxDraw(millis(), PET_GROUND);
     if (pet.eggRarity() >= R_RARO) {
       const char *rar = (pet.eggRarity() == R_LEGENDARIO) ? T(S_EGG_LEGEND) : T(S_EGG_RARE);
       gfx->setTextColor(pet.eggRarity() == R_LEGENDARIO ? UI_BAR_WARN : 0x4C98);
@@ -2119,6 +2177,7 @@ bool render() {
     drawPet();
     drawBath();
     drawPoops();
+    fxDraw(millis(), PET_GROUND);
     // panel inferior: base limpia para barras y botones sobre el paisaje
     gfx->fillRect(0, 312, LCD_WIDTH, LCD_HEIGHT - 312, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     drawBars();
@@ -3482,6 +3541,7 @@ void drawEvolveFX(uint32_t now) {
   bool showOld = t < 0.9f && evoPmd.loaded && ((now / period) % 2) == 0;
   if (showOld) drawPmdActM(evoPmd, PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
   else drawPmdAct(PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
+#if !HAS_PARTICLES  // with particles, fxEvents() draws sparkles in towards the pet instead
   // chispas que salen disparadas
   for (int i = 0; i < 10; i++) {
     float a = i * (float)(PI / 5) + t * 4.0f;
@@ -3489,6 +3549,7 @@ void drawEvolveFX(uint32_t now) {
     int sx = cx + (int)(cosf(a) * d), sy = cy + (int)(sinf(a) * d);
     gfx->fillRect(sx - 2, sy - 2, 5, 5, (i & 1) ? C565(0xff, 0xe0, 0x70) : UI_WHITE);
   }
+#endif
   // fogonazo final antes de revelar la forma nueva
   if (t > 0.9f) gfx->fillCircle(cx, cy, (int)(300 * (t - 0.9f) / 0.1f), UI_WHITE);
 }
@@ -3734,7 +3795,9 @@ void drawPetPMD() {
 
   drawPmdAct(act, (int)beh.x, PET_GROUND, now - beh.t0, loop || act == PMD_IDLE, false, 5);
 
+#if !HAS_PARTICLES  // with particles, fxEvents() sends up a stream of hearts instead
   if (pet.showHeart()) drawMap(SPR_HEART, 32, (int)beh.x + 50, PET_GROUND - 190, 2, false);
+#endif
 }
 
 // sprite animado desde la SD: zoom entero por pixel, frames a su ritmo
