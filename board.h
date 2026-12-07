@@ -245,6 +245,14 @@
 #define HAS_BT 0
 // Light sleep would stop the DSI video stream that refreshes the panel.
 #define HAS_LIGHT_SLEEP 0
+// A frame takes ~12 ms to draw here and none to show (p4display.h), so the
+// screen runs at 30 fps in use instead of 10 (power.h).
+#define FRAME_MS_ACTIVE 33
+#define FRAME_MS_CALM 50
+#define FRAME_MS_GAME 33
+// Sprite files kept in PSRAM (sdmon.cpp): about 50 of the 32 MB, so the gallery
+// does not stop ~90 ms on the SD for each sprite the knob shows
+#define SPRITE_CACHE_BYTES (8UL * 1024 * 1024)
 // Rotary knob: one switch per direction, closed once per detent (knob.cpp)
 #define HAS_KNOB 1
 #define KNOB_CW_PIN 20

@@ -24,28 +24,202 @@ bool sdReady = false;
 bool sdDirty = false;
 SdThumbs thumbs;
 
-bool PmdMon::load(uint8_t dexNum, bool shiny) {
-  unload();
-  if (!sdReady) return false;
+// --- Sprite cache ---------------------------------------------------------------
+// PMD files read from the SD stay in PSRAM, the least recently used leaving first
+// once they pass SPRITE_CACHE_BYTES, so showing one again skips the SD read: 65-95
+// ms for one over the P4's 1-bit SDMMC, a stall on every detent of the knob in the
+// gallery. A low-priority task reads ahead the ones spritePrefetch() asks for. The
+// cache hands out copies, so evicting an entry never frees a sprite in use.
+#ifndef SPRITE_CACHE_BYTES
+#define SPRITE_CACHE_BYTES 0  // off unless the board sets a budget (board.h)
+#endif
 
-  char path[28];
-  snprintf(path, sizeof(path), "/mons/p%s%03u.bin", shiny ? "s" : "", dexNum);
+#if SPRITE_CACHE_BYTES
+#include <freertos/semphr.h>
+#include <freertos/queue.h>
+
+struct CachedSprite {
+  uint16_t key = 0;  // dex | shiny << 8; 0 = free slot
+  char path[20] = "";
+  uint8_t *data = nullptr;
+  uint32_t size = 0;
+  uint32_t used = 0;  // cacheTick_ at the last use
+};
+static const int kCacheSlots = 96;
+static CachedSprite cache_[kCacheSlots];
+static uint32_t cacheBytes_ = 0, cacheTick_ = 0, cacheGen_ = 0;
+static SemaphoreHandle_t cacheLock_ = nullptr;
+static QueueHandle_t prefetchQ_ = nullptr;
+
+static uint16_t cacheKey(uint8_t dex, bool shiny) { return dex | (shiny ? 0x100 : 0); }
+
+static CachedSprite *cacheFind(uint16_t key) {
+  for (CachedSprite &c : cache_)
+    if (c.key == key) return &c;
+  return nullptr;
+}
+
+static void cacheDrop(CachedSprite &c) {
+  free(c.data);
+  cacheBytes_ -= c.size;
+  c = CachedSprite();
+}
+
+// Takes ownership of `data` if it returns true. `gen` is cacheGen_ from before the
+// file was read: a clear since then means the file may have changed.
+static bool cacheAdopt(uint16_t key, const char *path, uint8_t *data, uint32_t size, uint32_t gen) {
+  if (!cacheLock_ || size > SPRITE_CACHE_BYTES / 4) return false;
+  xSemaphoreTake(cacheLock_, portMAX_DELAY);
+  bool ok = gen == cacheGen_ && !cacheFind(key);
+  while (ok) {
+    CachedSprite *freeSlot = nullptr, *oldest = nullptr;
+    for (CachedSprite &c : cache_) {
+      if (!c.key) { if (!freeSlot) freeSlot = &c; }
+      else if (!oldest || c.used < oldest->used) oldest = &c;
+    }
+    if (freeSlot && cacheBytes_ + size <= SPRITE_CACHE_BYTES) {
+      freeSlot->key = key;
+      snprintf(freeSlot->path, sizeof(freeSlot->path), "%s", path);
+      freeSlot->data = data;
+      freeSlot->size = size;
+      freeSlot->used = ++cacheTick_;
+      cacheBytes_ += size;
+      break;
+    }
+    if (!oldest) ok = false;
+    else cacheDrop(*oldest);
+  }
+  xSemaphoreGive(cacheLock_);
+  return ok;
+}
+
+// A copy of the cached file in a new PSRAM block, or false if it is not cached
+static bool cacheCopy(uint16_t key, uint8_t **data, uint32_t *size, char *path, size_t pathLen) {
+  if (!cacheLock_) return false;
+  xSemaphoreTake(cacheLock_, portMAX_DELAY);
+  CachedSprite *c = cacheFind(key);
+  uint8_t *copy = c ? (uint8_t *)ps_malloc(c->size) : nullptr;
+  if (copy) {
+    memcpy(copy, c->data, c->size);
+    *data = copy;
+    *size = c->size;
+    snprintf(path, pathLen, "%s", c->path);
+    c->used = ++cacheTick_;
+  }
+  xSemaphoreGive(cacheLock_);
+  return copy != nullptr;
+}
+
+static uint32_t cacheGeneration() {
+  if (!cacheLock_) return 0;
+  xSemaphoreTake(cacheLock_, portMAX_DELAY);
+  uint32_t g = cacheGen_;
+  xSemaphoreGive(cacheLock_);
+  return g;
+}
+#endif
+
+// Reads a PMD file (TPK2) into a new PSRAM block: the shiny one if asked and
+// present, else the normal one. `path` gets the file read.
+static bool readPmdFile(uint8_t dexNum, bool shiny, uint8_t **data, uint32_t *size, char *path, size_t pathLen) {
+  snprintf(path, pathLen, "/mons/p%s%03u.bin", shiny ? "s" : "", dexNum);
   File f = SpriteFS.open(path, FILE_READ);
   if (!f && shiny) {  // sin shiny PMD: usa el normal
-    snprintf(path, sizeof(path), "/mons/p%03u.bin", dexNum);
+    snprintf(path, pathLen, "/mons/p%03u.bin", dexNum);
     f = SpriteFS.open(path, FILE_READ);
   }
   if (!f) return false;
 
-  uint32_t size = f.size();
-  if (size < 7 || size > 3UL * 1024 * 1024) { f.close(); return false; }
-  blob = (uint8_t *)ps_malloc(size);
-  if (!blob || f.read(blob, size) != size || memcmp(blob, "TPK2", 4) != 0) {
-    if (blob) { free(blob); blob = nullptr; }
+  uint32_t sz = f.size();
+  if (sz < 7 || sz > 3UL * 1024 * 1024) { f.close(); return false; }
+  uint8_t *blob = (uint8_t *)ps_malloc(sz);
+  if (!blob || f.read(blob, sz) != sz || memcmp(blob, "TPK2", 4) != 0) {
+    free(blob);
     f.close();
     return false;
   }
   f.close();
+  *data = blob;
+  *size = sz;
+  return true;
+}
+
+#if SPRITE_CACHE_BYTES
+static void prefetchTask(void *) {
+  for (;;) {
+    uint16_t key;
+    if (xQueueReceive(prefetchQ_, &key, portMAX_DELAY) != pdTRUE || !sdReady) continue;
+    xSemaphoreTake(cacheLock_, portMAX_DELAY);
+    const bool cached = cacheFind(key) != nullptr;
+    const uint32_t gen = cacheGen_;
+    xSemaphoreGive(cacheLock_);
+    if (cached) continue;
+    uint8_t *blob = nullptr;
+    uint32_t size = 0;
+    char path[20];
+    if (!readPmdFile(key & 0xFF, key & 0x100, &blob, &size, path, sizeof(path))) continue;
+    if (!cacheAdopt(key, path, blob, size, gen)) free(blob);
+  }
+}
+
+static void spriteCacheBegin() {
+  if (cacheLock_) return;
+  cacheLock_ = xSemaphoreCreateMutex();
+  prefetchQ_ = xQueueCreate(6, sizeof(uint16_t));
+  if (!cacheLock_ || !prefetchQ_ ||
+      xTaskCreate(prefetchTask, "spritepf", 4096, nullptr, 1, nullptr) != pdPASS) {
+    Serial.println("sprite cache: unavailable");
+    if (prefetchQ_) vQueueDelete(prefetchQ_);
+    if (cacheLock_) vSemaphoreDelete(cacheLock_);
+    prefetchQ_ = nullptr;
+    cacheLock_ = nullptr;
+    return;
+  }
+  Serial.printf("sprite cache: %u KB in PSRAM\n", (unsigned)(SPRITE_CACHE_BYTES / 1024));
+}
+
+void spritePrefetch(uint8_t dexNum, bool shiny) {
+  if (!prefetchQ_ || dexNum < 1 || dexNum > 151) return;
+  uint16_t key = cacheKey(dexNum, shiny);
+  xQueueSend(prefetchQ_, &key, 0);  // queue full: the knob has moved on anyway
+}
+
+void spriteCacheClear() {
+  if (!cacheLock_) return;
+  xSemaphoreTake(cacheLock_, portMAX_DELAY);
+  for (CachedSprite &c : cache_)
+    if (c.key) cacheDrop(c);
+  cacheGen_++;
+  xSemaphoreGive(cacheLock_);
+}
+#else
+static void spriteCacheBegin() {}
+void spritePrefetch(uint8_t, bool) {}
+void spriteCacheClear() {}
+#endif
+
+bool PmdMon::load(uint8_t dexNum, bool shiny) {
+  unload();
+  if (!sdReady) return false;
+
+  char path[20];
+  uint32_t size = 0;
+  bool fromCache = false;
+#if SPRITE_CACHE_BYTES
+  const uint16_t key = cacheKey(dexNum, shiny);
+  fromCache = cacheCopy(key, &blob, &size, path, sizeof(path));
+  if (!fromCache) {
+    const uint32_t gen = cacheGeneration();
+    if (!readPmdFile(dexNum, shiny, &blob, &size, path, sizeof(path))) return false;
+    uint8_t *copy = (uint8_t *)ps_malloc(size);
+    if (copy) {
+      memcpy(copy, blob, size);
+      if (!cacheAdopt(key, path, copy, size, gen)) free(copy);
+    }
+  }
+#else
+  if (!readPmdFile(dexNum, shiny, &blob, &size, path, sizeof(path))) return false;
+#endif
 
   uint8_t nActs = blob[4];
   memcpy(&palCount, blob + 5, 2);
@@ -86,7 +260,7 @@ bool PmdMon::load(uint8_t dexNum, bool shiny) {
     a.base = base;
   }
   loaded = true;
-  Serial.printf("cargado %s (%u KB)\n", path, size / 1024);
+  Serial.printf("cargado %s (%u KB)%s\n", path, (unsigned)(size / 1024), fromCache ? " de cache" : "");
   return true;
 }
 
@@ -223,6 +397,7 @@ static bool sdFormat() {
 #endif
 
 bool sdBegin() {
+  spriteCacheBegin();
 #if BOARD_AMOLED_175C
   // Do not auto-format: a failed mount almost always means the LittleFS image
   // has not been flashed yet, and formatting would wipe a later write.
@@ -372,6 +547,7 @@ bool sdSerialCommand(const String &line) {
     // que quedo a medias lo alargaba en vez de reemplazarlo: quedaba un sprite
     // corrupto y mas grande que el original. Importa mas desde que el instalador
     // reanuda transferencias cortadas, porque reintenta justo los que fallaron.
+    spriteCacheClear();  // the cached copy of this file would outlive it
     if (SpriteFS.exists(path)) SpriteFS.remove(path);
     File f = SpriteFS.open(path, FILE_WRITE);
     if (!f) {
@@ -434,6 +610,7 @@ bool sdSerialCommand(const String &line) {
   } else if (line == "SDFORMAT") {  // formatea a FAT32 una tarjeta que no monta (la borra entera)
 #if SD_CAN_FORMAT
     if (!sdReady && sdFormat()) {
+      spriteCacheClear();
       sdDirty = true;
       Serial.println("DONE");
       return true;

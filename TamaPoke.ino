@@ -153,6 +153,8 @@ public:
 #include "p4display.h"
 P4Co5300Dsi *panel = new P4Co5300Dsi(LCD_WIDTH, LCD_HEIGHT);
 void displaySetBrightness(uint8_t v) { panel->setBrightness(v); }
+// Draws straight into the panel's buffers: no copy per frame (p4display.h)
+#define CANVAS_CLASS P4Canvas
 #else
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(
   LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
@@ -202,6 +204,11 @@ bool galleryOpen = false;
 bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
+// Reads the numbers next to a gallery detail ahead, for the knob to show at once
+static void prefetchAround(int dex) {
+  if (dex < 151) spritePrefetch(dex + 1, pet.isShinyRegistered(dex + 1));
+  if (dex > 1) spritePrefetch(dex - 1, pet.isShinyRegistered(dex - 1));
+}
 
 bool screenOff = false;       // original 1.75: single PWR; 1.75C: triple-press lock
 uint8_t userDim = 0;          // nivel de brillo de ajustes (power.h): 0 alto, 1 medio, 2 bajo
@@ -788,6 +795,7 @@ void loop() {
   if (evoReady && !wasEvoReady) {
     sfxPlay(SFX_MEDAL);
     hapticPlay(HFX_ALERT_EVOLVE);
+    spritePrefetch(DEX_TBL[pet.speciesId].evolvesTo, pet.shiny);  // ready when it evolves
   }
   wasEvoReady = evoReady;
   // aviso sombrio cuando el bicho esta a punto de escaparse por abandono
@@ -1060,7 +1068,11 @@ static bool uiSerialCommand(const String &line) {
   } else if (line == "SHOT") {
     // raw RGB565 of the canvas as last drawn; at 115200 it takes ~40 s, so
     // tools/shot.py raises the rate with BAUD first
+#if defined(BOARD_P4_KNOB_175)
+    uint16_t *fb = panel->shownBuffer();  // the canvas is already drawing the next frame
+#else
     uint16_t *fb = gfx->getFramebuffer();
+#endif
     if (!fb) { Serial.println("ERR"); return true; }
     Serial.printf("SHOT %d %d\n", LCD_WIDTH, LCD_HEIGHT);
     Serial.write((const uint8_t *)fb, (size_t)LCD_WIDTH * LCD_HEIGHT * sizeof(uint16_t));
@@ -1358,6 +1370,7 @@ void handleKnob() {
         if (d != galleryDetail) {
           galleryDetail = d;
           galleryPmd.load(d, pet.isShinyRegistered(d));
+          prefetchAround(d);
         }
         knobSel = galleryDetail;
       } else {  // grid: the highlight walks the numbers and turns the pages
@@ -1370,6 +1383,7 @@ void handleKnob() {
         knobSel = d < 1 ? 1 : (d > 151 ? 151 : d);
         galleryPage = (knobSel - 1) / 16;
         galleryDirty = true;
+        spritePrefetch(knobSel, pet.isShinyRegistered(knobSel));  // a tap opens it
       }
       break;
     case KC_CLOCK:
@@ -3256,6 +3270,7 @@ void galleryTap(int16_t x, int16_t y) {
   if (knobSel >= 1) knobSel = dex;  // back on the grid, the highlight is where you were
   galleryDetail = dex;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));
+  prefetchAround(dex);
 }
 
 // `ink` is the colour for a healthy, not-charging battery. The pet screen follows

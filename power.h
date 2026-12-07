@@ -86,17 +86,31 @@ inline uint8_t brightnessForFloor(const PowerCtx &c, uint8_t floor) {
 }
 inline uint8_t brightnessFor(const PowerCtx &c) { return brightnessForFloor(c, BRIGHTNESS_FLOOR); }
 
+// Frame periods while the screen is awake, in ms. A board that draws and shows a
+// frame much faster than the S3's ~70 ms (the P4 Knob takes ~12) sets shorter ones
+// in board.h. Movement and the game's physics follow real time, not frames, so the
+// period only changes how smooth they look.
+#ifndef FRAME_MS_ACTIVE
+#define FRAME_MS_ACTIVE 100  // in use
+#endif
+#ifndef FRAME_MS_CALM
+#define FRAME_MS_CALM 150    // a minute without touching it
+#endif
+#ifndef FRAME_MS_GAME
+#define FRAME_MS_GAME 85     // minigame and sack
+#endif
+
 // ms entre frames; 0 = no se dibuja (pantalla apagada). Cada frame cuesta un render
 // completo y el volcado del lienzo por QSPI, y el panel solo cambia si se redibuja.
 inline uint32_t frameIntervalMs(const PowerCtx &c) {
   if (c.screenOff) return 0;
-  if (c.gameOpen) return 85;  // el juego manda: su fisica esta afinada a este periodo
+  if (c.gameOpen) return FRAME_MS_GAME;  // el juego manda
   uint32_t ms;
   uint8_t stage = dimStageFor(c.idleMs);
   if (stage == DIM_OFF) ms = 1000;
   else if (c.sleeping && c.idleMs > POWER_CALM_MS) ms = 500;  // dormido y sin tocar: casi nada se mueve
   else if (stage == DIM_LOW) ms = 250;
-  else ms = c.idleMs > POWER_CALM_MS ? 150 : 100;
+  else ms = c.idleMs > POWER_CALM_MS ? FRAME_MS_CALM : FRAME_MS_ACTIVE;
   if (batteryLow(c)) ms *= 2;
   return ms;
 }

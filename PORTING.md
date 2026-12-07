@@ -276,13 +276,14 @@ also works.
 
 | File | Change |
 |---|---|
-| `board.h` | `BOARD_P4_KNOB_175` block (pins, capabilities). New capability macros with defaults that keep the other boards as they were: `HAS_LOCK_CONTROLS` (= `BOARD_AMOLED_175C` unless a board sets it), `HAS_WIFI`, `HAS_BT`, `HAS_LIGHT_SLEEP` (all 1). |
+| `board.h` | `BOARD_P4_KNOB_175` block (pins, capabilities, frame periods, sprite cache budget). New capability macros with defaults that keep the other boards as they were: `HAS_LOCK_CONTROLS` (= `BOARD_AMOLED_175C` unless a board sets it), `HAS_WIFI`, `HAS_BT`, `HAS_LIGHT_SLEEP` (all 1). |
 | `pin_config.h` | The S3 Waveshare block also skips `BOARD_P4_KNOB_175`. |
-| `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with two frame buffers, CO5300 init. It is the output of the usual full-frame `Arduino_Canvas`, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. |
+| `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with three frame buffers, CO5300 init, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. `P4Canvas`: the full-frame canvas, drawing straight into those buffers. |
 | `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration pill and the haptic events (`hapticEvents`). The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
 | `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. |
-| `sdmon.cpp` | `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). |
+| `power.h` | Frame periods as macros (`FRAME_MS_ACTIVE`, `FRAME_MS_CALM`, `FRAME_MS_GAME`) with the old values as defaults; the P4 sets 33/50/33 ms. |
+| `sdmon.cpp` | Sprite cache and read-ahead (below), on when the board sets `SPRITE_CACHE_BYTES`. `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). |
 | `tools/send_sd.py` | `--baud`: sends `BAUD` (retrying while the board boots, since opening the port resets it) and goes back to 115200 at the end. |
 | `nettime.cpp` / `bttime.cpp` | Behind `HAS_WIFI` / `HAS_BT`, with stubs that answer `ERR` to the serial commands. |
 | `trainingcapture.*` | Gated by `HAS_LOCK_CONTROLS`. |
@@ -294,13 +295,36 @@ also works.
 
 ## Display path
 
-The DPI controller streams a PSRAM frame buffer to the panel continuously
-(16 MHz pixel clock, about 60 Hz). Each `gfx->flush()` copies the canvas into the
-buffer that is not on screen and passes it to `esp_lcd_panel_draw_bitmap()`,
-which switches buffers at the end of the refresh in progress. Before reusing the
-other buffer, the next flush waits for one refresh to end (an ISR counter on
-`on_frame_buf_complete`), so frames never tear. Brightness, DISPOFF/SLPIN and
+The DPI controller streams one of three PSRAM frame buffers to the panel
+continuously (16 MHz pixel clock, about 60 Hz). `P4Canvas` draws each frame
+straight into a buffer that is off screen; `gfx->flush()` passes it to
+`esp_lcd_panel_draw_bitmap()`, which only writes the cache back and switches to it
+at the end of the refresh in progress. The canvas moves on to the third buffer,
+the one shown before the last switch; if no refresh has ended since that switch it
+waits for one (an ISR counter on `on_frame_buf_complete`), so frames never tear.
+Every screen redraws the whole canvas before it flushes, which this relies on: a
+frame starts from the one drawn two frames earlier. `SHOT` sends the buffer on
+screen (`shownBuffer()`), not the canvas. Brightness, DISPOFF/SLPIN and
 DISPON/SLPOUT go through the DBI command channel while the video keeps running.
+
+Measured on the main screen: a frame takes 12.1 ms to draw and 0.5 ms to flush.
+Copying the canvas into a panel buffer, as the first version did, took another
+7.8 ms. So the P4 draws at 30 fps while in use (33 ms; 50 ms after a minute
+without touching it), including the minigame, whose physics already scale with
+the real time between frames. Dimmed, asleep and on low battery it slows down as
+on the other boards.
+
+## Sprite cache
+
+Reading a sprite file from the microSD (1-bit SDMMC) takes 65-95 ms, which used
+to stop the gallery for a moment on every detent of the knob. `PmdMon::load()`
+now keeps each file it reads in an 8 MB PSRAM cache (about 50 sprites; the least
+recently used leaves first) and serves a copy from there in 3-5 ms. A
+low-priority task reads ahead what the sketch expects next: the numbers either
+side of a gallery detail, the one under the knob's highlight in the grid, and the
+next form once the pet can evolve. Receiving files over serial (`PUT`) or
+formatting the card empties the cache. Boards that do not set
+`SPRITE_CACHE_BYTES` read from the card as before.
 
 ## What is not supported yet
 

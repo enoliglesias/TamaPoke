@@ -59,3 +59,11 @@ bool sdBegin();                 // monta la SD (SDMMC 1-bit o SPI segun placa) o
 bool sdSerialCommand(const String &line);  // PUT/LS por USB; true si la maneja
 extern bool sdReady;
 extern bool sdDirty;  // true tras recibir archivos: recargar sprite
+
+// Sprite cache (boards that set SPRITE_CACHE_BYTES): PmdMon::load() keeps the
+// files it reads in PSRAM and serves them again from there. spritePrefetch()
+// queues a file to read ahead in the background; it returns at once and drops
+// the request if the queue is full. spriteCacheClear() forgets every file,
+// after the SD changes. Both do nothing without the cache.
+void spritePrefetch(uint8_t dexNum, bool shiny);
+void spriteCacheClear();

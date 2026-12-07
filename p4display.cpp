@@ -88,7 +88,7 @@ bool P4Co5300Dsi::begin(int32_t) {
   dpiCfg.dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT;
   dpiCfg.dpi_clock_freq_mhz = kPixelMhz;
   dpiCfg.pixel_format = LCD_COLOR_PIXEL_FORMAT_RGB565;
-  dpiCfg.num_fbs = 2;
+  dpiCfg.num_fbs = kBuffers;
   dpiCfg.video_timing.h_size = WIDTH;
   dpiCfg.video_timing.v_size = HEIGHT;
   dpiCfg.video_timing.hsync_pulse_width = 4;
@@ -129,22 +129,53 @@ bool P4Co5300Dsi::begin(int32_t) {
     return false;
   }
 
-  void *fb0 = nullptr, *fb1 = nullptr;
-  if (esp_lcd_dpi_panel_get_frame_buffer(dpi_, 2, &fb0, &fb1) != ESP_OK || !fb0 || !fb1) {
+  void *fb[kBuffers] = {};
+  if (esp_lcd_dpi_panel_get_frame_buffer(dpi_, kBuffers, &fb[0], &fb[1], &fb[2]) != ESP_OK ||
+      !fb[0] || !fb[1] || !fb[2]) {
     Serial.println("DSI: frame buffers missing");
     return false;
   }
-  fbs_[0] = static_cast<uint16_t *>(fb0);
-  fbs_[1] = static_cast<uint16_t *>(fb1);
   const size_t bytes = (size_t)WIDTH * HEIGHT * sizeof(uint16_t);
-  for (uint16_t *fb : fbs_) {
-    memset(fb, 0, bytes);
-    esp_lcd_panel_draw_bitmap(dpi_, 0, 0, WIDTH, HEIGHT, fb);  // cache write-back only
+  for (uint8_t i = 0; i < kBuffers; i++) {
+    fbs_[i] = static_cast<uint16_t *>(fb[i]);
+    memset(fbs_[i], 0, bytes);
+    esp_lcd_panel_draw_bitmap(dpi_, 0, 0, WIDTH, HEIGHT, fbs_[i]);  // cache write-back only
   }
   esp_lcd_panel_draw_bitmap(dpi_, 0, 0, WIDTH, HEIGHT, fbs_[0]);
   shown_ = 0;
+  prev_ = 1;
   switchedAt_ = refreshes_;
+  prevSwitchedAt_ = switchedAt_ - 1;  // buffer 2 was never on screen
   return true;
+}
+
+uint16_t *P4Co5300Dsi::freeBuffer() {
+  if (!fbs_[0]) return nullptr;
+  // The third buffer was on screen until prev_ took over, which happens at the
+  // end of the refresh that was in progress when prev_ was presented. Frames
+  // come every 33 ms or more and a refresh takes ~17 ms, so this rarely waits;
+  // the timeout only guards a stalled stream.
+  uint32_t t0 = millis();
+  while (refreshes_ == prevSwitchedAt_ && millis() - t0 < 50) delay(1);
+  return fbs_[kBuffers - shown_ - prev_];  // indexes 0+1+2: the one left
+}
+
+uint16_t *P4Co5300Dsi::present(uint16_t *fb) {
+  if (!fbs_[0]) return nullptr;
+  uint8_t idx = kBuffers;
+  for (uint8_t i = 0; i < kBuffers; i++)
+    if (fbs_[i] == fb) idx = i;
+  if (idx == kBuffers) return freeBuffer();
+  // The bitmap is one of the panel's own buffers: the driver writes the cache
+  // back to PSRAM and switches to it at the end of the refresh in progress.
+  esp_lcd_panel_draw_bitmap(dpi_, 0, 0, WIDTH, HEIGHT, fb);
+  if (idx != shown_) {
+    prev_ = shown_;
+    prevSwitchedAt_ = switchedAt_;
+    shown_ = idx;
+    switchedAt_ = refreshes_;
+  }
+  return freeBuffer();
 }
 
 void P4Co5300Dsi::draw16bitRGBBitmap(int16_t x, int16_t y, uint16_t *bitmap, int16_t w, int16_t h) {
@@ -153,16 +184,9 @@ void P4Co5300Dsi::draw16bitRGBBitmap(int16_t x, int16_t y, uint16_t *bitmap, int
     esp_lcd_panel_draw_bitmap(dpi_, x, y, x + w, y + h, bitmap);
     return;
   }
-  // The buffer shown before the last switch is free once one refresh has ended
-  // after that switch. Frames come every 30 ms or more and a refresh takes
-  // ~17 ms, so this rarely waits; the timeout only guards a stalled stream.
-  uint32_t t0 = millis();
-  while (refreshes_ == switchedAt_ && millis() - t0 < 50) delay(1);
-  uint8_t back = shown_ ^ 1;
-  memcpy(fbs_[back], bitmap, (size_t)WIDTH * HEIGHT * sizeof(uint16_t));
-  esp_lcd_panel_draw_bitmap(dpi_, 0, 0, WIDTH, HEIGHT, fbs_[back]);
-  shown_ = back;
-  switchedAt_ = refreshes_;
+  uint16_t *back = freeBuffer();
+  memcpy(back, bitmap, (size_t)WIDTH * HEIGHT * sizeof(uint16_t));
+  present(back);
 }
 
 void P4Co5300Dsi::setBrightness(uint8_t brightness) {
@@ -181,5 +205,20 @@ void P4Co5300Dsi::displayOff() {
   delay(kSleepSettleMs);
   command(0x10, nullptr, 0);
   delay(kSleepSettleMs);
+}
+
+P4Canvas::P4Canvas(int16_t w, int16_t h, P4Co5300Dsi *panel) : Arduino_Canvas(w, h, panel), panel_(panel) {}
+
+// The buffers belong to the panel driver: keep ~Arduino_Canvas from freeing one
+P4Canvas::~P4Canvas() { _framebuffer = nullptr; }
+
+bool P4Canvas::begin(int32_t speed) {
+  if (!panel_->begin(speed)) return false;
+  _framebuffer = panel_->freeBuffer();
+  return _framebuffer != nullptr;
+}
+
+void P4Canvas::flush(bool) {
+  if (_framebuffer) _framebuffer = panel_->present(_framebuffer);
 }
 #endif
