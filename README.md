@@ -2,25 +2,28 @@
 
 [![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://socquique.github.io/TamaPoke/web/)
 [![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
-![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
-![Firmware](https://img.shields.io/badge/firmware-v1.17-8A2BE2)
-[![CI](https://github.com/socquique/TamaPoke/actions/workflows/ci.yml/badge.svg)](https://github.com/socquique/TamaPoke/actions/workflows/ci.yml)
+![Board](https://img.shields.io/badge/board-ESP32--P4%20Knob%20AMOLED%201.75-E7352C?logo=espressif&logoColor=white)
+![Firmware](https://img.shields.io/badge/firmware-v1.24-8A2BE2)
+[![CI](https://github.com/enoliglesias/TamaPoke/actions/workflows/ci.yml/badge.svg)](https://github.com/enoliglesias/TamaPoke/actions/workflows/ci.yml)
 ![Code](https://img.shields.io/badge/code-CC%20BY--NC--SA%204.0-blue)
 ![Languages](https://img.shields.io/badge/languages-9-FFCB05)
 [![Stars](https://img.shields.io/github/stars/socquique/TamaPoke?style=flat&logo=github&color=yellow)](https://github.com/socquique/TamaPoke/stargazers)
 
 A gen-1-Pokémon-inspired tamagotchi for the
-**Waveshare ESP32-S3-Touch-AMOLED-1.75** (round 466×466 AMOLED, CO5300 driver
-over QSPI, CST9217 touch over I2C). Raise any of the 151, evolve it, train it
-and complete them all (shinies included). It also runs on a few other boards,
-among them the **Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75** (see
-[alternative boards](#alternative-board-waveshare-esp32-p4-knob-touch-amoled-175-experimental)).
+**Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75** (round 466×466 AMOLED, CO5300
+driver over MIPI-DSI, CST9217 touch over I2C). Raise any of the 151, evolve it,
+train it and complete them all (shinies included).
+
+> **This is a fork** of [socquique/TamaPoke](https://github.com/socquique/TamaPoke),
+> which was written for the Waveshare ESP32-S3-Touch-AMOLED-1.75. This fork
+> ports it to the ESP32-P4 knob board: **[build and flash it](#alternative-board-waveshare-esp32-p4-knob-touch-amoled-175-experimental)**.
+> The S3 boards still build from the same code (see [Hardware](#hardware)).
 
 > **Personal, non-commercial fan project.** Code is CC BY-NC-SA 4.0 (no selling it or devices that run it); the sprites are from
 > PMD SpriteCollab (CC BY-NC, Pokémon © Nintendo/Game Freak), and the 3D case is
 > CC BY-NC-SA. See **[License](#license)** and **Credits**.
 
-🔴 **3D-printed Pokéball case + print profiles → [on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)** · flash it in your browser → **[web installer](https://socquique.github.io/TamaPoke/web/)**
+🔴 For the original **ESP32-S3** board: **3D-printed Pokéball case + print profiles → [on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)** · flash it in your browser → **[web installer](https://socquique.github.io/TamaPoke/web/)** (neither fits the P4 knob board).
 
 ## Status
 
@@ -30,8 +33,12 @@ behind a decision dialog), bred-Pokédex with gallery, battle stats (genes +
 training), retention hooks (streak / bond / medals / name), biome + real-time
 backgrounds, ball minigame, training bag, animated bath, RTC with offline
 progression, battery (AXP2101) and PWR button, anti-burn-in dimming,
-**sound (ES8311)**, **9 UI languages (English default)**, **starter choice on
-first run**, and a one-click **web installer**.
+**sound (ES8311; ES8389 on the P4)**, **9 UI languages (English default)**,
+**starter choice on first run**, and a one-click **web installer** (S3 only).
+
+On the P4 knob board, display, touch, PMU, RTC and microSD are tested on
+hardware; Wi-Fi/Bluetooth time sync, the knob and the vibration motor are not
+supported yet.
 
 Pending: wild encounters / battle (designed, not implemented), 3D case, soak
 test. See **Roadmap**.
@@ -124,6 +131,10 @@ ATK / DEF / SPD = real **Gen-1 base** × genes + level + training (STRENGTH ← 
 SPEED ← minigame, DEFENSE ← 12 h of unbroken good care). *(Battles: on the roadmap.)*
 
 ## Hardware
+
+This fork's board is the [ESP32-P4-Knob-Touch-AMOLED-1.75](https://docs.waveshare.com/ESP32-P4-Knob-Touch-AMOLED-1.75X)
+(see [its section](#alternative-board-waveshare-esp32-p4-knob-touch-amoled-175-experimental)).
+The list below is the original S3 board, which still builds by default:
 
 - Board: [ESP32-S3-Touch-AMOLED-1.75](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75)
   — get the **Standard** (no case) or **-G** (GPS, also fits) version; **not the "-B"**
