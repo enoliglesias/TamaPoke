@@ -1,5 +1,8 @@
 # Waveshare ESP32-S3-Touch-AMOLED-1.75C (experimental community support)
 
+(The ESP32-P4 knob board is covered further down, in
+[Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75](#waveshare-esp32-p4-knob-touch-amoled-175-experimental).)
+
 The same tree builds for both boards. **The default build is the original
 ESP32-S3-Touch-AMOLED-1.75** (microSD, 16 MB flash): CI, the web installer and
 an Arduino IDE build without extra flags are unchanged. The 1.75C is selected
@@ -215,3 +218,100 @@ y < 72 exit; the worker and trace commands are compiled out.
 - Panel start-up after a completely flat battery / cold AXP reset.
 - Onboard speaker level (ES8311 volume left at the 1.75 value).
 - A regression run on a real original 1.75.
+
+# Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 (experimental)
+
+Selected with `-DBOARD_P4_KNOB_175`. This board is an **ESP32-P4** (P4NRW32X:
+32 MB flash, PSRAM in the package), not an S3, so it has its own FQBN and core
+requirement. The pins and capabilities are in the `BOARD_P4_KNOB_175` block of
+`board.h`; nothing in the S3 builds changes.
+
+## How it differs (verified)
+
+Sources: Waveshare's [P4 Knob examples](https://github.com/waveshareteam/ESP32-P4-Knob-Touch-AMOLED-1.75)
+(`examples/arduino/libraries/board_config/pin_config.h`, `board_display`,
+`board_audio`), the [product docs](https://docs.waveshare.com/ESP32-P4-Knob-Touch-AMOLED-1.75X),
+and the factory firmware read back from a board.
+
+| Item | S3 1.75 / 1.75C | P4 Knob |
+|---|---|---|
+| Display | CO5300 over QSPI, `Arduino_CO5300` | Same CO5300 466×466, over **1-lane MIPI-DSI**; reset GPIO 29, D-PHY from on-chip LDO 3 (2.5 V) |
+| Touch | CST9217, I2C 15/14, INT 11 | CST9217 0x5A, I2C **7/8**, INT **26**, reset **27**; same mirroring |
+| PMU / RTC | AXP2101; PCF85063 (1.75 only) | AXP2101 0x34 and PCF85063 0x51, both present |
+| Codec | ES8311 0x18 | **ES8389 0x10** (+ ES7210 mics, unused); I2S MCLK 13, BCLK 12, WS 10, DOUT 9; PA **53** |
+| microSD | SDMMC slot 1, 1-bit (1.75) | SDMMC **slot 0** (fixed IO MUX: CLK 43, CMD 44, D0 39), card powered from on-chip LDO 4 |
+| PWR | AXP PEK IRQ (1.75) / GPIO 3 (1.75C) | AXP PWRON (4 s off) and, through a BSS138, **GPIO 2** high while pressed |
+| BOOT | GPIO 0 (1.75C) | **GPIO 35**, active low |
+| Wi-Fi / BT | on the S3 | ESP32 co-processor over SDIO (`esp_extconn`) |
+| Serial | USB CDC | UART0 through a **CH343** USB-UART bridge |
+| Extras | | Knob (two direction switches, GPIO 20/21), DRV8837 vibration motor (22/23), QMI8658 IMU |
+
+## Building and flashing
+
+```bash
+arduino-cli core install esp32:esp32@3.3.12   # the version Waveshare's P4 examples require
+tools/build_p4knob.sh --out ./out-p4knob
+esptool.py --chip esp32p4 -p <port> erase_flash   # first time only
+arduino-cli upload -p <port> --input-dir ./out-p4knob \
+  --fqbn "esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app13M_data7M_32MB,PSRAM=enabled" .
+```
+
+Arduino IDE: board **ESP32P4 Dev Module**, Chip Variant **v3.00 or newer**,
+Flash Size **32MB**, PSRAM **Enabled**, Partition Scheme **32M Flash (13MB
+APP/6.75MB SPIFFS)**, and `-DBOARD_P4_KNOB_175` in the extra compile flags.
+
+The factory demo uses its own partition table (one 14 MB factory app), so erase
+once before the first flash. Waveshare publishes the demo as
+`firmware/ESP32-P4-Knob-Touch-AMOLED-1.75_FactoryOnly_*.bin` in the examples
+repo, to restore it.
+
+Sprites stay on the microSD card, as on the original 1.75. `tools/send_sd.py`
+works over the CH343 at 115200 baud, which is slow for the whole pack; copying
+`tools/sdcard/` to the card on a computer is faster.
+
+## File-by-file changes
+
+| File | Change |
+|---|---|
+| `board.h` | `BOARD_P4_KNOB_175` block (pins, capabilities). New capability macros with defaults that keep the other boards as they were: `HAS_LOCK_CONTROLS` (= `BOARD_AMOLED_175C` unless a board sets it), `HAS_WIFI`, `HAS_BT`, `HAS_LIGHT_SLEEP` (all 1). |
+| `pin_config.h` | The S3 Waveshare block also skips `BOARD_P4_KNOB_175`. |
+| `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with two frame buffers, CO5300 init. It is the output of the usual full-frame `Arduino_Canvas`, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. |
+| `TamaPoke.ino` | P4 display objects. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
+| `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
+| `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. |
+| `sdmon.cpp` | `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. |
+| `nettime.cpp` / `bttime.cpp` | Behind `HAS_WIFI` / `HAS_BT`, with stubs that answer `ERR` to the serial commands. |
+| `trainingcapture.*` | Gated by `HAS_LOCK_CONTROLS`. |
+| `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
+| `.github/workflows/ci.yml` | `firmware-p4` job: the P4 build on core 3.3.12, separate from the S3 builds pinned to 3.3.10. |
+
+## Display path
+
+The DPI controller streams a PSRAM frame buffer to the panel continuously
+(16 MHz pixel clock, about 60 Hz). Each `gfx->flush()` copies the canvas into the
+buffer that is not on screen and passes it to `esp_lcd_panel_draw_bitmap()`,
+which switches buffers at the end of the refresh in progress. Before reusing the
+other buffer, the next flush waits for one refresh to end (an ISR counter on
+`on_frame_buf_complete`), so frames never tear. Brightness, DISPOFF/SLPIN and
+DISPON/SLPOUT go through the DBI command channel while the video keeps running.
+
+## What is not supported yet
+
+- **Wi-Fi and Bluetooth time sync.** The radios are on an ESP32 co-processor
+  driven by `esp_extconn`; Arduino's `WiFi`/`BLE` libraries expect `esp_hosted`
+  and are compiled out. Waveshare's `KnobWireless` archive only exposes a scan
+  and an A2DP sink. The clock comes from the PCF85063 and the clock screen.
+- **Light sleep.** It would stop the DSI video stream; the loop just waits.
+- The knob, the vibration motor and the IMU are not used.
+
+## Tested on hardware
+
+On a P4 Knob (chip revision v3.2, 32 MB flash): boot, panel image, colours and
+orientation, touch position, PMU and RTC detection, and microSD mount.
+
+## Remaining checks (on hardware)
+
+- ES8389 sound and level.
+- `SDFORMAT`.
+- PWR triple-press lock: panel sleep and wake over DSI; BOOT mute.
+- Battery reading and the AXP 4 s power-off.

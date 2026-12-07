@@ -12,7 +12,9 @@
 A gen-1-Pokémon-inspired tamagotchi for the
 **Waveshare ESP32-S3-Touch-AMOLED-1.75** (round 466×466 AMOLED, CO5300 driver
 over QSPI, CST9217 touch over I2C). Raise any of the 151, evolve it, train it
-and complete them all (shinies included).
+and complete them all (shinies included). It also runs on a few other boards,
+among them the **Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75** (see
+[alternative boards](#alternative-board-waveshare-esp32-p4-knob-touch-amoled-175-experimental)).
 
 > **Personal, non-commercial fan project.** Code is CC BY-NC-SA 4.0 (no selling it or devices that run it); the sprites are from
 > PMD SpriteCollab (CC BY-NC, Pokémon © Nintendo/Game Freak), and the 3D case is
@@ -240,6 +242,31 @@ arduino-cli upload -p <port> --fqbn "$FQBN" \
 
 Pins and details in `board.h`.
 
+### Alternative board: Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 (experimental)
+
+The **ESP32-P4** knob board has the same 466×466 CO5300 AMOLED, CST9217 touch,
+AXP2101, PCF85063 and microSD as the original 1.75, but the panel is on
+MIPI-DSI and the codec is an ES8389. It needs ESP32 core 3.3.12 and its own
+FQBN; the script sets both the FQBN and the flag:
+
+```bash
+tools/build_p4knob.sh --out ./out-p4knob        # -DBOARD_P4_KNOB_175
+esptool.py --chip esp32p4 -p <port> erase_flash # once: the stock app has its own partition table
+arduino-cli upload -p <port> --input-dir ./out-p4knob \
+  --fqbn "esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app13M_data7M_32MB,PSRAM=enabled" .
+```
+
+Serial (flashing, sprites over USB, commands) goes through the board's CH343
+USB-UART bridge at 115200. Controls are
+those of the 1.75C: triple-PWR pocket lock, BOOT mute. Not supported yet: Wi-Fi
+and Bluetooth time sync (the radios sit on an ESP32 co-processor the Arduino
+libraries can't drive), the knob, the vibration motor and light sleep.
+**Flashing replaces Waveshare's factory demo**; it's in their repo as
+`firmware/ESP32-P4-Knob-Touch-AMOLED-1.75_FactoryOnly_*.bin`. The web installer
+only carries the S3 build, so flash the P4 with the commands above and load the
+sprites with `tools/send_sd.py` (below) or by copying the `tools/sdcard/mons/`
+folder to the root of a FAT32 card. Details in [`PORTING.md`](PORTING.md).
+
 ### Easiest install: the web installer
 
 `web/index.html` flashes the firmware (ESP Web Tools) and pushes the sprites to
@@ -299,6 +326,19 @@ If one bottoms out it counts as a *slip-up*.
 
 **Physical PWR button:** short = screen on/off · long (4 s) = full power-off
 (the RTC stays alive, so time passes even while it's off).
+
+### Start over or change Pokémon
+
+You can't pick what hatches: every egg after the first rolls its species by
+rarity (see [Eggs & who you get](#eggs--who-you-get-spawn-odds)). To move on:
+
+- **Let it go:** long-press the creature for 3 s and confirm. A new egg appears;
+  the Pokédex, streak, language and sound settings stay.
+- **Start a new game:** send `WIPE` on the [serial console](#serial-console-115200-debug).
+  It erases the saved game (pet, Pokédex, streak, medals, language and sound
+  settings) and reboots into the starter choice. The clock keeps running.
+- **Debug only:** `SPEC <dex>` turns the current pet into that species on the
+  spot, keeping its level and stats.
 
 ## Decisions: you choose, and you watch
 
