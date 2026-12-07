@@ -13,6 +13,9 @@
 //                (tools/build_175c.sh). See PORTING.md and board.h.
 // SpotPear 1.28 AI Ball: same as the original 1.75 + -DBOARD_SPOTPEAR_BALL128
 //                (experimental; 480 canvas shrunk 2:1 to the 240 panel). See board.h.
+// ESP32-P4 Knob Touch AMOLED 1.75: ESP32P4 Dev Module | Flash 32MB | PSRAM on |
+//                -DBOARD_P4_KNOB_175 (tools/build_p4knob.sh; experimental, MIPI-DSI
+//                panel in p4display.cpp, no Wi-Fi/BT). See PORTING.md.
 //
 // Los sprites y la tabla de especies se generan con tools/sprites.py (emit).
 
@@ -133,6 +136,12 @@ public:
   }
 };
 #define CANVAS_CLASS Arduino_Canvas_Half
+#elif defined(BOARD_P4_KNOB_175)
+// P4 Knob: the CO5300 is on MIPI-DSI. P4Co5300Dsi (p4display.h) is the canvas
+// output and keeps the setBrightness/displayOn/displayOff calls of Arduino_CO5300.
+#include "p4display.h"
+P4Co5300Dsi *panel = new P4Co5300Dsi(LCD_WIDTH, LCD_HEIGHT);
+void displaySetBrightness(uint8_t v) { panel->setBrightness(v); }
 #else
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(
   LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
@@ -273,7 +282,7 @@ static const int16_t STARTER_DEX[3] = { 1, 4, 7 };
 // el CST9217 avisa por el pin INT cuando hay datos tactiles; lo usamos para no
 // leer el bus I2C mientras el chip esta dormido (esa lectura se colgaba ~1s)
 volatile bool gTouchIrq = false;
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 static portMUX_TYPE touchIrqMux = portMUX_INITIALIZER_UNLOCKED;
 void IRAM_ATTR touchIsr() {
   portENTER_CRITICAL_ISR(&touchIrqMux);
@@ -308,7 +317,7 @@ uint32_t tStart = 0;
 bool holdFired = false;
 
 // BOOT controls and small overlay; all UI/pet changes stay on the loop task.
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 BootButton bootButton;
 PwrButton pwrButton;
 ScreenLock screenLock;
@@ -316,21 +325,21 @@ static bool panelSleeping = false;
 static bool touchNeedsRelease = false;
 #endif
 static uint8_t panelBrightness = 255;  // ultimo brillo enviado al panel (255 = forzar el primero)
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 static char controlToast[48] = "";
 static uint32_t controlToastUntil = 0;
 static bool controlToastVisible = false;
 #endif
 
 bool screenIsLocked() {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   return screenLock.locked();
 #else
   return false;
 #endif
 }
 
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 void showControlToast(const char *text, uint32_t duration = 1200) {
   if (screenIsLocked()) return;  // sync/pet/serial feedback cannot wake a pocketed device
   snprintf(controlToast, sizeof(controlToast), "%s", text);
@@ -343,7 +352,7 @@ void showControlToast(const char *text, uint32_t duration = 1200) {
 
 // Every renderer flushes through this so hints work on settings/gallery too.
 void flushUI() {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (screenLock.blank(millis())) return;  // no QSPI frames after the lock hint
 #endif
   bool lockHint = screenIsLocked();
@@ -357,7 +366,7 @@ void flushUI() {
     printT(hint);
   }
   gfx->flush();
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   screenLock.frameShown(millis());
 #endif
 }
@@ -368,7 +377,7 @@ inline void flushUI() { gfx->flush(); }
 
 void startTimePairing();  // 1.75C BOOT long press uses this; defined with the time-sync helpers
 
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 // BOOT double / long press. Double is still free (a resync hook can go here later).
 // Long press is the physical equivalent of serial BTPAIR.
 void bootDoublePress() { Serial.println("BOOT double: no action in this build"); }
@@ -376,7 +385,7 @@ void bootLongPress() { startTimePairing(); }
 #endif
 
 void pollBootButton() {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (screenLock.locked()) return;
   BootButton::Action action = bootButton.update(digitalRead(BOOT_BUTTON_PIN) == LOW, millis());
   if (bootButton.active()) { screenOff = false; wakeUI(); }
@@ -395,7 +404,7 @@ void pollBootButton() {
 
 // Poll every loop (not the old 250 ms PMU poll, which misses quick presses).
 void pollPwrButton() {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (!pwrButton.update(digitalRead(PWR_SENSE_PIN) == PWR_SENSE_PRESSED, millis())) return;
   bool locked = screenLock.toggle();
   // Discard both a partly-entered BOOT gesture and a finger already on the glass.
@@ -442,7 +451,7 @@ void pollPwrButton() {
 }
 
 void updateScreenLock(uint32_t now) {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   // Leave time for the preceding canvas QSPI DMA to finish before sending commands.
   if (screenLock.blank(now) && !panelSleeping && now - lastRender >= 100) {
     panel->setBrightness(0);
@@ -471,7 +480,7 @@ static uint32_t pairingBleCount = 0;
 // for `ms` milliseconds.
 void timeSyncNotice(const char *status, const char *detail, uint32_t ms) {
   Serial.printf("Time sync: %s (%s)\n", status, detail);
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   showControlToast(status, ms);  // "Pairing: phone Bluetooth", busy, Time OK, ...
 #endif
 }
@@ -596,7 +605,10 @@ void setup() {
   // CRITICO: sin esto, Serial.print BLOQUEA el juego cuando no hay un
   // monitor serie abierto en el host (el bufer TX del USB CDC se llena
   // y nadie lo vacia) -> con timeout 0 los mensajes se descartan
+  // (P4 Knob: Serial is UART0 through a CH343 bridge, which always drains.)
+#if ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);
+#endif
   Serial.printf("TamaPoke fw v%s (%s)\n", FW_VERSION, BOARD_NAME);
   Serial.printf("Timezone %s, selftest=%s\n",
                 clockZoneName()[0] ? clockZoneName() : "(none, UTC pass-through)",
@@ -707,12 +719,12 @@ void setup() {
 
   audioBegin();  // ES8311 + I2S + amplificador (suena un jingle de arranque)
 
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
   bootButton.begin(digitalRead(BOOT_BUTTON_PIN) == LOW, millis());
   pwrButton.begin(digitalRead(PWR_SENSE_PIN) == PWR_SENSE_PRESSED, millis());
-  Serial.println("PWR GPIO3 active high: triple=lock/unlock gap=350ms tap<600ms debounce=25ms; hold 4s=hardware off");
-  Serial.println("BOOT GPIO0 ready: debounce=25ms single=mute");
+  Serial.printf("PWR GPIO%d active high: triple=lock/unlock gap=350ms tap<600ms debounce=25ms; hold 4s=hardware off\n", PWR_SENSE_PIN);
+  Serial.printf("BOOT GPIO%d ready: debounce=25ms single=mute\n", BOOT_BUTTON_PIN);
   trainingCaptureReady = touchOk && trainingCapture.begin(readTrainingTouch);
   if (!trainingCaptureReady) Serial.println("Strength training: touch capture unavailable");
 #endif
@@ -760,19 +772,19 @@ void loop() {
   if (runReady && !wasRunReady) sfxPlay(SFX_DENY);
   wasRunReady = runReady;
 
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   pollPwrButton();  // lock input before handling touch/BOOT in this pass
 #endif
   handleTouch();
   handleSerial();
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   pollBootButton();
 #endif
   btTimePoll();
   pollManualTimeSync();
   now = millis();  // un NTP manual puede haber esperado (con timeouts acotados)
   ensureMon();
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   updateScreenLock(now);
   now = millis();  // panel sleep/wake commands include controller settling delays
 #else
@@ -795,7 +807,7 @@ void loop() {
   // de inactividad la pantalla ya atenua, asi que se vuelca enseguida; el uso
   // activo persiste igual por los guardados de cada accion (comer/jugar/...).
   bool lockBlank = false;
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   lockBlank = screenLock.blank(millis());
 #endif
   if (pet.savePending() && (screenOff || lockBlank || dimStage >= 1 || pet.sleeping)) {
@@ -814,7 +826,7 @@ void loop() {
   static uint32_t lastHealth = 0;
   if (now - lastHealth > 300000) {
     lastHealth = now;
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
     Serial.printf("HEALTH up=%lus heap=%u min=%u bat=%d%% mv=%d chg=%d usb=%d dim=%u off=%d locked=%d\n",
                   (unsigned long)(now / 1000), ESP.getFreeHeap(), ESP.getMinFreeHeap(),
                   batPercent(), batMillivolts(), batCharging() ? 1 : 0,
@@ -843,7 +855,7 @@ void loop() {
   if (interval && now - lastRender >= interval) {
     lastRender = now;
     drewFrame = render();
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
     // renderSack's capture worker has joined: only the loop changes hits/UI.
     if (sackOpen && !screenIsLocked()) drainTrainingTouch();
 #endif
@@ -858,7 +870,7 @@ PowerCtx powerCtx(uint32_t now) {
   PowerCtx c;
   c.idleMs = idleSince(now, lastInteract);
   c.screenOff = screenOff;
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   c.screenOff = c.screenOff || screenLock.blank(now);
 #endif
   c.sleeping = pet.sleeping;
@@ -885,7 +897,7 @@ void wakeUI() {
 
 // brillo segun sueno + inactividad (proteccion del AMOLED) y bateria
 void updateBrightness(uint32_t now) {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (panelSleeping) return;  // brightness/auto-dim must never wake a sleeping panel
 #endif
   // los eventos visibles despiertan la pantalla solos
@@ -907,13 +919,13 @@ void updateBrightness(uint32_t now) {
 // 200 ms: despierta por el temporizador o por un toque (el INT del tactil baja). Con USB no, para
 // no perder el puerto serie de la tarjeta SD: se mira sin cache, por si se acaba de enchufar.
 void idleWait(PowerCtx c) {
-#if !TOUCH_POLLING
+#if !TOUCH_POLLING && HAS_LIGHT_SLEEP
   // no sleep during a gesture/radio operation or while QSPI DMA is in flight
   bool locked = screenIsLocked();
   // con la pantalla apagada por PWR el tactil no despierta la CPU (#43)
   bool touchWake = !locked && !screenOff;
   bool controlsBusy = false;
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   // PWR must wake at its FIRST edge, then stay awake through
   // debounce/releases/the next-click window.
   controlsBusy = pwrButton.active() || (!locked && bootButton.active());
@@ -923,7 +935,7 @@ void idleWait(PowerCtx c) {
     c.usb = usbPresentNow();
     if (!lightSleepAllowed(c)) { delay(idleDelayMs(c)); return; }
     if (touchWake && digitalRead(TP_INT) == LOW) { gTouchIrq = true; delay(1); return; }
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
     if (digitalRead(PWR_SENSE_PIN) == PWR_SENSE_PRESSED ||
         (!locked && digitalRead(BOOT_BUTTON_PIN) == LOW)) { delay(1); return; }
 #endif
@@ -935,13 +947,13 @@ void idleWait(PowerCtx c) {
     }
     esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
     if (touchWake) gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
     gpio_wakeup_enable((gpio_num_t)PWR_SENSE_PIN, GPIO_INTR_HIGH_LEVEL);
     if (!locked) gpio_wakeup_enable((gpio_num_t)BOOT_BUTTON_PIN, GPIO_INTR_LOW_LEVEL);
 #endif
     esp_sleep_enable_gpio_wakeup();
     esp_light_sleep_start();
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
     gpio_wakeup_disable((gpio_num_t)PWR_SENSE_PIN);
     if (!locked) gpio_wakeup_disable((gpio_num_t)BOOT_BUTTON_PIN);
 #endif
@@ -963,7 +975,7 @@ void handleSerial() {
   String line = Serial.readStringUntil('\n');
   line.trim();
   if (line.length() == 0) return;
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (line == "LOCK?") {
     Serial.printf("LOCK locked=%d panel_sleep=%d pwr=%d\n", screenLock.locked() ? 1 : 0,
                   panelSleeping ? 1 : 0,
@@ -1069,7 +1081,7 @@ void handleSerial() {
       if (pet.isRegistered(i)) Serial.printf(" %d", i);
     Serial.println();
     Serial.println("DONE");
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   } else if (line == "TRAINTRACE ON" || line == "TRAINTRACE OFF" || line == "TRAINTRACE?") {
     if (line != "TRAINTRACE?") trainingCapture.setTracing(line == "TRAINTRACE ON");
     Serial.printf("TRAINTRACE %s poll=20ms trace_drops=%lu kind=0:error,1:contact,2:release,3:empty,4:cover\n",
@@ -1103,7 +1115,7 @@ bool inPetZone(int16_t x, int16_t y) {
   return x > 110 + UI_DX && x < 356 + UI_DX && y > 95 && y < 310;
 }
 
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 // Retain the legacy getPoint() EMPTY -> no-contact behaviour and 20 ms
 // cadence. The 5 ms/strict-release experiment merged taps on real hardware.
 // Wire errors are still errors; no I2C or serial printing inside the ISR.
@@ -1175,7 +1187,7 @@ void drainTrainingTouch() {
 // el toque se resuelve al LEVANTAR el dedo para distinguir tap de deslizar
 void handleTouch() {
   if (screenIsLocked()) return;  // no touch I2C transactions or actions while locked
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (trainingNeedsRelease && trainingCaptureReady) {
     // Swallow the exit contact until the legacy reader reports no point.
     trainingCapture.poll();
@@ -1211,7 +1223,7 @@ void handleTouch() {
   // estrangulado a 50 Hz y sin toque la lectura es 1 byte por I2C)
   gTouchIrq = true;
 #endif
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (!takeTouchIrq() && !wasPressed) return;
 #else
   if (!gTouchIrq && !wasPressed) return;
@@ -1238,7 +1250,7 @@ void handleTouch() {
   x = constrain(x, 0, PANEL_WIDTH - 1) * 2;
   y = constrain(y, 0, PANEL_HEIGHT - 1) * 2;
 #endif
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (touchNeedsRelease) {
     wasPressed = pressed;
     if (!pressed) touchNeedsRelease = false;
@@ -1246,7 +1258,7 @@ void handleTouch() {
   }
 #endif
 
-#if !BOARD_AMOLED_175C
+#if !HAS_LOCK_CONTROLS
   // Original board: retain its existing touch/exit policy.
   if (sackOpen) {
     if (pressed && !wasPressed) {
@@ -1771,7 +1783,7 @@ uint32_t lastScreenKey = 0;
 
 // Dibuja un frame y devuelve true si lo ha volcado al panel.
 bool render() {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (controlToastVisible || screenIsLocked()) {
     screenKeyValid = false;
     galleryDirty = true;
@@ -2035,7 +2047,7 @@ void stepGame() {
 
 void startSack() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (!trainingCaptureReady) { showControlToast("Touch capture unavailable"); return; }
   trainingCapture.reset();
 #endif
@@ -2064,7 +2076,7 @@ void renderSack() {
   // pantalla de resultado
   if (sackOverUntil) {
     if (!timeLeft(sackOverUntil)) {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
       leaveSack();
 #else
       sackOpen = false;
@@ -2103,7 +2115,7 @@ void renderSack() {
   if (!timeLeft(sackUntil)) {
     sackNewHi = (sackHits > pet.strHi);
     sackGain = pet.trainStrength(sackHits);
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
     Serial.printf("Strength training: hits=%u input_drops=%lu poll=20ms exit_hold=1000ms\n",
                   sackHits, (unsigned long)trainingCapture.dropped());
 #endif
@@ -2113,7 +2125,7 @@ void renderSack() {
     return;
   }
 
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   // Everything below is I2C-free. Snapshot policy state before starting the
   // worker; RAII joins it on return, including the blocking QSPI flush.
   uint32_t exitHeld = trainingCapture.exitHeldMs(now);
@@ -2147,7 +2159,7 @@ void renderSack() {
   int bw = 280, fw = (int)((uint32_t)bw * left / 10000);
   gfx->fillRoundRect(CX - bw / 2, 350, bw, 16, 5, UI_TRACK);
   if (fw > 2) gfx->fillRoundRect(CX - bw / 2, 350, fw, 16, 5, UI_BAR_OK);
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   // Visible, separated from the bag/count/time bar, fully inside the circle.
   const int ex = TrainingTouch::EXIT_X, ey = TrainingTouch::EXIT_Y;
   const int ew = TrainingTouch::EXIT_W, eh = TrainingTouch::EXIT_H;

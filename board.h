@@ -8,6 +8,8 @@
 //       partition table in boards/175c/partitions.csv (tools/build_175c.sh does both).
 //   (Guition 4848S040: ver mas abajo, se elige con -DBOARD_GUITION_4848S040)
 //   (SpotPear 1.28" AI Ball: ver mas abajo, se elige con -DBOARD_SPOTPEAR_BALL128)
+//   (Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75: see below, -DBOARD_P4_KNOB_175 and
+//    tools/build_p4knob.sh; an ESP32-P4, not an S3. See PORTING.md.)
 //
 // The default build (CI, web installer, Arduino IDE without extra flags) is the
 // original 1.75 and is unchanged by the 1.75C code, which is all behind this flag.
@@ -178,6 +180,72 @@
 #define HAS_SD 1
 #define SD_SPI 0
 #define BOARD_NAME "SpotPear ESP32-S3 1.28 AI Ball"
+
+#elif defined(BOARD_P4_KNOB_175)
+// Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 (ESP32-P4NRW32X: 32 MB flash, PSRAM
+// in package; an ESP32 co-processor for Wi-Fi/BT). Experimental. Pins from
+// examples/arduino/libraries/board_config/pin_config.h in
+// github.com/waveshareteam/ESP32-P4-Knob-Touch-AMOLED-1.75.
+//
+// Same 466x466 round CO5300 AMOLED as the S3 1.75, but over 1-lane MIPI-DSI
+// (p4display.cpp), and an ES8389 codec instead of the ES8311. The controls
+// match the 1.75C: PWR reaches a GPIO through a BSS138 (high while pressed) and
+// also the AXP2101 PWRON (4 s hardware off); BOOT is active low.
+
+#define XPOWERS_CHIP_AXP2101
+
+// --- Display CO5300 over MIPI-DSI -------------------------------------------
+#define LCD_WIDTH 466
+#define LCD_HEIGHT 466
+#define LCD_RESET 29
+#define DSI_PHY_LDO_CHANNEL 3   // VDD_MIPI_DPHY, from the P4's on-chip LDO
+#define DSI_PHY_LDO_MV 2500
+#define DISPLAY_BEGIN_HZ 0      // unused: the DSI lane rate is fixed in p4display.cpp
+
+// --- I2C: CST9217 0x5A, AXP2101 0x34, PCF85063 0x51, ES8389 0x10, ES7210 0x40, QMI8658 0x6B
+#define IIC_SDA 7
+#define IIC_SCL 8
+#define TP_INT 26
+#define TP_RESET 27
+#define TOUCH_ADDR 0x5A
+#define TOUCH_POLLING 0  // has an INT line
+
+// --- Audio: ES8389 DAC + NS4150B amplifier ----------------------------------
+#define AUDIO_CODEC_ES8389 1
+#define I2S_MCK_IO 13
+#define I2S_BCK_IO 12
+#define I2S_WS_IO 10
+#define I2S_DO_IO 9
+#define I2S_DI_IO 11  // ES7210 microphones (not used by the game)
+#define PA 53
+
+// --- microSD: SDMMC slot 0 (fixed IO MUX pins), powered from on-chip LDO 4 ---
+#define SDMMC_SLOT 0
+#define SDMMC_LDO_CHANNEL 4
+#define SDMMC_CLK 43
+#define SDMMC_CMD 44
+#define SDMMC_DATA 39
+
+// --- Buttons ------------------------------------------------------------------
+#define BOOT_BUTTON_PIN 35
+#define PWR_SENSE_PIN 2
+#define PWR_SENSE_PRESSED HIGH
+
+// --- Capabilities -------------------------------------------------------------
+#define HAS_PMU 1
+#define HAS_RTC 1
+#define HAS_AUDIO 1
+#define HAS_SD 1
+#define SD_SPI 0
+#define HAS_LOCK_CONTROLS 1  // BOOT mute + PWR triple-press lock, as on the 1.75C
+// Wi-Fi and BT go through an ESP32 co-processor over SDIO (esp_extconn), which the
+// Arduino WiFi/BLE libraries cannot drive (they expect esp_hosted). Time sync
+// falls back to the PCF85063 and the clock screen.
+#define HAS_WIFI 0
+#define HAS_BT 0
+// Light sleep would stop the DSI video stream that refreshes the panel.
+#define HAS_LIGHT_SLEEP 0
+#define BOARD_NAME "ESP32-P4-Knob-Touch-AMOLED-1.75"
 #endif
 
 // panel redondo (AMOLED 466) o cuadrado; la placa puede redefinirlo
@@ -188,4 +256,24 @@
 // SD por SPI (en vez de SDMMC); solo lo activa la placa que lo necesite
 #ifndef SD_SPI
 #define SD_SPI 0
+#endif
+
+// BOOT mute and the PWR triple-press screen lock, read from raw GPIOs (1.75C
+// and P4 Knob). Other boards keep the AXP PEK short press.
+#ifndef HAS_LOCK_CONTROLS
+#define HAS_LOCK_CONTROLS BOARD_AMOLED_175C
+#endif
+
+// Radios for time sync (nettime.cpp: Wi-Fi NTP, bttime.cpp: BLE). A board
+// without them keeps the RTC and the clock screen; the commands answer ERR.
+#ifndef HAS_WIFI
+#define HAS_WIFI 1
+#endif
+#ifndef HAS_BT
+#define HAS_BT 1
+#endif
+
+// Light sleep on battery with the screen off (power.h)
+#ifndef HAS_LIGHT_SLEEP
+#define HAS_LIGHT_SLEEP 1
 #endif

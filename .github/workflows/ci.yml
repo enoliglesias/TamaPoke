@@ -58,6 +58,29 @@ jobs:
       - name: Compile (Waveshare AMOLED 1.75C)
         run: tools/build_175c.sh --out "$RUNNER_TEMP/out-175c"
 
+  firmware-p4:
+    name: Compile firmware (Waveshare ESP32-P4 Knob AMOLED 1.75)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install arduino-cli
+        uses: arduino/setup-arduino-cli@v2
+
+      # Its own job because the P4 needs core 3.3.12 (the version Waveshare's
+      # examples for this board require), while the S3 builds stay pinned above.
+      - name: Install ESP32 core
+        run: |
+          arduino-cli config init --additional-urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+
+      - name: Install libraries
+        run: arduino-cli lib install "GFX Library for Arduino" SensorLib XPowersLib U8g2
+
+      - name: Compile
+        run: tools/build_p4knob.sh --out "$RUNNER_TEMP/out-p4knob"
+
   generated:
     name: Generated headers up to date
     runs-on: ubuntu-latest

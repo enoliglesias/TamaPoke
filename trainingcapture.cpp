@@ -1,5 +1,5 @@
 #include "trainingcapture.h"
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 bool TrainingCapture::begin(Reader reader) {
   reader_ = reader;
   events_ = xQueueCreate(32, sizeof(TrainingEvent));

@@ -1,5 +1,7 @@
 #include "bttime.h"
 #include "rtcbat.h"
+#include "board.h"
+#if HAS_BT
 #include "clockzone.h"
 #include "btpolicy.h"
 #include "btheap.h"
@@ -797,3 +799,18 @@ bool btSerialCommand(const String &line) {
   }
   return false;
 }
+#else
+// Board without a Bluetooth radio the Arduino core can drive (board.h): no
+// BLE time sync. Bluetooth commands answer ERR so the serial tools can tell.
+void btTimeStart(uint32_t, bool) {}
+void btTimeStop() {}
+void btTimePoll() {}
+bool btTimeBusy() { return false; }
+uint32_t btTimeAppliedCount() { return 0; }
+bool btTimeHasBond() { return false; }
+bool btSerialCommand(const String &line) {
+  if (!line.startsWith("BT")) return false;
+  Serial.println("ERR no Bluetooth on this board");
+  return true;
+}
+#endif  // HAS_BT

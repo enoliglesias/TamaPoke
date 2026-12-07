@@ -13,9 +13,16 @@
 // MCLK=4.096MHz (256*fs), 16kHz, 16-bit, esclavo I2S. Los efectos son tonos
 // cuadrados (estilo Game Boy) sintetizados en una tarea aparte para no
 // bloquear el loop de juego.
+// The P4 Knob has an ES8389 instead (AUDIO_CODEC_ES8389, es8389Init below);
+// the I2S format, the synth and the amplifier handling are the same.
 // ---------------------------------------------------------------------------
 
+#if AUDIO_CODEC_ES8389
+#define CODEC_ADDR 0x10
+#else
 #define ES8311_ADDR 0x18
+#define CODEC_ADDR ES8311_ADDR
+#endif
 #define SAMPLE_RATE 16000
 
 static I2SClass i2s;
@@ -50,19 +57,20 @@ static void updateAmplifierPower() {
 
 // ---- I2C del códec ----
 static bool esW(uint8_t reg, uint8_t val) {
-  Wire.beginTransmission(ES8311_ADDR);
+  Wire.beginTransmission(CODEC_ADDR);
   Wire.write(reg);
   Wire.write(val);
   return Wire.endTransmission() == 0;
 }
 static uint8_t esR(uint8_t reg) {
-  Wire.beginTransmission(ES8311_ADDR);
+  Wire.beginTransmission(CODEC_ADDR);
   Wire.write(reg);
   Wire.endTransmission(false);
-  Wire.requestFrom(ES8311_ADDR, 1);
+  Wire.requestFrom(CODEC_ADDR, 1);
   return Wire.available() ? Wire.read() : 0;
 }
 
+#if !AUDIO_CODEC_ES8389
 // Secuencia de init VERIFICADA EN ESTA PLACA (proyecto PlaneRadar2.0, misma
 // Waveshare 1.75). Clave: reloj DERIVADO DEL BCLK (reg01=0xBF, sin MCLK externo)
 // y referencia interna que alimenta el DAC (reg44=0x58); sin esos dos el codec
@@ -101,6 +109,54 @@ static bool es8311Init() {
   { uint8_t r = esR(0x31); r &= 0x9F; esW(0x31, r); }  // unmute
   return true;
 }
+
+#endif  // !AUDIO_CODEC_ES8389
+
+#if AUDIO_CODEC_ES8389
+static bool esU(uint8_t reg, uint8_t mask, uint8_t val) {
+  return esW(reg, (esR(reg) & ~mask) | (val & mask));
+}
+
+// ES8389 DAC, 16-bit I2S slave clocked from the external MCLK (256*fs). The
+// values are those of Waveshare's board_audio library for the P4 Knob
+// (Apache-2.0, adapted from Espressif's esp_codec_dev es8389.c): the startup
+// table, the board's clocking fix-ups, then bias on and unmute. The DAC volume
+// registers 0x46/0x47 stay at 0xBF (0 dB), the level the ES8311 uses; loudness
+// comes from the synth amplitude (sfxAmp), as on the other boards.
+static bool es8389Init() {
+  static const uint8_t kStartup[][2] = {
+    {0xF3, 0x00}, {0x00, 0x7E}, {0xF3, 0x38}, {0x24, 0x64}, {0x25, 0x04},
+    {0x45, 0x03}, {0x60, 0x2A}, {0x61, 0xC9}, {0x62, 0x4F}, {0x63, 0x06},
+    {0x6B, 0x00}, {0x6D, 0x16}, {0x6E, 0xAA}, {0x6F, 0x66}, {0x70, 0x99},
+    {0x23, 0x00}, {0x72, 0x10}, {0x73, 0x10}, {0x10, 0xC4}, {0x01, 0x08},
+    {0xF1, 0x00}, {0x12, 0x01}, {0x13, 0x01}, {0x14, 0x01}, {0x15, 0x01},
+    {0x16, 0x35}, {0x17, 0x09}, {0x18, 0x91}, {0x19, 0x28}, {0x1A, 0x01},
+    {0x1B, 0x01}, {0x1C, 0x11}, {0x2A, 0x00}, {0x20, 0x60}, {0x40, 0x60},
+    {0xF0, 0x01}, {0x02, 0x00}, {0x04, 0x00}, {0x05, 0x10}, {0x06, 0x00},
+    {0x07, 0xC0}, {0x08, 0x00}, {0x09, 0xC0}, {0x0A, 0x80}, {0x0B, 0x04},
+    {0x0C, 0x01}, {0x0D, 0x00}, {0x0F, 0x10}, {0x21, 0x1F}, {0x22, 0x7F},
+    {0x2F, 0xC0}, {0x30, 0xF4}, {0x31, 0x00}, {0x44, 0x00}, {0x41, 0x7F},
+    {0x42, 0x7F}, {0x43, 0x10}, {0x49, 0x0F}, {0x4C, 0xC0}, {0x00, 0x00},
+    {0x03, 0xC1}, {0x00, 0x01}, {0x4D, 0x00}, {0x26, 0xBF}, {0x27, 0xBF},
+    {0x28, 0xBF}, {0x46, 0xBF}, {0x47, 0xBF}, {0x48, 0xBE},
+  };
+  Wire.beginTransmission(CODEC_ADDR);
+  if (Wire.endTransmission() != 0) return false;
+  for (const auto &rv : kStartup)
+    if (!esW(rv[0], rv[1])) return false;
+  // external MCLK, I2S slave timing, no internal ADC-to-DAC loopback
+  esU(0x01, 0x01, 0x00); esU(0x02, 0xC3, 0x00); esU(0x23, 0x80, 0x00); esW(0xF0, 0x12);
+  // bias on
+  esW(0x4D, 0x00); esU(0x69, 0x20, 0x20); esW(0x61, 0xD9); esW(0x64, 0x8F);
+  esW(0x10, 0xE4); esW(0x00, 0x01); esW(0x03, 0xC3); esW(0x24, 0x6A); esW(0x25, 0x0A);
+  return esU(0x40, 0x03, 0x00);  // unmute
+}
+#define codecInit es8389Init
+#define CODEC_NAME "ES8389"
+#else
+#define codecInit es8311Init
+#define CODEC_NAME "ES8311"
+#endif
 
 // ---- sintetizador de tono cuadrado ----
 struct Note { uint16_t f, ms; };
@@ -174,7 +230,7 @@ void audioBegin() {
     Serial.println("I2S begin fallo");
     return;
   }
-  if (!es8311Init()) { Serial.println("ES8311 no responde (audio off)"); return; }
+  if (!codecInit()) { Serial.println(CODEC_NAME " no responde (audio off)"); return; }
 
   Preferences p;
   p.begin("tamapoke", true);

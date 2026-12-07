@@ -1,5 +1,7 @@
 #include "nettime.h"
 #include "rtcbat.h"
+#include "board.h"
+#if HAS_WIFI
 #include <WiFi.h>
 #include <Preferences.h>
 #include <time.h>
@@ -343,3 +345,22 @@ bool netSerialCommand(const String &line) {
   }
   return false;
 }
+#else
+// Board without a Wi-Fi radio the Arduino core can drive (board.h): no NTP.
+// The clock still comes from the RTC and the clock screen; Wi-Fi commands
+// answer ERR so the serial tools can tell.
+bool netTimeHasCreds() { return false; }
+void netTimeSetSsid(const String &) {}
+void netTimeSetPass(const String &) {}
+void netTimeClear() {}
+String netTimeSsid() { return String(); }
+bool netTimeSync() { return false; }
+bool netTimeStartAsync() { return false; }
+bool netTimeBusy() { return false; }
+NetTimeAsync netTimeAsyncTake(uint32_t *) { return NT_IDLE; }
+bool netSerialCommand(const String &line) {
+  if (!line.startsWith("WIFI")) return false;
+  Serial.println("ERR no Wi-Fi on this board");
+  return true;
+}
+#endif  // HAS_WIFI

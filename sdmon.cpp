@@ -13,6 +13,10 @@ static fs::FS &SpriteFS = SD;
 #include <SD_MMC.h>
 #include <driver/sdmmc_host.h>
 #include <esp_vfs_fat.h>
+#if defined(SDMMC_LDO_CHANNEL)
+#include <sd_pwr_ctrl_by_on_chip_ldo.h>
+#include "esp32-hal-ldo.h"
+#endif
 static fs::FS &SpriteFS = SD_MMC;
 #endif
 
@@ -173,12 +177,31 @@ static bool sdMount() {
 // Primero se intenta montar: una tarjeta que se lee no se borra nunca.
 static bool sdFormat() {
   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
-  host.slot = SDMMC_HOST_SLOT_1;
   host.flags = SDMMC_HOST_FLAG_1BIT;
   sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
+#if defined(SDMMC_LDO_CHANNEL)
+  // ESP32-P4 slot 0: fixed IO MUX pins (0 means "not set" to ESP-IDF) and the
+  // card powered from an on-chip LDO, the same setup SD_MMC.begin() uses.
+  host.slot = SDMMC_HOST_SLOT_0;
+  slot.clk = slot.cmd = slot.d0 = slot.d1 = slot.d2 = slot.d3 = GPIO_NUM_0;
+  slot.d4 = slot.d5 = slot.d6 = slot.d7 = GPIO_NUM_0;
+  sd_pwr_ctrl_ldo_config_t ldoCfg = {};
+  ldoCfg.ldo_chan_id = SDMMC_LDO_CHANNEL;
+  sd_pwr_ctrl_handle_t pwr = nullptr;
+  ldoSdmmcPrepareAcquire(SDMMC_LDO_CHANNEL);
+  if (sd_pwr_ctrl_new_on_chip_ldo(&ldoCfg, &pwr) != ESP_OK) {
+    ldoSdmmcDriverCreateFailed(SDMMC_LDO_CHANNEL);
+    Serial.println("SD: no se pudo alimentar la tarjeta (LDO)");
+    return false;
+  }
+  ldoSdmmcDriverAttached(SDMMC_LDO_CHANNEL);
+  host.pwr_ctrl_handle = pwr;
+#else
+  host.slot = SDMMC_HOST_SLOT_1;
   slot.clk = (gpio_num_t)SDMMC_CLK;
   slot.cmd = (gpio_num_t)SDMMC_CMD;
   slot.d0 = (gpio_num_t)SDMMC_DATA;
+#endif
   slot.width = 1;
   esp_vfs_fat_sdmmc_mount_config_t cfg = {};
   cfg.format_if_mount_failed = true;
@@ -186,11 +209,15 @@ static bool sdFormat() {
   cfg.allocation_unit_size = 32 * 1024;
   sdmmc_card_t *card = nullptr;
   esp_err_t err = esp_vfs_fat_sdmmc_mount("/sdfmt", &host, &slot, &cfg, &card);
+  if (err == ESP_OK) esp_vfs_fat_sdcard_unmount("/sdfmt", card);
+#if defined(SDMMC_LDO_CHANNEL)
+  sd_pwr_ctrl_del_on_chip_ldo(pwr);  // SD_MMC.begin() below takes the LDO again
+  ldoSdmmcDriverDetached(SDMMC_LDO_CHANNEL);
+#endif
   if (err != ESP_OK) {
     Serial.printf("SD: no se pudo formatear (0x%x)\n", err);
     return false;
   }
-  esp_vfs_fat_sdcard_unmount("/sdfmt", card);
   return sdMount();
 }
 #endif

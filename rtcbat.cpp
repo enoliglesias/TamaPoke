@@ -122,8 +122,9 @@ void pmuEnablePanel() {
     Serial.println("AXP2101 no detectado (pmuEnablePanel)");
     return;
   }
-#if BOARD_AMOLED_175C
+#if BOARD_AMOLED_175C || defined(BOARD_P4_KNOB_175)
   // Panel on VCC3V3 (DCDC1). Leave the AXP LDO voltages at board defaults.
+  // P4 Knob: Waveshare's own firmware never reprograms the AXP rails either.
   (void)0;
 #else
   pmu.setBLDO1Voltage(3300);   // OLED VDD
@@ -175,16 +176,16 @@ bool usbPresent() { refreshPower(); return cachedUsb; }
 bool usbPresentNow() { return pmuOk ? pmu.isVbusIn() : true; }
 
 void pwrSetup() {
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
   if (pmuOk) {
     // AXP2101 register 0x27 bits [3:2] = 00: keep the 4 s hardware power-off.
-    // No PEK IRQ here: the triple press is read raw from GPIO3 (screenlock.h).
+    // No PEK IRQ here: the triple press is read raw from PWR_SENSE_PIN (screenlock.h).
     if (!pmu.setPowerKeyPressOffTime(XPOWERS_POWEROFF_4S))
       Serial.println("PWR: could not set AXP 4s shutdown; check PMU");
     pmu.disableIRQ(XPOWERS_AXP2101_ALL_IRQ);
     pmu.clearIrqStatus();
   }
-  // SYS_OUT is already pulled up on the board (R9). High = PWR held.
+  // SYS_OUT is already pulled up on the board (R9 on the 1.75C). High = PWR held.
   pinMode(PWR_SENSE_PIN, INPUT);
 #else
   if (!pmuOk) return;
@@ -196,8 +197,8 @@ void pwrSetup() {
 }
 
 bool pwrShortPressed() {
-#if BOARD_AMOLED_175C
-  return false;  // raw GPIO3 goes to PwrButton in the sketch (triple press)
+#if HAS_LOCK_CONTROLS
+  return false;  // raw PWR_SENSE_PIN goes to PwrButton in the sketch (triple press)
 #else
   if (!pmuOk) return false;
   // INTSTS2 a mano: getIrqStatus() de XPowersLib 0.3.3 guarda una lectura I2C

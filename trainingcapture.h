@@ -1,7 +1,7 @@
 #pragma once
 #include "board.h"
 #include "trainingtouch.h"
-#if BOARD_AMOLED_175C
+#if HAS_LOCK_CONTROLS
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
