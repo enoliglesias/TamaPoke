@@ -18,6 +18,13 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   battle stats a little and the one matching how you fought two more: landing
   blows trains ATK, guarding DEF, striking first SPD. Either way the wild one
   counts as seen in the Pokédex (grey dot).
+- **Three minigames instead of the ball game (P4 Knob).** The play button opens
+  a menu: a **race** round the edge of the screen against a rival, run by
+  spinning the knob (spin too hard and it runs out of breath; tap to jump the
+  rocks); **Diglett** popping out of a ring of holes, to tap before they hide
+  (leave Voltorb alone, a golden one is worth three); and **berries** to catch,
+  moving with the knob or a finger (missing one or catching a rock costs a
+  life). All train SPEED, each keeps its own record, and the berries also feed.
 - **Sparring (P4 Knob).** FIGHT on the card's battle page calls a rival of any
   biome for a battle whenever your Pokémon has the energy. Each win in a row
   brings a stronger one; the streak shows at the end.

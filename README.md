@@ -285,10 +285,14 @@ libraries can't drive), the IMU and light sleep.
 - Ball minigame: turning moves your Pokémon, and the ball bounces off its head;
   tapping the ball still works.
 - Battle: turning highlights attack, guard or run; a tap off the buttons picks it.
+- Play button: a menu of three minigames instead of the ball game. Turning
+  highlights one. Race: spinning runs (pace it, or it runs out of breath), a
+  tap jumps. Berries: turning moves your Pokémon. Diglett: touch only.
 - Shield game: turning swings the shield, 15° a detent.
 
-**Also only on this board:** wild Pokémon that come by and can be battled, the
-shield game for DEF, the pet's reaction to the weather and a daily copy of the
+**Also only on this board:** three minigames on the play button in place of
+the ball game, wild Pokémon that come by and can be battled, the shield game
+for DEF, the pet's reaction to the weather and a daily copy of the
 save on the SD card, restored from the settings screen ("Backup"). Details in
 [`PORTING.md`](PORTING.md).
 
@@ -426,7 +430,7 @@ Pokédex number (persisted in NVS).
 
 Each creature has ATK/DEF/SPD = real gen-1 base × **genes** (90–110 %, rolled at
 hatch) + level + **training**:
-- SPEED ← the minigame
+- SPEED ← the minigame (on the P4 Knob, any of its three)
 - DEFENSE ← sustained good care (12 h with no slip-ups) and the shield game (P4 Knob)
 - STRENGTH ← the training bag (whacking)
 - All three ← a win against a wild Pokémon or a sparring rival (P4 Knob), the
@@ -548,7 +552,7 @@ runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio tes
 `TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
 `LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot) ·
 `SHOT` (the screen as raw RGB565; `tools/shot.py --port <port> out.png` saves a PNG) · `TAP <x> <y>` /
-`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them) · `SKYDATE <month> <day>` / `SKYDATE` (P4: show another date's scene: season, moon, special days) · `SKYBIOME <0-5>` / `SKYBIOME` (P4: draw another biome's landscape) · `DESK 1` / `DESK 0` (P4: show the desk clock now, back to normal) · `WILD [dex]` / `WILD -1` / `BATTLE` / `SPAR` (P4: a wild Pokémon comes by, goes away, battle it; a sparring match) · `SHIELD` / `SHIELD?` (P4: start the shield game, its state) · `BACKUP` / `RESTORE [0|1]` (P4: copy the save to the SD card, put back the newest or the one before) · `DIARY` (the diary's lines).
+`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them) · `SKYDATE <month> <day>` / `SKYDATE` (P4: show another date's scene: season, moon, special days) · `SKYBIOME <0-5>` / `SKYBIOME` (P4: draw another biome's landscape) · `DESK 1` / `DESK 0` (P4: show the desk clock now, back to normal) · `WILD [dex]` / `WILD -1` / `BATTLE` / `SPAR` (P4: a wild Pokémon comes by, goes away, battle it; a sparring match) · `SHIELD` / `SHIELD?` (P4: start the shield game, its state) · `MINI 0|1|2` / `MINI -1` / `MINI?` (P4: try the race, Diglett or berries without rewards or records, leave, its state) · `BACKUP` / `RESTORE [0|1]` (P4: copy the save to the SD card, put back the newest or the one before) · `DIARY` (the diary's lines).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 

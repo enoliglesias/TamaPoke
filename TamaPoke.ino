@@ -63,12 +63,14 @@
 #include "daylife.h"
 #include "battle.h"
 #include "shield.h"
+#include "minigames.h"
 #include <Preferences.h>
 
 // Types used in function signatures go here: the Arduino builder inserts its
 // generated prototypes before the first function, ahead of later definitions.
 // Where the knob acts: the screen on show, or nothing (locked, dialogs, keyboard...)
-enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME, KC_BATTLE, KC_SHIELD };
+enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME, KC_BATTLE, KC_SHIELD,
+                         KC_GAMEMENU, KC_MINI };
 // One pill of the settings row (clock screen); w = 0 when the board has no such setting
 #define PILL_H 30
 enum SettingPill : uint8_t { PILL_SND, PILL_VIB, PILL_BRI, PILL_LANG, PILL_COUNT };
@@ -319,6 +321,58 @@ struct {
 } bt;
 static char wildMsg[80];
 uint8_t sparStreak = 0;  // sparring wins in a row (not kept over a restart)
+#endif
+
+#if HAS_GAME_MENU
+// The play button opens a menu of three minigames (minigames.h) instead of the
+// ball game: a race round the screen run with the knob, Diglett to tap, and
+// berries to catch. All train SPEED (Pet::miniResult).
+uint32_t gameMenuUntil = 0;     // the menu is open until this millis
+#define GM_Y 288                // its three buttons
+#define GM_H 58
+#define GM_W 100
+#define GM_STEP 106
+#define GM_X0 (CX - 156)
+int8_t miniGame = -1;           // the MG_* on show, -1 none
+uint32_t miniT0 = 0, miniLast = 0, miniOverUntil = 0;
+uint16_t miniScore = 0;
+bool miniNewHi = false;
+uint8_t miniGain = 0;           // the SPEED training the round gave
+int miniKnob = 0;               // detents not yet run (race)
+bool miniTrial = false;         // started with MINI over serial: no rewards and no records (tests)
+PmdMon miniPmd[3];              // race: the rival; mole: Diglett, a golden one, Voltorb
+int16_t miniRivalDex = 0;
+// race
+race::Runner rcMe, rcFoe;
+float rcPace = 120, rcBoost = 15;
+int16_t rcRocks[race::kRocks];
+uint32_t rcJumpUntil = 0, rcStumbleUntil = 0, rcAnimMe = 0, rcAnimFoe = 0;
+bool rcWon = false;
+// mole
+struct MolePop {
+  int8_t hole;                  // -1: none
+  uint8_t kind;
+  uint32_t at, until, hitAt;    // hitAt 0: not hit
+  int8_t pts;                   // what the tap on it scored
+};
+MolePop mlPops[mole::kMaxUp];
+uint32_t mlNext = 0, mlFlashUntil = 0, mlPetUntil = 0;
+uint8_t mlCombo = 0, mlPetAct = PMD_IDLE;
+// catcher
+struct CatchDrop {
+  int16_t x;                    // from the centre
+  uint8_t kind;
+  uint32_t at;
+  float speed;
+  bool live;
+};
+CatchDrop ctDrops[6];
+uint32_t ctNext = 0, ctHurtUntil = 0, ctYumUntil = 0;
+uint16_t ctN = 0, ctBerries = 0;
+uint8_t ctLives = catcher::kLives;
+float ctPetX = 0;
+int ctLastX = 0;
+int8_t ctFacing = 1;
 #endif
 
 #if HAS_SHIELD_GAME
@@ -1057,6 +1111,9 @@ PowerCtx powerCtx(uint32_t now) {
 #if HAS_SHIELD_GAME
   c.gameOpen = c.gameOpen || shieldOpen;
 #endif
+#if HAS_GAME_MENU
+  c.gameOpen = c.gameOpen || miniGame >= 0;
+#endif
   c.usb = usbPresent();
   c.charging = batCharging();
   c.batPct = batPercent();
@@ -1542,6 +1599,20 @@ void handleSerial() {
   } else if (line == "BATTLE") {
     if (wildDex && !battleOpen) battleStart(millis());
     Serial.println("DONE");
+#if HAS_GAME_MENU
+  } else if (line.startsWith("MINI ")) {
+    // MINI 0|1|2: race, mole, catcher, as a trial (also asleep, and it gives
+    // nothing); MINI -1: away
+    const int g = line.substring(5).toInt();
+    if (g < 0) miniClose();
+    else if (g < MG_COUNT) startMini((uint8_t)g, true);
+    Serial.printf("MINI %d\n", miniGame);
+    Serial.println("DONE");
+  } else if (line == "MINI?") {
+    Serial.printf("MINI game=%d score=%u t=%lu race=%.0f/%.0f v=%.0f breath=%.0f lives=%u\n", miniGame, miniScore,
+                  (unsigned long)(millis() - miniT0), rcMe.pos, rcFoe.pos, rcMe.v, rcMe.breath, ctLives);
+    Serial.println("DONE");
+#endif
   } else if (line == "SPAR") {
     sparStart();
     Serial.printf("SPAR %d lv=%u streak=%u\n", battleOpen ? wildDex : 0, wildLv, sparStreak);
@@ -1576,8 +1647,8 @@ void handleSerial() {
     Serial.printf("shiny=%d streak=%u/%u bond=%u medals=0x%X(%u) nick=%s\n",
                   pet.shiny, pet.streak, pet.bestStreak, pet.bond, pet.medals,
                   pet.totalMedals, pet.nick);
-    Serial.printf("nature=%u wins=%u shieldHi=%u diary=%u\n", pet.nature, pet.wins, pet.shieldHi,
-                  pet.diaryCount());
+    Serial.printf("nature=%u wins=%u shieldHi=%u diary=%u race=%u mole=%u catch=%u\n", pet.nature, pet.wins,
+                  pet.shieldHi, pet.diaryCount(), pet.raceBest, pet.moleHi, pet.catchHi);
     Serial.println("DONE");
   }
 }
@@ -1666,6 +1737,9 @@ static KnobCtx knobCtx() {
 #if HAS_SHIELD_GAME
   if (shieldOpen) return shOverUntil ? KC_NONE : KC_SHIELD;
 #endif
+#if HAS_GAME_MENU
+  if (miniGame >= 0) return miniOverUntil ? KC_NONE : KC_MINI;
+#endif
 #if HAS_ENCOUNTERS
   if (battleOpen) return KC_BATTLE;
 #endif
@@ -1676,6 +1750,9 @@ static KnobCtx knobCtx() {
   if (clockOpen) return KC_CLOCK;
   if (cardOpen) return KC_CARD;
   if (pet.ceremony || choiceKind || confirmUntil) return KC_NONE;
+#if HAS_GAME_MENU
+  if (gameMenuUntil) return KC_GAMEMENU;
+#endif
   return feedMenuUntil ? KC_FEED : KC_NONE;
 }
 
@@ -1703,7 +1780,7 @@ void handleKnob() {
     gameKnob = false;
   }
   // the knob task clicks each detent at once, on the screens where it moves something
-  knobSetTicks(ctx != KC_NONE && ctx != KC_GAME && ctx != KC_SHIELD && dimStage == 0);
+  knobSetTicks(ctx != KC_NONE && ctx != KC_GAME && ctx != KC_SHIELD && ctx != KC_MINI && dimStage == 0);
   if (!steps || ctx == KC_NONE) return;
   if (dimStage > 0) {  // like a touch, the first turn on a dimmed screen only wakes it
     wakeUI();
@@ -1761,6 +1838,17 @@ void handleKnob() {
       break;
     case KC_BATTLE:
       knobSel = knobMove(knobSel, steps, 3);
+      break;
+    case KC_GAMEMENU:
+#if HAS_GAME_MENU
+      knobSel = knobMove(knobSel, steps, 3);
+      gameMenuUntil = millis() + 6000;  // turning keeps the menu open
+#endif
+      break;
+    case KC_MINI:
+#if HAS_GAME_MENU
+      miniKnobTurn(steps);
+#endif
       break;
     case KC_SHIELD:
 #if HAS_SHIELD_GAME
@@ -1869,11 +1957,17 @@ void handleTouch() {
 #if HAS_SHIELD_GAME
     if (shieldOpen && !swallowGesture) shieldTouch(x, y);
 #endif
+#if HAS_GAME_MENU
+    if (miniGame >= 0 && !swallowGesture) miniPress(x, y, true);
+#endif
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
 #if HAS_SHIELD_GAME
     if (shieldOpen && !swallowGesture) shieldTouch(x, y);
+#endif
+#if HAS_GAME_MENU
+    if (miniGame >= 0 && !swallowGesture) miniPress(x, y, false);
 #endif
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
     if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && millis() - tStart > 3000 &&
@@ -1917,6 +2011,9 @@ void onSwipeV(int dir) {
 #if HAS_SHIELD_GAME
   if (shieldOpen) return;
 #endif
+#if HAS_GAME_MENU
+  if (miniGame >= 0) return;
+#endif
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1939,6 +2036,9 @@ void onSwipe(int dir) {
 #endif
 #if HAS_SHIELD_GAME
   if (shieldOpen) return;
+#endif
+#if HAS_GAME_MENU
+  if (miniGame >= 0) return;
 #endif
   if (cardOpen) {  // dentro de la ficha: cambiar de pagina
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
@@ -2077,6 +2177,12 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
 #endif
+#if HAS_GAME_MENU
+  if (miniGame >= 0) {  // the games take the press (miniPress); a tap at the top gives up
+    if (y < 40 && !miniOverUntil) miniClose();
+    return;
+  }
+#endif
   if (choiceKind) {          // dialogo de decision: boton accion (arriba) / mantener (abajo)
     bool b1 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 206 && y <= 258);  // accion
     bool b2 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 268 && y <= 320);  // mantener / quedaros
@@ -2097,6 +2203,25 @@ void onTap(int16_t x, int16_t y) {
     confirmUntil = 0;
     return;
   }
+#if HAS_GAME_MENU
+  if (gameMenuUntil) {  // the game menu: race | mole | catcher
+    int item = -1;
+    if (timeLeft(gameMenuUntil)) {
+      if (y >= GM_Y - 6 && y <= GM_Y + GM_H + 8 && abs(x - CX) <= 162) {
+        item = (x - GM_X0 + (GM_STEP - GM_W) / 2) / GM_STEP;
+        item = item < 0 ? 0 : item > 2 ? 2 : item;
+      } else {
+        item = knobSel;  // a tap off the menu confirms the knob's highlight (none: closes it)
+      }
+    }
+    gameMenuUntil = 0;
+    if (item >= 0) {
+      sfxPlay(SFX_TAP);
+      startMini((uint8_t)item, false);
+    }
+    return;
+  }
+#endif
   if (feedMenuUntil) {       // selector de comida
     int item = -1;
     if (timeLeft(feedMenuUntil)) {
@@ -2145,7 +2270,14 @@ void onTap(int16_t x, int16_t y) {
       if (i == 0) {
         if (!pet.sleeping) feedMenuUntil = millis() + 6000;
       } else if (i == 1) {
+#if HAS_GAME_MENU
+        if (!pet.sleeping) {
+          gameMenuUntil = millis() + 6000;
+          knobSel = -1;
+        }
+#else
         startGame();
+#endif
       } else if (i == 2) {
         pet.toggleLight();
       } else {
@@ -2518,6 +2650,9 @@ static bool staticScreen() {
 #if HAS_SHIELD_GAME
   if (shieldOpen) return false;
 #endif
+#if HAS_GAME_MENU
+  if (miniGame >= 0) return false;
+#endif
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -2658,6 +2793,12 @@ bool render() {
     return true;
   }
 #endif
+#if HAS_GAME_MENU
+  if (miniGame >= 0) {
+    renderMini();
+    return true;
+  }
+#endif
 #if HAS_ENCOUNTERS
   if (battleOpen) {
     renderBattle();
@@ -2759,6 +2900,9 @@ bool render() {
   }
 #endif
 
+#if HAS_GAME_MENU
+  if (gameMenuUntil) drawGameMenu();
+#endif
   // selector de comida
   if (feedMenuUntil) {
     if (!timeLeft(feedMenuUntil)) {
@@ -3401,6 +3545,9 @@ static bool sceneLooked() {
 #if HAS_SHIELD_GAME
          && !shieldOpen
 #endif
+#if HAS_GAME_MENU
+         && miniGame < 0 && !gameMenuUntil
+#endif
       ;
 }
 
@@ -3798,6 +3945,562 @@ void battleTap(int16_t x, int16_t y) {
   if (y >= BT_BTN_Y - 10 && y <= BT_BTN_Y + BT_BTN_H + 14 && abs(x - CX) <= 166) move = (x - (CX - 162)) / 108;
   if (move < 0 || move > 2) move = knobSel;  // a tap off the moves confirms the knob's highlight
   if (move >= 0 && move <= 2) battleChoose((uint8_t)move, millis());
+}
+#endif
+
+#if HAS_GAME_MENU
+// ---------- the game menu and its three minigames ----------
+
+// The menu over the scene, where the food one opens: three buttons, the knob's
+// highlight on one of them.
+void drawGameMenu() {
+  if (!timeLeft(gameMenuUntil)) {
+    gameMenuUntil = 0;
+    return;
+  }
+  const char *label[3] = { T(S_GM_RACE), dexName(50), T(S_GM_BERRY) };
+  static const uint16_t FILL[3] = { UI_BAR_WARN, C565(0x9a, 0x6a, 0x3c), UI_BAR_BAD };
+  gfx->fillRoundRect(GM_X0 - 8, GM_Y - 8, 3 * GM_STEP - GM_STEP + GM_W + 16, GM_H + 16, 16, UI_WHITE);
+  gfx->drawRoundRect(GM_X0 - 8, GM_Y - 8, 3 * GM_STEP - GM_STEP + GM_W + 16, GM_H + 16, 16, inkColor());
+  for (int i = 0; i < 3; i++) {
+    const int bx = GM_X0 + i * GM_STEP;
+    if (knobSel == i) drawKnobFocus(bx - 3, GM_Y - 3, GM_W + 6, GM_H + 6, 14, true);
+    gfx->fillRoundRect(bx, GM_Y, GM_W, GM_H, 12, FILL[i]);
+    const uint8_t sz = textW(label[i], 2) <= GM_W - 8 ? 2 : 1;
+    gfx->setTextColor(UI_WHITE);
+    setSize(sz);
+    setCur(bx + GM_W / 2 - textW(label[i], sz) / 2, GM_Y + GM_H / 2 - (sz == 2 ? 8 : 4));
+    printT(label[i]);
+    if (knobSel == i) drawKnobFocus(bx - 3, GM_Y - 3, GM_W + 6, GM_H + 6, 14, false);
+  }
+}
+
+void miniClose() {
+  miniGame = -1;
+  miniOverUntil = 0;
+  for (PmdMon &m : miniPmd) m.unload();
+}
+
+void startMini(uint8_t game, bool trial) {
+  if (pet.isEgg() || (pet.sleeping && !trial) || pet.ceremony || game >= MG_COUNT) return;
+  miniTrial = trial;
+#if HAS_ENCOUNTERS
+  if (wildDex && !battleOpen) wildLeave(millis());  // a visitor in the scene goes on its way
+#endif
+  for (PmdMon &m : miniPmd) m.unload();
+  const uint32_t now = millis();
+  miniGame = (int8_t)game;
+  miniT0 = miniLast = now;
+  miniOverUntil = 0;
+  miniScore = 0;
+  miniNewHi = false;
+  miniGain = 0;
+  miniKnob = 0;
+  if (game == MG_RACE) {
+    miniRivalDex = battle::sparPick(pet.level(), (uint32_t)random(0x7FFFFFFF));
+    if (miniRivalDex) miniPmd[0].load((uint8_t)miniRivalDex, false);
+    const battle::Fighter f = battle::make(miniRivalDex ? miniRivalDex : 19, pet.level(), 100,
+                                           0, 0, battle::wildTraining(pet.level(), (uint32_t)random(0x7FFFFFFF)));
+    rcPace = race::rivalPace(f.spe, pet.speStat());
+    rcBoost = race::boostOf(pet.speStat());
+    rcMe = race::Runner();
+    rcFoe = race::Runner();
+    race::rocks((uint32_t)random(0x7FFFFFFF), rcRocks);
+    rcJumpUntil = rcStumbleUntil = 0;
+    rcAnimMe = rcAnimFoe = 0;
+    rcWon = false;
+  } else if (game == MG_MOLE) {
+    miniPmd[0].load(50, false);
+    miniPmd[1].load(50, true);
+    miniPmd[2].load(100, false);
+    for (MolePop &p : mlPops) p.hole = -1;
+    mlNext = now + 900;
+    mlFlashUntil = mlPetUntil = 0;
+    mlCombo = 0;
+  } else {
+    for (CatchDrop &d : ctDrops) d.live = false;
+    ctNext = now + 800;
+    ctHurtUntil = ctYumUntil = 0;
+    ctN = ctBerries = 0;
+    ctLives = catcher::kLives;
+    ctPetX = CX;
+    ctLastX = 0;
+    ctFacing = 1;
+  }
+}
+
+// The end of a round: the pet's rewards, and the result on show for 4.5 s.
+static void miniFinish(uint16_t score, uint8_t effort, uint8_t food, uint32_t now) {
+  const uint8_t before = pet.trSpe;
+  miniNewHi = !miniTrial && pet.miniResult((uint8_t)miniGame, score, effort, food);
+  miniGain = pet.trSpe - before;
+  miniScore = score;
+  miniOverUntil = now + 4500;
+  sfxPlay(miniNewHi ? SFX_MEDAL : SFX_LEVEL);
+}
+
+void miniKnobTurn(int steps) {
+  if (miniGame == MG_RACE) miniKnob += steps;
+  else if (miniGame == MG_CATCH) {
+    ctPetX += steps * 22;
+    ctFacing = steps > 0 ? 1 : -1;
+  }
+}
+
+// ---- race
+
+#define RC_R_ME 172     // the lanes' radius: the pet outside, the rival inside
+#define RC_R_FOE 142
+#define RC_IN 124       // the track's edges
+#define RC_OUT 192
+#define RC_COUNT_MS 3000  // 3, 2, 1 before the start
+
+static void rcPoint(float deg, int r, int &x, int &y) {
+  const float a = deg * 0.0174533f;
+  x = CX + (int)(sinf(a) * r);
+  y = CY - (int)(cosf(a) * r);
+}
+
+static void stepRace(uint32_t now, uint32_t dt) {
+  if (now - miniT0 < RC_COUNT_MS) {
+    miniKnob = 0;  // no false start
+    return;
+  }
+  int det = miniKnob;
+  miniKnob = 0;
+  if (timeLeft(rcStumbleUntil)) det = 0;
+  const float before = rcMe.pos;
+  race::step(rcMe, det, dt, rcBoost);
+  for (int16_t r : rcRocks)
+    if (race::crosses(before, rcMe.pos, r) && !timeLeft(rcJumpUntil) && !timeLeft(rcStumbleUntil)) {
+      rcMe.v *= 0.25f;  // tripped over it
+      rcStumbleUntil = now + 600;
+      sfxPlay(SFX_DENY);
+      hapticPlay(HFX_HATCH);
+    }
+  rcFoe.pos += race::rivalSpeed(rcPace, rcFoe.pos, now) * dt / 1000.0f;
+  rcAnimMe += (uint32_t)(dt * (0.3f + rcMe.v / 110.0f));
+  rcAnimFoe += (uint32_t)(dt * (0.3f + rcPace / 110.0f));
+  if (rcMe.pos >= race::kLength || rcFoe.pos >= race::kLength) {
+    rcWon = rcMe.pos >= race::kLength;
+    const uint32_t tenths = (now - miniT0 - RC_COUNT_MS) / 100;
+    miniFinish(rcWon ? (uint16_t)(tenths > 65535 ? 65535 : tenths) : 0, race::effort(rcWon, rcMe.pos), 0, now);
+    if (rcWon) hapticPlay(HFX_HEART);
+  }
+}
+
+// a runner on its lane: walking the way the track goes, hopping over a rock,
+// or tripped
+static void drawRunner(PmdMon &m, float pos, int r, uint32_t anim, bool isPet, uint32_t now) {
+  if (!m.loaded) return;
+  int x, y;
+  rcPoint(pos, r, x, y);
+  uint8_t act = cosf(pos * 0.0174533f) >= 0 ? PMD_WALKR : PMD_WALKL;
+  if (isPet && timeLeft(rcStumbleUntil) && m.has(PMD_HURT)) act = PMD_HURT;
+  if (!m.has(act)) act = PMD_IDLE;
+  if (isPet && timeLeft(rcJumpUntil)) y -= (int)(30 * sinf(3.14159f * (600 - (rcJumpUntil - now)) / 600.0f));
+  gfx->fillEllipse(x, y, 20, 6, C565(0x8a, 0x6e, 0x48));
+  drawPmdActM(m, act, x, y, anim, true, false, 2);
+}
+
+static void renderRace(uint32_t now) {
+  const uint16_t grass = C565(0x7c, 0xc0, 0x6a), track = C565(0xd8, 0xb0, 0x7c);
+  gfx->fillScreen(grass);
+  gfx->fillCircle(CX, CY, RC_OUT, track);
+  gfx->fillCircle(CX, CY, RC_IN, grass);
+  for (int a = 0; a < 360; a += 12) {  // the dashed line between the lanes
+    int x, y;
+    rcPoint((float)a, (RC_R_ME + RC_R_FOE) / 2, x, y);
+    gfx->fillCircle(x, y, 2, UI_WHITE);
+  }
+  for (int k = 0; k < 8; k++)  // the start and finish line, chequered
+    for (int c = 0; c < 2; c++)
+      gfx->fillRect(CX - 5 + c * 5, CY - RC_OUT + k * 9 - 1, 5, 9, (k + c) % 2 ? UI_INK : UI_WHITE);
+  for (int16_t r : rcRocks) {  // the rocks on the pet's lane
+    int x, y;
+    rcPoint(r, RC_R_ME - 4, x, y);
+    gfx->fillCircle(x, y, 10, C565(0x7a, 0x70, 0x68));
+    gfx->fillCircle(x - 3, y - 3, 4, C565(0xa8, 0xa0, 0x98));
+  }
+  const float meAt = fmodf(rcMe.pos, 360.0f), foeAt = fmodf(rcFoe.pos, 360.0f);
+  // the lower one on the screen in front
+  if (cosf(meAt * 0.0174533f) * RC_R_ME < cosf(foeAt * 0.0174533f) * RC_R_FOE) {
+    drawRunner(miniPmd[0], foeAt, RC_R_FOE, rcAnimFoe, false, now);
+    drawRunner(pmd, meAt, RC_R_ME, rcAnimMe, true, now);
+  } else {
+    drawRunner(pmd, meAt, RC_R_ME, rcAnimMe, true, now);
+    drawRunner(miniPmd[0], foeAt, RC_R_FOE, rcAnimFoe, false, now);
+  }
+
+  // the middle: the countdown, then the lap, the time, the breath and a hint
+  gfx->setTextColor(UI_INK);
+  const uint32_t since = now - miniT0;
+  if (since < RC_COUNT_MS) {
+    char c[4];
+    snprintf(c, sizeof(c), "%lu", (unsigned long)(3 - since / 1000));
+    setSize(8);
+    setCur(centerX(c, 8), CY - 40);
+    printT(c);
+    setSize(2);
+    setCur(centerX(T(S_RACE_SPIN), 2), CY + 50);
+    printT(T(S_RACE_SPIN));
+    return;
+  }
+  if (since < RC_COUNT_MS + 700) {
+    setSize(5);
+    setCur(centerX(T(S_RACE_GO), 5), CY - 20);
+    printT(T(S_RACE_GO));
+    return;
+  }
+  char b[32];
+  const unsigned lap = (unsigned)(rcMe.pos / 360.0f) + 1;
+  snprintf(b, sizeof(b), T(S_LAP_FMT), lap > race::kLaps ? race::kLaps : lap, (unsigned)race::kLaps);
+  setSize(2);
+  setCur(centerX(b, 2), CY - 66);
+  printT(b);
+  const uint32_t tenths = (since - RC_COUNT_MS) / 100;
+  snprintf(b, sizeof(b), T(S_TIME_FMT), (unsigned)(tenths / 10), (unsigned)(tenths % 10));
+  setSize(3);
+  setCur(centerX(b, 3), CY - 34);
+  printT(b);
+  // breath: a bar that empties as the knob spins, red while out of breath
+  const int bw = 150, fw = (int)(bw * rcMe.breath / 100);
+  gfx->fillRoundRect(CX - bw / 2, CY + 6, bw, 12, 5, UI_TRACK);
+  if (fw > 3) gfx->fillRoundRect(CX - bw / 2, CY + 6, fw, 12, 5, rcMe.tired ? UI_BAR_BAD : rcMe.breath < 35 ? UI_BAR_WARN : UI_BAR_OK);
+  const char *hint = rcMe.tired ? T(S_RACE_TIRED) : (since < RC_COUNT_MS + 6000 ? T(S_RACE_JUMP) : nullptr);
+  if (hint) {
+    gfx->setTextColor(rcMe.tired ? UI_BAR_BAD : UI_INK);
+    setSize(textW(hint, 2) <= 2 * RC_IN - 30 ? 2 : 1);
+    setCur(centerX(hint, textW(hint, 2) <= 2 * RC_IN - 30 ? 2 : 1), CY + 36);
+    printT(hint);
+  }
+}
+
+// ---- mole
+
+#define ML_CY 246   // the ring of holes
+#define ML_R 128
+
+static void mlHole(int h, int &x, int &y) {
+  const float a = h * 45 * 0.0174533f;
+  x = CX + (int)(sinf(a) * ML_R);
+  y = ML_CY - (int)(cosf(a) * ML_R);
+}
+
+static void stepMole(uint32_t now) {
+  const uint32_t elapsed = now - miniT0;
+  if (elapsed >= mole::kRoundMs) {
+    miniFinish(miniScore, mole::effort(miniScore), 0, now);
+    return;
+  }
+  uint8_t busy = 0, up = 0;
+  for (MolePop &p : mlPops) {
+    if (p.hole < 0) continue;
+    const bool gone = p.hitAt ? now - p.hitAt > 320 : (int32_t)(now - p.until) >= 0;
+    if (gone) {
+      if (!p.hitAt && p.kind != mole::VOLTORB) mlCombo = 0;  // one got away
+      p.hole = -1;
+      continue;
+    }
+    busy |= 1 << p.hole;
+    up++;
+  }
+  if ((int32_t)(now - mlNext) >= 0 && up < mole::kMaxUp) {
+    const int8_t h = mole::freeHole(busy, (uint32_t)random(0x7FFFFFFF));
+    for (MolePop &p : mlPops)
+      if (h >= 0 && p.hole < 0) {
+        p.hole = h;
+        p.kind = mole::kindOf((uint32_t)random(0x7FFFFFFF));
+        p.at = now;
+        p.until = now + mole::upMs(elapsed);
+        p.hitAt = 0;
+        break;
+      }
+    mlNext = now + mole::gapMs(elapsed);
+  }
+}
+
+static void moleTap(int16_t x, int16_t y, uint32_t now) {
+  for (MolePop &p : mlPops) {
+    if (p.hole < 0 || p.hitAt || now - p.at < 60) continue;
+    int hx, hy;
+    mlHole(p.hole, hx, hy);
+    if (abs(x - hx) > 50 || y < hy - 80 || y > hy + 30) continue;
+    p.hitAt = now;
+    const int pts = mole::points(p.kind, mlCombo);
+    p.pts = (int8_t)pts;
+    miniScore = pts < 0 ? (miniScore > 3 ? miniScore - 3 : 0) : miniScore + pts;
+    if (p.kind == mole::VOLTORB) {
+      mlCombo = 0;
+      mlFlashUntil = now + 220;
+      mlPetUntil = now + 600;
+      mlPetAct = PMD_HURT;
+      sfxPlay(SFX_DENY);
+      hapticPlay(HFX_HATCH);
+    } else {
+      if (mlCombo < 255) mlCombo++;
+      if (p.kind == mole::GOLDEN) {
+        mlPetUntil = now + 800;
+        mlPetAct = PMD_POSE;
+      }
+      sfxPlay(p.kind == mole::GOLDEN ? SFX_MEDAL : SFX_PLAY);
+      hapticPlay(HFX_TAP);
+    }
+    return;
+  }
+}
+
+static void renderMole(uint32_t now) {
+  const uint8_t bio = DEX_TBL[pet.speciesId].biome;
+  const uint16_t soil = lerp565(BIOME_SOIL[bio < 6 ? bio : 0], UI_WHITE, 3, 16);
+  const uint16_t hole = lerp565(BIOME_SOIL[bio < 6 ? bio : 0], UI_INK, 10, 16);
+  gfx->fillScreen(soil);
+  // the pet in the middle, cheering on (or startled by a Voltorb)
+  if (pmd.loaded) {
+    const uint8_t act = timeLeft(mlPetUntil) && pmd.has(mlPetAct) ? mlPetAct : (uint8_t)PMD_IDLE;
+    drawPmdAct(act, CX, ML_CY + 40, now, true, false, 2);
+  }
+  // the holes from the top down, so a lower one is drawn over the one above
+  static const uint8_t ORDER[mole::kHoles] = { 0, 1, 7, 2, 6, 3, 5, 4 };
+  for (uint8_t h : ORDER) {
+    int hx, hy;
+    mlHole(h, hx, hy);
+    gfx->fillEllipse(hx, hy, 32, 11, hole);
+    for (const MolePop &p : mlPops) {
+      if (p.hole != h) continue;
+      // up in 150 ms, down in the last 150 (or after being hit)
+      const uint32_t in = now - p.at;
+      int32_t left = p.hitAt ? 320 - (int32_t)(now - p.hitAt) : (int32_t)(p.until - now);
+      float rise = in < 150 ? in / 150.0f : 1.0f;
+      if (left < 150) rise = left > 0 ? left / 150.0f : 0;
+      const int sink = (int)(48 * (1 - rise));
+      PmdMon &m = miniPmd[p.kind == mole::GOLDEN ? 1 : p.kind == mole::VOLTORB ? 2 : 0];
+      if (m.loaded) {
+        const uint8_t act = p.hitAt && m.has(PMD_HURT) ? PMD_HURT : PMD_IDLE;
+        drawPmdActM(m, act, hx, hy + 6 + sink, now - p.at, true, false, 2);
+      } else {  // no sprite on the card: a coloured head
+        const uint16_t c = p.kind == mole::GOLDEN ? UI_BAR_WARN : p.kind == mole::VOLTORB ? UI_BAR_BAD : C565(0x9a, 0x6a, 0x3c);
+        gfx->fillCircle(hx, hy - 16 + sink, 18, c);
+      }
+      gfx->fillRect(hx - 40, hy + 7, 80, 56, soil);  // what is still in the hole stays hidden
+      if (p.hitAt && now - p.hitAt < 320) {  // the points, floating up
+        char s[6];
+        snprintf(s, sizeof(s), "%+d", p.pts);
+        gfx->setTextColor(p.pts < 0 ? UI_BAR_BAD : UI_INK);
+        setSize(2);
+        setCur(hx - textW(s, 2) / 2, hy - 74 - (int)((now - p.hitAt) / 16));
+        printT(s);
+      }
+    }
+  }
+  if (timeLeft(mlFlashUntil)) gfx->fillRect(0, 0, LCD_WIDTH, LCD_HEIGHT, C565(0xff, 0xf4, 0xc0));  // Voltorb's spark
+  char s[8];
+  snprintf(s, sizeof(s), "%u", miniScore);
+  gfx->setTextColor(UI_INK);
+  setSize(3);
+  setCur(centerX(s, 3), 22);
+  printT(s);
+  const uint32_t elapsed = now - miniT0;
+  if (elapsed < 4000) {
+    char h[48];
+    snprintf(h, sizeof(h), T(S_MOLE_HINT_FMT), dexName(100));
+    setSize(textW(h, 2) <= 280 ? 2 : 1);
+    setCur(centerX(h, textW(h, 2) <= 280 ? 2 : 1), 416);
+    printT(h);
+  }
+  const int bw = 120, fw = (int)(bw * (mole::kRoundMs - (elapsed > mole::kRoundMs ? mole::kRoundMs : elapsed)) / mole::kRoundMs);
+  gfx->fillRoundRect(CX - bw / 2, 444, bw, 8, 4, UI_TRACK);
+  if (fw > 2) gfx->fillRoundRect(CX - bw / 2, 444, fw, 8, 4, elapsed > mole::kRoundMs - 5000 ? UI_BAR_BAD : UI_BAR_OK);
+}
+
+// ---- catcher
+
+#define CT_GROUND 394   // the pet's feet
+#define CT_CATCH 336    // where its hands are
+#define CT_TOP 60       // where drops appear
+
+static void stepCatch(uint32_t now, uint32_t dt) {
+  (void)dt;
+  if (ctPetX < CX - catcher::kReach) ctPetX = CX - catcher::kReach;
+  if (ctPetX > CX + catcher::kReach) ctPetX = CX + catcher::kReach;
+  if ((int32_t)(now - ctNext) >= 0) {
+    for (CatchDrop &d : ctDrops)
+      if (!d.live) {
+        d.kind = catcher::kindOf((uint32_t)random(0x7FFFFFFF), ctN);
+        d.x = (int16_t)catcher::dropX((uint32_t)random(0x7FFFFFFF), ctLastX);
+        d.at = now;
+        d.speed = catcher::speed(ctN);
+        d.live = true;
+        ctLastX = d.x;
+        ctN++;
+        break;
+      }
+    ctNext = now + catcher::gapMs(ctN);
+  }
+  const int petX = (int)ctPetX - CX;
+  for (CatchDrop &d : ctDrops) {
+    if (!d.live) continue;
+    const float y = CT_TOP + d.speed * (now - d.at) / 1000.0f;
+    if (y >= CT_CATCH && y < CT_CATCH + 24 && catcher::caught(d.x, petX)) {
+      d.live = false;
+      if (d.kind == catcher::ROCK) {
+        if (ctLives) ctLives--;
+        ctHurtUntil = now + 600;
+        sfxPlay(SFX_DENY);
+        hapticPlay(HFX_HATCH);
+      } else {
+        miniScore += catcher::points(d.kind);
+        ctBerries += d.kind == catcher::CANDY ? 3 : 1;
+        ctYumUntil = now + 350;
+        sfxPlay(d.kind == catcher::CANDY ? SFX_MEDAL : SFX_EAT);
+        hapticPlay(HFX_TICK);
+      }
+    } else if (y >= CT_GROUND) {  // on the ground: a berry lost costs a life, a rock just lands
+      d.live = false;
+      if (d.kind != catcher::ROCK) {
+        if (ctLives) ctLives--;
+        sfxPlay(SFX_DENY);
+        hapticPlay(HFX_TAP);
+      }
+    }
+  }
+  if (!ctLives) miniFinish(miniScore, catcher::effort(miniScore), catcher::food(ctBerries), now);
+}
+
+static void renderCatch(uint32_t now) {
+  drawGameScene();
+  const bool night = sceneHour() < 6 || sceneHour() >= 20;
+  const uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
+  for (const CatchDrop &d : ctDrops) {
+    if (!d.live) continue;
+    const int y = CT_TOP + (int)(d.speed * (now - d.at) / 1000.0f);
+    const int x = CX + d.x;
+    switch (d.kind) {
+      case catcher::RED: drawMap(SPR_ICON_FOOD, 16, x - 16, y - 16, 2, false); break;
+      case catcher::BLUE: drawMap(SPR_ICON_BERRY_B, 16, x - 16, y - 16, 2, false); break;
+      case catcher::GREEN: drawMap(SPR_ICON_BERRY_G, 16, x - 16, y - 16, 2, false); break;
+      case catcher::CANDY: drawMap(SPR_ICON_CANDY, 16, x - 16, y - 16, 2, false); break;
+      default:
+        gfx->fillCircle(x, y, 13, C565(0x7a, 0x70, 0x68));
+        gfx->fillCircle(x - 4, y - 4, 5, C565(0xa8, 0xa0, 0x98));
+        gfx->drawCircle(x, y, 13, C565(0x3a, 0x34, 0x30));
+    }
+  }
+  if (pmd.loaded) {
+    uint8_t act = ctFacing > 0 ? PMD_WALKR : PMD_WALKL;
+    if (timeLeft(ctHurtUntil) && pmd.has(PMD_HURT)) act = PMD_HURT;
+    else if (timeLeft(ctYumUntil) && pmd.has(PMD_EAT)) act = PMD_EAT;
+    if (!pmd.has(act)) act = PMD_IDLE;
+    drawPmdAct(act, (int)ctPetX, CT_GROUND, now, true, false, 3);
+  }
+  char s[8];
+  snprintf(s, sizeof(s), "%u", miniScore);
+  gfx->setTextColor(ink);
+  setSize(3);
+  setCur(centerX(s, 3), 22);
+  printT(s);
+  for (int i = 0; i < catcher::kLives; i++) {
+    if (i < ctLives) gfx->fillCircle(CX - 28 + i * 28, 64, 7, UI_BAR_BAD);
+    else gfx->drawCircle(CX - 28 + i * 28, 64, 7, UI_TRACK);
+  }
+  if (now - miniT0 < 4000) {
+    gfx->setTextColor(ink);
+    setSize(2);
+    setCur(centerX(T(S_CATCH_HINT), 2), 96);
+    printT(T(S_CATCH_HINT));
+  }
+}
+
+// The games act on the press: a jump, a Diglett, or (while it presses) where
+// the pet goes to catch.
+void miniPress(int16_t x, int16_t y, bool first) {
+  if (miniOverUntil || y < 40) return;
+  const uint32_t now = millis();
+  if (miniGame == MG_RACE && first && now - miniT0 >= RC_COUNT_MS && !timeLeft(rcJumpUntil)) {
+    rcJumpUntil = now + 600;
+    hapticPlay(HFX_TICK);
+  } else if (miniGame == MG_MOLE && first) {
+    moleTap(x, y, now);
+  } else if (miniGame == MG_CATCH) {
+    if (abs(x - (int)ctPetX) > 2) ctFacing = x > ctPetX ? 1 : -1;
+    ctPetX = x;
+  }
+}
+
+// the result, as the other games show theirs
+static void renderMiniResult(uint32_t now) {
+  if (!timeLeft(miniOverUntil)) {
+    miniClose();
+    return;
+  }
+  (void)now;
+  drawGameScene();
+  const bool night = sceneHour() < 6 || sceneHour() >= 20;
+  const uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
+  char b[48];
+  if (miniGame == MG_RACE) {
+    if (rcWon) snprintf(b, sizeof(b), "%s", T(S_BT_WON));
+    else snprintf(b, sizeof(b), T(S_RACE_LOST_FMT), dexName(miniRivalDex ? miniRivalDex : 19));
+    gfx->setTextColor(ink);
+    setSize(textW(b, 3) <= 380 ? 3 : 2);
+    setCur(centerX(b, textW(b, 3) <= 380 ? 3 : 2), 130);
+    printT(b);
+    if (rcWon) {
+      snprintf(b, sizeof(b), T(S_TIME_FMT), miniScore / 10u, miniScore % 10u);
+      setSize(4);
+      setCur(centerX(b, 4), 172);
+      printT(b);
+    }
+  } else {
+    snprintf(b, sizeof(b), T(S_SCORE_FMT), miniScore);
+    gfx->setTextColor(ink);
+    setSize(4);
+    setCur(centerX(b, 4), 150);
+    printT(b);
+  }
+  setSize(2);
+  if (miniNewHi) {
+    gfx->setTextColor(UI_BAR_WARN);
+    setCur(centerX(T(S_NEW_RECORD), 2), 222);
+    printT(T(S_NEW_RECORD));
+  } else {
+    if (miniGame == MG_RACE && pet.raceBest)
+      snprintf(b, sizeof(b), T(S_BEST_TIME_FMT), pet.raceBest / 10u, pet.raceBest % 10u);
+    else if (miniGame == MG_RACE) b[0] = 0;
+    else snprintf(b, sizeof(b), T(S_RECORD_FMT), miniGame == MG_MOLE ? pet.moleHi : pet.catchHi);
+    gfx->setTextColor(ink);
+    setCur(centerX(b, 2), 222);
+    printT(b);
+  }
+  if (miniGain) snprintf(b, sizeof(b), T(S_SPE_GAIN_FMT), miniGain);
+  else snprintf(b, sizeof(b), "%s", T(S_PLUS_JOY));
+  gfx->setTextColor(miniGain ? UI_BAR_WARN : ink);
+  setCur(centerX(b, 2), 256);
+  printT(b);
+}
+
+void renderMini() {
+  const uint32_t now = millis();
+  uint32_t dt = now - miniLast;
+  miniLast = now;
+  if (dt > 100) dt = 100;  // a long frame (a sprite from the card) is not a long step
+  if (miniOverUntil) {
+    renderMiniResult(now);
+    if (miniGame >= 0) flushUI();
+    return;
+  }
+  if (miniGame == MG_RACE) {
+    stepRace(now, dt);
+    if (!miniOverUntil) renderRace(now);
+  } else if (miniGame == MG_MOLE) {
+    stepMole(now);
+    if (!miniOverUntil) renderMole(now);
+  } else {
+    stepCatch(now, dt);
+    if (!miniOverUntil) renderCatch(now);
+  }
+  if (miniOverUntil) renderMiniResult(now);
+  flushUI();
 }
 #endif
 

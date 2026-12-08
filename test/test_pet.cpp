@@ -1283,6 +1283,48 @@ TEST(battle, only_the_first_win_over_a_species_goes_in_the_diary) {
   CHECK_EQ(p.wins, (uint16_t)2);
 }
 
+TEST(minigames, a_round_trains_speed_and_keeps_its_own_record) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 50, 50, 90, 90);
+  CHECK(p.miniResult(MG_MOLE, 30, 15, 0));
+  CHECK(p.trSpe > 0);
+  CHECK(p.joy > 50);
+  CHECK_EQ(p.moleHi, (uint16_t)30);
+  CHECK_EQ(p.gameHi, (uint16_t)0);  // the ball game's record is its own
+  CHECK(!p.miniResult(MG_MOLE, 20, 10, 0));
+  CHECK_EQ(p.moleHi, (uint16_t)30);
+  const uint8_t full = p.fullness;
+  CHECK(p.miniResult(MG_CATCH, 12, 6, 3));
+  CHECK_EQ(p.catchHi, (uint16_t)12);
+  CHECK(p.fullness >= full + 3 - 6);  // the berries eaten, less what the run burned
+}
+
+TEST(minigames, the_race_record_is_the_quickest_win) {
+  Pet p;
+  makePet(p, 25);
+  CHECK(!p.miniResult(MG_RACE, 0, 8, 0));  // a loss sets nothing
+  CHECK_EQ(p.raceBest, (uint16_t)0);
+  CHECK(p.miniResult(MG_RACE, 95, 18, 0));
+  CHECK(!p.miniResult(MG_RACE, 110, 18, 0));
+  CHECK(p.miniResult(MG_RACE, 82, 18, 0));
+  CHECK_EQ(p.raceBest, (uint16_t)82);
+  CHECK(!p.miniResult(MG_COUNT, 50, 18, 0));
+}
+
+TEST(minigames, records_survive_a_restart) {
+  Pet p;
+  makePet(p, 25);
+  p.miniResult(MG_RACE, 90, 18, 0);
+  p.miniResult(MG_MOLE, 41, 18, 0);
+  p.miniResult(MG_CATCH, 17, 8, 0);
+  Pet q;
+  q.begin();
+  CHECK_EQ(q.raceBest, (uint16_t)90);
+  CHECK_EQ(q.moleHi, (uint16_t)41);
+  CHECK_EQ(q.catchHi, (uint16_t)17);
+}
+
 TEST(battle, no_battle_asleep_or_as_an_egg) {
   Pet p;
   makePet(p, 25);

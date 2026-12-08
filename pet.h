@@ -60,6 +60,8 @@ struct DiaryEntry {
 #define DIARY_LEN 12
 
 // How the weather sits with the pet, set by the scene every minute.
+// The P4 Knob's minigames (minigames.h), for Pet::miniResult.
+enum MiniGame : uint8_t { MG_RACE, MG_MOLE, MG_CATCH, MG_COUNT };
 // The stat a battle won trains most (in the order of battle::Style).
 enum TrainFocus : uint8_t { TF_ATK, TF_DEF, TF_SPE, TF_NONE };
 enum WeatherFeel : int8_t { WF_DISLIKES = -1, WF_NONE = 0, WF_LIKES = 1 };
@@ -101,6 +103,9 @@ public:
   uint16_t gameHi = 0;     // record del minijuego (del jugador)
   uint16_t strHi = 0;      // record de golpes al saco
   uint16_t shieldHi = 0;   // best run of blocks with the shield (the player's)
+  // records of the P4 Knob's minigames (the player's): the race's best winning
+  // time in tenths of a second (0: never won), and the best scores
+  uint16_t raceBest = 0, moleHi = 0, catchHi = 0;
   uint8_t nature = NAT_CALM;
   uint16_t wins = 0;       // wild encounters won (this pet's)
   uint8_t weatherSeen = 0; // bit per skymath::Weather this pet has lived through
@@ -118,6 +123,11 @@ public:
     return !isEgg() && (speciesId % 3) == color;  // gusto oculto por especie
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
+  // The end of a round of one of the P4 Knob's minigames (MG_RACE, MG_MOLE,
+  // MG_CATCH): the rewards of the ball game for `effort` (0-255), `food` points
+  // of fullness, and the game's record from `score` (for the race, the winning
+  // time in tenths of a second; 0 when it lost). Returns true on a new record.
+  bool miniResult(uint8_t game, uint16_t score, uint8_t effort, uint8_t food);
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
   // The shield game: each rock blocked trains the defence. Returns the gain.
   uint8_t trainDefense(uint16_t blocks);
@@ -259,6 +269,7 @@ private:
 
   uint32_t today() const { return clockLocalDay(lastSeenEpoch); }
   void diaryAdd(uint8_t kind, uint16_t arg);
+  void playReward(uint8_t score);  // what a round of play does to the pet
   template <class V> void saveFields(V &v);
   void registerCare();   // primer cuidado del dia: racha + vinculo
   void addBond(uint8_t amt);

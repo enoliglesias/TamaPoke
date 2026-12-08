@@ -518,7 +518,32 @@ void Pet::feedCandy() {
 void Pet::playResult(uint16_t fullScore) {
   if (ceremony != CER_NONE || isEgg()) return;
   // el record guarda la puntuacion entera; las recompensas, topadas a 255 como antes (#48)
-  uint8_t score = fullScore > 255 ? 255 : (uint8_t)fullScore;
+  playReward(fullScore > 255 ? 255 : (uint8_t)fullScore);
+  if (fullScore > gameHi) {  // nuevo record
+    gameHi = fullScore;
+    if (fullScore >= 10) diaryAdd(DK_GAME_HI, fullScore);
+  }
+  save();
+}
+
+bool Pet::miniResult(uint8_t game, uint16_t score, uint8_t effort, uint8_t food) {
+  if (ceremony != CER_NONE || isEgg() || game >= MG_COUNT) return false;
+  playReward(effort);
+  fullness = clamp100(fullness + food);
+  bool best = false;
+  if (game == MG_RACE) {  // the quickest win: lower is better, and 0 is a loss
+    best = score && (!raceBest || score < raceBest);
+    if (best) raceBest = score;
+  } else {
+    uint16_t &hi = game == MG_MOLE ? moleHi : catchHi;
+    best = score > hi;
+    if (best) hi = score;
+  }
+  save();
+  return best;
+}
+
+void Pet::playReward(uint8_t score) {
   // jugar entrena la velocidad, and a playful one learns from it a quarter faster
   uint16_t v = trSpe + (nature == NAT_PLAYFUL ? score / 4 : score / 5);
   trSpe = v > 100 ? 100 : (uint8_t)v;
@@ -528,13 +553,8 @@ void Pet::playResult(uint16_t fullScore) {
   int burn = (int)weight - score * 2;  // el ejercicio quema peso
   weight = burn > 0 ? burn : 0;
   if (score >= 5) heartUntil = millis() + HEART_MS;
-  if (fullScore > gameHi) {  // nuevo record
-    gameHi = fullScore;
-    if (fullScore >= 10) diaryAdd(DK_GAME_HI, fullScore);
-  }
   addBond(2);
   registerCare();
-  save();
 }
 
 // saco de entrenamiento: los golpes entrenan la fuerza. Devuelve la subida.
@@ -736,6 +756,9 @@ void Pet::save() {
   prefs.putUShort("shi", strHi);
   prefs.putString("nick", nick);
   prefs.putUShort("dhi", shieldHi);
+  prefs.putUShort("rbest", raceBest);
+  prefs.putUShort("mhi", moleHi);
+  prefs.putUShort("chi", catchHi);
   prefs.putUChar("natr", nature);
   prefs.putUShort("wins", wins);
   prefs.putUChar("wseen", weatherSeen);
@@ -794,6 +817,9 @@ void Pet::load() {
   strHi = prefs.getUShort("shi", 0);
   prefs.getString("nick", nick, sizeof(nick));
   shieldHi = prefs.getUShort("dhi", 0);
+  raceBest = prefs.getUShort("rbest", 0);
+  moleHi = prefs.getUShort("mhi", 0);
+  catchHi = prefs.getUShort("chi", 0);
   // a pet from before natures gets its own now, once, like the genes above
   nature = prefs.isKey("natr") ? prefs.getUChar("natr", NAT_CALM) : (uint8_t)random(NAT_COUNT);
   if (nature >= NAT_COUNT) nature = NAT_CALM;
@@ -850,6 +876,9 @@ template <class V> void Pet::saveFields(V &v) {
   v.num("shi", strHi);
   v.str("nick", nick, sizeof(nick));
   v.num("dhi", shieldHi);
+  v.num("rbest", raceBest);
+  v.num("mhi", moleHi);
+  v.num("chi", catchHi);
   v.num("natr", nature);
   v.num("wins", wins);
   v.num("wseen", weatherSeen);

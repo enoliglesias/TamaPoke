@@ -217,6 +217,8 @@ class TestBuffersDeTexto(unittest.TestCase):
         'S_D_WIN': ('nombre',),
         'S_WILD_FMT': ('nombre',),
         'S_SPAR_FMT': ('nombre',),
+        'S_RACE_LOST_FMT': ('nombre',),
+        'S_MOLE_HINT_FMT': ('nombre',),
         'S_BT_GUARDS_FMT': ('nombre_o_apodo',),
     }
     CIFRAS = {'u': 5, 'd': 5, 'lu': 10}

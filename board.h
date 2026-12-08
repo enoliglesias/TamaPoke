@@ -272,6 +272,8 @@
 // Wild encounters with short battles (battle.h) and the shield game (shield.h)
 #define HAS_ENCOUNTERS 1
 #define HAS_SHIELD_GAME 1
+// The play button opens a menu of three minigames instead of the ball game (minigames.h)
+#define HAS_GAME_MENU 1
 #define BOARD_NAME "ESP32-P4-Knob-Touch-AMOLED-1.75"
 #endif
 
@@ -329,4 +331,7 @@
 #endif
 #ifndef HAS_SHIELD_GAME
 #define HAS_SHIELD_GAME 0
+#endif
+#ifndef HAS_GAME_MENU
+#define HAS_GAME_MENU 0
 #endif

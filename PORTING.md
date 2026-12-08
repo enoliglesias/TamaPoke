@@ -293,6 +293,7 @@ also works.
 | `daylife.h` / `daylife.cpp` | **New.** Life in the scene (below): which creatures are out, the special days and the pet's own day, as pure rules in `daylife.h` covered by `test/test_daylife.cpp`; `daylife.cpp` draws the creatures, decorations and fireworks. Only with `HAS_SKY_DETAIL`. |
 | `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
 | `battle.h` | **New.** Battle rules (below): health, damage, type advantages, who strikes first, the wild Pokémon's level, training and species. Pure, covered by `test/test_battle.cpp`. |
+| `minigames.h` | **New.** Rules of the race, Diglett and berry games (below). Pure, covered by `test/test_minigames.cpp`. |
 | `shield.h` | **New.** Shield game rules (below): the angle a finger or the knob gives, what blocks, the next rock. Pure, covered by `test/test_shield.cpp`. |
 | `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, and the save as text for the backup (`exportSave` / `importSave` / `peekSave`). Shared by every board; only the P4 sketch calls the battle, shield, weather and backup parts. |
 | `sdmon.h` / `sdmon.cpp` | `backupWrite` / `backupRead`: `/tamapoke/save.txt` and the one before, `save-1.txt`, written through a temporary file. |
@@ -453,6 +454,34 @@ detent, so the knob can always meet a rock. Rocks get quicker and their
 warning shorter as the round goes on; three through and it ends. Every 4 blocks
 add 1 to DEF training (at most 18 a round). A tap at the top gives up without
 training. `SHIELD` starts it and `SHIELD?` prints the blocks, misses and angles.
+
+## Minigames
+
+With `HAS_GAME_MENU` the play button opens a menu of three games in place of
+the ball game; the knob highlights one and a tap picks it. Each round ends in
+`Pet::miniResult`: the ball game's rewards (joy, SPEED training, a little
+tiredness) for how hard it worked, and the game's own record (`rbest`, `mhi`,
+`chi`). A tap at the top leaves without a result. `MINI 0|1|2` starts one over
+serial as a trial (also with the pet asleep, and with no rewards or records),
+`MINI -1` leaves and `MINI?` prints its state.
+
+- **Race.** Three laps round the edge, the pet on the outer lane and a rival of
+  any biome on the inner one, after a 3-2-1. Each detent of the knob adds speed
+  (more with a higher SPEED stat) and costs breath; speed fades by itself and
+  breath comes back all the time. Spun too hard the pet runs out of breath and
+  slows to a jog until it recovers, so about ten detents a second, kept up, is
+  what wins. The rival's pace follows both SPEED stats, with a push on the last
+  lap. Three rocks lie on the pet's lane: a tap jumps, and one not jumped trips
+  it. The record is the quickest win.
+- **Diglett.** Thirty seconds of Diglett popping out of eight holes, quicker as
+  it goes, up to three at once. A tap scores one, two from five in a row; a
+  golden one scores three, and tapping a Voltorb takes three away. One that
+  hides untouched ends the streak.
+- **Berries.** Berries fall within reach of the pet, never where the last one
+  did, quicker and with more rocks among them as the round goes on. The knob or
+  a finger moves the pet. A berry is a point, a candy three; a berry on the
+  ground or a rock caught costs one of three lives. A point of food for every
+  four berries, up to 15.
 
 ## Nature and weather
 
