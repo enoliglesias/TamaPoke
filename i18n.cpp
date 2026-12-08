@@ -41,6 +41,22 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "DOM LUN MAR MIE JUE VIE SAB",
     "ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC",
     "w d m",
+    "COPIA DE SEGURIDAD", "Copia de seguridad >", "COPIAR AHORA", "RESTAURAR", "SEGURO?",
+    "No hay copia en la SD", "Copia guardada!", "No se pudo (SD?)", "Restaurar %s Nv.%u",
+    "TRANQUILO", "DORMILON", "GLOTON", "JUGUETON", "PRESUMIDO", "Nada le altera",
+    "Duerme mucho y bien", "Siempre tiene hambre", "Quiere jugar siempre",
+    "Le encanta estar limpio", "Hay algo de comer?", "Juguemos!", "Quiere un ba\244o!",
+    "Le encanta la lluvia!", "No le gusta la lluvia", "Qu\202 fr\241o!", "Nieve! Qu\202 bien!",
+    "Truenos! Qu\202 miedo...", "Le encantan los rayos!", "Qu\202 buen sol!",
+    "DIARIO", "Naci\242: %s", "Evolucion\242: %s", "Medalla: %s", "R\202cord de toques: %u",
+    "R\202cord de golpes: %u", "R\202cord de escudo: %u", "Racha de %u d\241as",
+    "Descubri\242 la %s", "Gan\242 a %s", "Su primera lluvia", "Su primera nevada",
+    "Su primera tormenta",
+    "Un %s salvaje!", "ATACAR", "PROTEGER", "HUIR", "Es muy eficaz!", "No es muy eficaz...",
+    "%s se protege", "Has ganado!", "Est\240 agotado...", "Hab\241is huido", "Est\240 muy cansado",
+    "VICTORIAS %u", "VISTOS %u",
+    "%u BLOQUEOS", "DEFENSA +%u", "Gira el escudo!", "ENTRENAR",
+    "LUCHAR", "Golpe cr\241tico!", "Racha: %u", "%s quiere luchar!",
   },
   // ---------------- EN ----------------
   {
@@ -76,6 +92,20 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "SUN MON TUE WED THU FRI SAT",
     "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC",
     "w m d",
+    "BACKUP", "Backup >", "BACK UP NOW", "RESTORE", "SURE?", "No backup on the SD",
+    "Backup saved!", "Failed (SD?)", "Restore %s Lv.%u",
+    "CALM", "SLEEPYHEAD", "GLUTTON", "PLAYFUL", "TIDY", "Nothing fazes it", "Sleeps long and well",
+    "Always hungry", "Always wants to play", "Loves being clean", "Anything to eat?",
+    "Let's play!", "Wants a bath!",
+    "Loves the rain!", "Dislikes the rain", "So cold!", "Snow! Yay!", "Thunder! Scary...",
+    "Loves the lightning!", "Lovely sunshine!",
+    "DIARY", "Hatched: %s", "Evolved: %s", "Medal: %s", "Ball record: %u", "Bag record: %u",
+    "Shield record: %u", "%u-day streak", "Found the %s", "Beat %s", "Its first rain",
+    "Its first snow", "Its first storm",
+    "A wild %s!", "ATTACK", "GUARD", "RUN", "Super effective!", "Not very effective...",
+    "%s guards", "You won!", "It's worn out...", "Got away", "Too tired", "WINS %u", "SEEN %u",
+    "%u BLOCKS", "DEF +%u", "Turn the shield!", "TRAIN",
+    "FIGHT", "Critical hit!", "Streak: %u", "%s wants to fight!",
   },
   // ---------------- FR ----------------
   {
@@ -111,6 +141,21 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "DIM LUN MAR MER JEU VEN SAM",
     "JANV F\220VR MARS AVR MAI JUIN JUIL AOUT SEPT OCT NOV D\220C",
     "w d m",
+    "SAUVEGARDE", "Sauvegarde >", "SAUVEGARDER", "RESTAURER", "CONFIRMER?",
+    "Pas de copie sur la SD", "Sauvegard\202!", "\220chec (SD?)", "Restaurer %s Niv.%u",
+    "CALME", "DORMEUR", "GOURMAND", "JOUEUR", "COQUET", "Rien ne le trouble",
+    "Dort beaucoup et bien", "Toujours faim", "Veut toujours jouer", "Adore \210tre propre",
+    "Y a \205 manger?", "On joue?", "Veut un bain!",
+    "Adore la pluie!", "N'aime pas la pluie", "Quel froid!", "De la neige! Super!",
+    "Le tonnerre! Peur...", "Adore les \202clairs!", "Quel beau soleil!",
+    "JOURNAL", "\220clos: %s", "\220volu\202: %s", "M\202daille: %s", "Record balle: %u",
+    "Record sac: %u", "Record bouclier: %u", "S\202rie de %u jours", "A trouv\202 la %s",
+    "A battu %s", "Sa premi\212re pluie", "Sa premi\212re neige", "Son premier orage",
+    "Un %s sauvage!", "ATTAQUE", "PROT\220GER", "FUITE", "C'est super efficace!",
+    "Pas tr\212s efficace...", "%s se prot\212ge", "Gagn\202!", "Il est \202puis\202...",
+    "Fuite r\202ussie", "Trop fatigu\202", "VICTOIRES %u", "VUS %u",
+    "%u BLOCAGES", "DEF +%u", "Tourne le bouclier!", "ENTRAINER",
+    "COMBAT", "Coup critique!", "S\202rie: %u", "%s veut se battre!",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -151,6 +196,21 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "SO MO DI MI DO FR SA",
     "JAN FEB M\216R APR MAI JUN JUL AUG SEP OKT NOV DEZ",
     "w d. m",
+    "SICHERUNG", "Sicherung >", "JETZT SICHERN", "LADEN", "SICHER?", "Keine Kopie auf der SD",
+    "Gesichert!", "Fehler (SD?)", "%s Lv.%u laden",
+    "RUHIG", "SCHLAFM\232TZE", "VIELFRASS", "VERSPIELT", "EITEL", "Ganz gelassen",
+    "Schl\204ft viel und gut", "Hat immer Hunger", "Will immer spielen", "Liebt es sauber",
+    "Gibt's was zu essen?", "Lass uns spielen!", "Will ein Bad!",
+    "Liebt den Regen!", "Mag keinen Regen", "So kalt!", "Schnee! Toll!", "Donner! Angst...",
+    "Liebt die Blitze!", "Sch\224ner Sonnenschein!",
+    "TAGEBUCH", "Geschl\201pft: %s", "Entwickelt: %s", "Medaille: %s", "Ball-Rekord: %u",
+    "Sack-Rekord: %u", "Schild-Rekord: %u", "%u Tage in Folge", "Fand die %s", "Besiegte %s",
+    "Sein erster Regen", "Sein erster Schnee", "Sein erstes Gewitter",
+    "Ein wildes %s!", "ANGRIFF", "SCHUTZ", "FLUCHT", "Sehr effektiv!", "Nicht sehr effektiv...",
+    "%s sch\201tzt sich", "Gewonnen!", "Es ist ersch\224pft...", "Entkommen", "Zu m\201de",
+    "SIEGE %u", "GESEHEN %u",
+    "%u BLOCKS", "VER +%u", "Dreh den Schild!", "TRAINIEREN",
+    "KAMPF", "Volltreffer!", "Serie: %u", "%s will k\204mpfen!",
   },
   // ---------------- IT ----------------
   {
@@ -186,6 +246,21 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "DOM LUN MAR MER GIO VEN SAB",
     "GEN FEB MAR APR MAG GIU LUG AGO SET OTT NOV DIC",
     "w d m",
+    "BACKUP", "Backup >", "SALVA ORA", "RIPRISTINA", "SICURO?", "Nessuna copia sulla SD",
+    "Backup salvato!", "Errore (SD?)", "Ripristina %s Lv.%u",
+    "CALMO", "DORMIGLIONE", "GOLOSO", "GIOCHERELLONE", "VANITOSO", "Niente lo turba",
+    "Dorme tanto e bene", "Ha sempre fame", "Vuole sempre giocare", "Adora essere pulito",
+    "C'\212 da mangiare?", "Giochiamo!", "Vuole un bagno!",
+    "Adora la pioggia!", "Non ama la pioggia", "Che freddo!", "Neve! Evviva!",
+    "Tuoni! Che paura...", "Adora i fulmini!", "Che bel sole!",
+    "DIARIO", "Nato: %s", "Evoluto: %s", "Medaglia: %s", "Record palla: %u", "Record sacco: %u",
+    "Record scudo: %u", "Serie di %u giorni", "Ha scoperto la %s", "Ha battuto %s",
+    "La prima pioggia", "La prima neve", "Il primo temporale",
+    "Un %s selvatico!", "ATTACCA", "PROTEGGI", "FUGA", "E' superefficace!",
+    "Non \212 molto efficace...", "%s si protegge", "Hai vinto!", "E' esausto...", "Sei fuggito",
+    "Troppo stanco", "VITTORIE %u", "VISTI %u",
+    "%u PARATE", "DIF +%u", "Gira lo scudo!", "ALLENA",
+    "LOTTA", "Colpo critico!", "Serie: %u", "%s vuole lottare!",
   },
   // ---------------- PT ----------------
   {
@@ -221,6 +296,21 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "DOM SEG TER QUA QUI SEX SAB",
     "JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ",
     "w d m",
+    "BACKUP", "Backup >", "COPIAR AGORA", "RESTAURAR", "CERTEZA?", "Sem c\242pia no SD",
+    "C\242pia guardada!", "Falhou (SD?)", "Restaurar %s Niv.%u",
+    "CALMO", "DORMINHOCO", "GULOSO", "BRINCALHAO", "VAIDOSO", "Nada o perturba",
+    "Dorme muito e bem", "Tem sempre fome", "Quer sempre brincar", "Adora estar limpo",
+    "H\240 algo para comer?", "Vamos brincar!", "Quer um banho!",
+    "Adora a chuva!", "Nao gosta da chuva", "Que frio!", "Neve! Que bom!", "Trovoada! Que medo...",
+    "Adora os rel\203mpagos!", "Que sol bonito!",
+    "DIARIO", "Nasceu: %s", "Evoluiu: %s", "Medalha: %s", "Recorde bola: %u", "Recorde saco: %u",
+    "Recorde escudo: %u", "Sequ\210ncia de %u dias", "Descobriu a %s", "Venceu %s",
+    "A primeira chuva", "A primeira neve", "A primeira tempestade",
+    "Um %s selvagem!", "ATACAR", "PROTEGER", "FUGIR", "\220 super eficaz!", "Pouco eficaz...",
+    "%s protege-se", "Voc\210 venceu!", "Est\240 exausto...", "Fugiu a tempo", "Cansado demais",
+    "VITORIAS %u", "VISTOS %u",
+    "%u DEFESAS", "DEF +%u", "Gire o escudo!", "TREINAR",
+    "LUTAR", "Golpe cr\241tico!", "Sequ\210ncia: %u", "%s quer lutar!",
   },
   // ---------------- JA ----------------
   {
@@ -279,6 +369,17 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "にち げつ か すい もく きん ど",
     "1 2 3 4 5 6 7 8 9 10 11 12",
     "mがつdにち (w)",
+    "バックアップ", "バックアップ >", "いまほぞん", "もとにもどす", "ほんとうに？", "SDにバックアップがない", "ほぞんしました！", "しっぱい (SD?)",
+    "%s Lv.%u をもどす",
+    "おっとり", "ねぼすけ", "くいしんぼう", "あそびずき", "きれいずき", "なにがあってもへいき", "よくねむる", "いつもおなかがすいている", "いつもあそびたい",
+    "きれいなのがすき", "なにかたべたいな", "あそぼう！", "おふろにはいりたい！",
+    "あめがだいすき！", "あめはにがて...", "さむい！", "ゆきだ！うれしい！", "かみなり！こわい...", "かみなりがだいすき！", "いいてんき！",
+    "にっき", "うまれた: %s", "しんかした: %s", "メダル: %s", "ボールのきろく: %u", "サンドバッグ: %u", "たてのきろく: %u",
+    "%uにちれんぞく", "%sをみつけた", "%sにかった", "はじめてのあめ", "はじめてのゆき", "はじめてのかみなり",
+    "やせいの%sがあらわれた！", "たたかう", "まもる", "にげる", "こうかはばつぐんだ！", "こうかはいまひとつ...", "%sはまもっている", "かった！",
+    "つかれてしまった...", "うまくにげた", "つかれすぎている", "しょうり %u", "みつけた %u",
+    "%u ブロック", "ぼうぎょ +%u", "たてをまわせ！", "トレーニング",
+    "バトル", "きゅうしょにあたった！", "%uれんしょう", "%sがしょうぶをしかけてきた！",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -319,6 +420,16 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "일 월 화 수 목 금 토",
     "1 2 3 4 5 6 7 8 9 10 11 12",
     "m월 d일 (w)",
+    "백업", "백업 >", "지금 저장", "복원", "정말요?", "SD에 백업이 없어요", "저장했어요!", "실패 (SD?)", "%s Lv.%u 복원",
+    "느긋함", "잠꾸러기", "먹보", "장난꾸러기", "깔끔쟁이", "무엇에도 침착해요", "잘 자요", "늘 배고파요", "늘 놀고 싶어요", "깨끗한 게 좋아요",
+    "먹을 거 있어요?", "놀아요!", "목욕하고 싶어요!",
+    "비를 좋아해요!", "비가 싫어요...", "추워요!", "눈이다! 신나요!", "천둥! 무서워요...", "번개를 좋아해요!", "햇살이 좋아요!",
+    "일기", "태어남: %s", "진화: %s", "메달: %s", "볼 기록: %u", "샌드백 기록: %u", "방패 기록: %u", "%u일 연속", "%s 발견",
+    "%s에게 승리", "첫 비", "첫 눈", "첫 천둥",
+    "야생 %s 등장!", "공격", "방어", "도망", "효과가 굉장했다!", "효과가 별로인 듯...", "%s 방어 중", "이겼다!", "지쳤어요...",
+    "도망쳤다", "너무 피곤해요", "승리 %u", "발견 %u",
+    "%u 막기", "방어 +%u", "방패를 돌려요!", "훈련",
+    "배틀", "급소에 맞았다!", "%u연승", "%s이(가) 승부를 걸어왔다!",
   },
   // ---------------- NL ----------------
   {
@@ -354,6 +465,21 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "ZO MA DI WO DO VR ZA",
     "JAN FEB MRT APR MEI JUN JUL AUG SEP OKT NOV DEC",
     "w d m",
+    "BACK-UP", "Back-up >", "NU OPSLAAN", "HERSTELLEN", "ZEKER?", "Geen kopie op de SD",
+    "Opgeslagen!", "Mislukt (SD?)", "%s Lv.%u herstellen",
+    "KALM", "SLAAPKOP", "VEELVRAAT", "SPEELS", "IJDEL", "Niets brengt hem van slag",
+    "Slaapt lang en goed", "Heeft altijd honger", "Wil altijd spelen", "Houdt van schoon zijn",
+    "Is er wat te eten?", "Laten we spelen!", "Wil in bad!",
+    "Houdt van regen!", "Houdt niet van regen", "Wat koud!", "Sneeuw! Leuk!", "Donder! Eng...",
+    "Houdt van bliksem!", "Lekker zonnetje!",
+    "DAGBOEK", "Uitgekomen: %s", "Ge\211volueerd: %s", "Medaille: %s", "Balrecord: %u",
+    "Zakrecord: %u", "Schildrecord: %u", "%u dagen op rij", "Vond de %s", "Versloeg %s",
+    "Zijn eerste regen", "Zijn eerste sneeuw", "Zijn eerste onweer",
+    "Een wilde %s!", "AANVAL", "VERDEDIG", "VLUCHT", "Super effectief!", "Niet erg effectief...",
+    "%s verdedigt", "Gewonnen!", "Hij is uitgeput...", "Ontsnapt", "Te moe", "OVERWINNINGEN %u",
+    "GEZIEN %u",
+    "%u BLOKKEN", "DEF +%u", "Draai het schild!", "TRAINEN",
+    "VECHT", "Voltreffer!", "Reeks: %u", "%s wil vechten!",
   },
 };
 
@@ -427,7 +553,11 @@ void dateLabel(char *out, size_t cap, int wday, int mon, int day) {
   size_t o = 0;
   for (const char *f = T(S_DATE_FMT); *f && o + 1 < cap; f++) {
     char part[16];
-    if (*f == 'w' && listItem(S_WEEKDAYS, wday, part, sizeof(part))) {
+    if (wday < 0 && (*f == 'w' || *f == '(' || *f == ')')) {
+      continue;  // no weekday: it goes with its brackets
+    } else if (wday < 0 && *f == ' ' && (o == 0 || out[o - 1] == ' ')) {
+      continue;  // nor the space that was before or after it
+    } else if (*f == 'w' && listItem(S_WEEKDAYS, wday, part, sizeof(part))) {
     } else if (*f == 'm' && listItem(S_MONTHS, mon - 1, part, sizeof(part))) {
     } else if (*f == 'd') {
       snprintf(part, sizeof(part), "%d", day);
@@ -437,6 +567,7 @@ void dateLabel(char *out, size_t cap, int wday, int mon, int day) {
     }
     for (const char *p = part; *p && o + 1 < cap; p++) out[o++] = *p;
   }
+  while (wday < 0 && o > 0 && out[o - 1] == ' ') o--;
   out[o] = 0;
 }
 

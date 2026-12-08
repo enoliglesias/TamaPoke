@@ -633,3 +633,44 @@ bool sdSerialCommand(const String &line) {
   }
   return false;
 }
+
+// ---------- copies of the save ----------
+
+static const char BK_DIR[] = "/tamapoke", BK_NEW[] = "/tamapoke/save.txt",
+                  BK_OLD[] = "/tamapoke/save-1.txt", BK_TMP[] = "/tamapoke/save.tmp";
+
+bool backupWrite(const char *text, size_t len) {
+  if (!sdReady || !text || !len) return false;
+  SpriteFS.mkdir(BK_DIR);
+  File f = SpriteFS.open(BK_TMP, FILE_WRITE);
+  if (!f) return false;
+  const size_t put = f.write((const uint8_t *)text, len);
+  f.close();
+  if (put != len) {
+    SpriteFS.remove(BK_TMP);
+    return false;
+  }
+  if (SpriteFS.exists(BK_NEW)) {
+    SpriteFS.remove(BK_OLD);
+    SpriteFS.rename(BK_NEW, BK_OLD);
+  }
+  return SpriteFS.rename(BK_TMP, BK_NEW);
+}
+
+size_t backupRead(uint8_t gen, char *out, size_t cap) {
+  if (!out || !cap) return 0;
+  out[0] = 0;
+  if (!sdReady) return 0;
+  File f = SpriteFS.open(gen ? BK_OLD : BK_NEW, FILE_READ);
+  if (!f) return 0;
+  const size_t size = f.size();
+  size_t got = 0;
+  if (size < cap) got = f.read((uint8_t *)out, size);
+  f.close();
+  if (got != size || size >= cap) {
+    out[0] = 0;
+    return 0;
+  }
+  out[got] = 0;
+  return got;
+}

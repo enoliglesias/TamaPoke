@@ -67,3 +67,12 @@ extern bool sdDirty;  // true tras recibir archivos: recargar sprite
 // after the SD changes. Both do nothing without the cache.
 void spritePrefetch(uint8_t dexNum, bool shiny);
 void spriteCacheClear();
+
+// Copies of the save (Pet::exportSave) on the card: the newest in
+// /tamapoke/save.txt and the one before it in save-1.txt. backupWrite() writes
+// the new one to a temporary file first, so a cut in the power while it writes
+// leaves the old copies whole. backupRead() reads copy `gen` (0 the newest, 1
+// the one before) into `out`, NUL-terminated, and returns its length: 0 if there
+// is none or it does not fit.
+bool backupWrite(const char *text, size_t len);
+size_t backupRead(uint8_t gen, char *out, size_t cap);

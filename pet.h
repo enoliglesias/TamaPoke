@@ -43,6 +43,27 @@ enum : uint16_t {
 };
 #define MED_COUNT 8
 
+// The nature a pet hatches with: it shapes its day a little (see natureOf...).
+enum Nature : uint8_t { NAT_CALM, NAT_SLEEPY, NAT_GLUTTON, NAT_PLAYFUL, NAT_VAIN, NAT_COUNT };
+
+// What a diary line records; `arg` says which (species, medal, score...).
+enum DiaryKind : uint8_t {
+  DK_NONE, DK_HATCH, DK_EVOLVE, DK_MEDAL, DK_GAME_HI, DK_SACK_HI, DK_SHIELD_HI,
+  DK_STREAK, DK_BERRY, DK_WIN, DK_WEATHER, DK_COUNT
+};
+struct DiaryEntry {
+  uint32_t when;  // UTC epoch, 0 with no clock
+  uint8_t kind;   // DiaryKind
+  uint8_t pad;
+  uint16_t arg;
+};
+#define DIARY_LEN 12
+
+// How the weather sits with the pet, set by the scene every minute.
+// The stat a battle won trains most (in the order of battle::Style).
+enum TrainFocus : uint8_t { TF_ATK, TF_DEF, TF_SPE, TF_NONE };
+enum WeatherFeel : int8_t { WF_DISLIKES = -1, WF_NONE = 0, WF_LIKES = 1 };
+
 class Pet {
 public:
   // Estadisticas 0..100
@@ -79,6 +100,12 @@ public:
   uint16_t lastMilestone = 0;  // hito de racha ya celebrado
   uint16_t gameHi = 0;     // record del minijuego (del jugador)
   uint16_t strHi = 0;      // record de golpes al saco
+  uint16_t shieldHi = 0;   // best run of blocks with the shield (the player's)
+  uint8_t nature = NAT_CALM;
+  uint16_t wins = 0;       // wild encounters won (this pet's)
+  uint8_t weatherSeen = 0; // bit per skymath::Weather this pet has lived through
+  uint8_t dexSeen[19] = { 0 };  // met in the wild (the player's): 151 bits
+  DiaryEntry diary[DIARY_LEN] = {};  // oldest first; unused ones have kind DK_NONE
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -92,6 +119,24 @@ public:
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
+  // The shield game: each rock blocked trains the defence. Returns the gain.
+  uint8_t trainDefense(uint16_t blocks);
+  // A battle's end. A win trains all three stats a little, and the one of
+  // `focus` (how it fought: TF_ATK, TF_DEF or TF_SPE) two more; the first win
+  // over a species goes in the diary. A loss only tires. Returns whether it
+  // counted (false for an egg etc.).
+  bool battleEnd(bool won, int16_t wildDex, uint8_t focus = TF_NONE);
+  // Met in the wild: the Pokedex shows it as seen.
+  void markSeen(int16_t dex);
+  bool isSeen(int16_t dex) const {
+    return dex >= 1 && dex <= 151 && (dexSeen[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+  }
+  // The scene's weather as the pet takes it (set every minute while awake), and
+  // the kind of weather (skymath::Weather) for its first-time diary line.
+  void feelWeather(int8_t feel, uint8_t kind);
+  // Diary lines in order, oldest first; `n` from 0. Null past the last one.
+  const DiaryEntry *diaryAt(uint8_t n) const;
+  uint8_t diaryCount() const;
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;
@@ -175,6 +220,18 @@ public:
   uint32_t savedEpoch() { return prefs.getUInt("seen", 0); }
   void flushSave();
 
+  // The whole save as text, for a copy on the SD card: a header line, then one
+  // "key=value" line per field (the same keys as the NVS), byte arrays in hex.
+  // Returns its length, or 0 if it does not fit in `cap`.
+  size_t exportSave(char *out, size_t cap);
+  // Puts back a copy made by exportSave() and saves it. The clock is left as it
+  // is, so restoring an old copy does not age the pet. Fields the copy lacks (an
+  // older version) keep their value. False, with nothing changed, if the text is
+  // not a copy or a value in it is out of range.
+  bool importSave(const char *text);
+  // Reads a copy's species, level and nickname without restoring it.
+  static bool peekSave(const char *text, int16_t &dex, uint16_t &lv, char *nick, size_t cap);
+
 private:
   Preferences prefs;
   uint32_t lastTick = 0;
@@ -198,8 +255,11 @@ private:
   uint8_t bondToday = 0;       // tope diario de subida de vinculo
   uint32_t medalUntil = 0;     // celebracion de medalla en pantalla
   uint32_t milestoneUntil = 0; // celebracion de hito de racha
+  int8_t weatherFeel = WF_NONE;
 
   uint32_t today() const { return clockLocalDay(lastSeenEpoch); }
+  void diaryAdd(uint8_t kind, uint16_t arg);
+  template <class V> void saveFields(V &v);
   void registerCare();   // primer cuidado del dia: racha + vinculo
   void addBond(uint8_t amt);
   void checkMedals();

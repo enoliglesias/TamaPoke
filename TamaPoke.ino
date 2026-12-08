@@ -61,12 +61,14 @@
 #include "fx.h"
 #include "sky.h"
 #include "daylife.h"
+#include "battle.h"
+#include "shield.h"
 #include <Preferences.h>
 
 // Types used in function signatures go here: the Arduino builder inserts its
 // generated prototypes before the first function, ahead of later definitions.
 // Where the knob acts: the screen on show, or nothing (locked, dialogs, keyboard...)
-enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME };
+enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME, KC_BATTLE, KC_SHIELD };
 // One pill of the settings row (clock screen); w = 0 when the board has no such setting
 #define PILL_H 30
 enum SettingPill : uint8_t { PILL_SND, PILL_VIB, PILL_BRI, PILL_LANG, PILL_COUNT };
@@ -259,6 +261,125 @@ int knobInjected = 0;    // detents from the KNOB serial command (tests without 
 bool deskForced = false;  // DESK 1: the desk clock shown now (tests)
 #endif
 
+#if HAS_SKY_DETAIL
+SkyFrame gSky;          // the scene's last sky, for how the pet takes the weather
+bool gSkyValid = false;
+#endif
+
+#if HAS_SAVE_BACKUP
+// Copies of the save on the SD card (sdmon.h): one a day when the screen dims,
+// and on demand from the settings' backup panel, which restores one too. After a
+// wipe the first-game screen offers the newest. The copy ends with "when=" and
+// the epoch it was made, for the panel; importSave() skips what it does not know.
+static char bkText[2048];
+static uint32_t bkDay = 0;      // local day of the last copy made this session
+bool bkPanel = false;           // settings: the backup panel is open
+uint8_t bkNote = 0;             // 1 saved, 2 failed: shown until the panel closes
+bool bkConfirm = false;         // RESTORE tapped once: the next tap restores
+bool bkInfo = false;            // there is a copy, and these say whose
+int16_t bkDex = 0;
+uint16_t bkLv = 0;
+char bkNick[12] = "";
+uint32_t bkWhen = 0;
+#endif
+
+#if HAS_ENCOUNTERS
+// A wild Pokemon passing by the scene (wildDex 0: nobody), and the battle a tap
+// on it starts (battle.h has the rules).
+int16_t wildDex = 0;
+uint16_t wildLv = 0;
+uint32_t wildSince = 0, wildUntil = 0;
+uint32_t wildNext = 0;          // no new one before this millis
+PmdMon wildPmd;
+bool battleOpen = false;
+enum BattlePhase : uint8_t { BP_INTRO, BP_CHOOSE, BP_ACT, BP_END };
+enum BattleMove : uint8_t { BM_ATTACK, BM_GUARD, BM_RUN };
+struct BattleAct {
+  bool byPet;     // the pet acts (else the wild one)
+  bool guard;     // a guard, not a blow
+};
+struct {
+  battle::Fighter me, foe;
+  uint8_t phase = BP_INTRO;
+  uint32_t t0 = 0;              // the phase's (or the act's) start
+  BattleAct acts[2];
+  uint8_t nActs = 0, cur = 0;
+  bool meGuard = false, foeGuard = false;           // this turn
+  bool meCharged = false, foeCharged = false;       // guarded last turn: the next blow is stronger
+  uint16_t meFrom = 0, foeFrom = 0;                 // hp before the last blow, for the bar to slide
+  uint16_t lastDmg = 0;
+  uint8_t lastQuarters = 4;
+  int8_t result = 0;            // 1 won, -1 lost, 2 got away
+  bool hitDone = false;         // the act on show has had its effect
+  bool spar = false;            // a sparring match from the card, not a visitor
+  bool lastCrit = false;
+  uint8_t hits = 0, guards = 0, firsts = 0;  // how the pet fought (battle::styleOf)
+  uint8_t focus = battle::STYLE_NONE;        // the stat a win trained most, and by how much
+  uint8_t gain = 0;
+} bt;
+static char wildMsg[80];
+uint8_t sparStreak = 0;  // sparring wins in a row (not kept over a restart)
+#endif
+
+#if HAS_SHIELD_GAME
+// The shield game (shield.h): the knob or a finger turns a shield round the pet
+// against rocks thrown at it; each block trains the defence.
+bool shieldOpen = false;
+int shDeg = 0;                  // where the shield faces
+shield::Rock shRock;
+uint32_t shRockT0 = 0;          // when the rock's warning mark appeared
+uint16_t shRockN = 0, shBlocks = 0;
+uint8_t shMisses = 0;
+uint8_t shRockState = 0;        // 0 warning, 1 flying, 2 blocked, 3 got through
+uint32_t shResolvedAt = 0, shOverUntil = 0, shHurtUntil = 0;
+uint8_t shGain = 0;
+bool shNewHi = false;
+#endif
+
+#if HAS_SAVE_BACKUP
+// Reads whose the newest copy is, for the panel and the first-game screen.
+static void backupRefresh() {
+  bkInfo = false;
+  if (!backupRead(0, bkText, sizeof(bkText))) return;
+  bkInfo = Pet::peekSave(bkText, bkDex, bkLv, bkNick, sizeof(bkNick)) && bkDex >= 1 && bkDex <= DEX_COUNT;
+  const char *w = strstr(bkText, "\nwhen=");
+  bkWhen = w ? (uint32_t)strtoul(w + 6, nullptr, 10) : 0;
+}
+
+// Writes a copy of the save now; true if it reached the card.
+static bool backupNow() {
+  size_t n = pet.exportSave(bkText, sizeof(bkText) - 24);
+  if (!n) return false;
+  n += snprintf(bkText + n, sizeof(bkText) - n, "when=%lu\n", (unsigned long)pet.lastSeenEpoch);
+  const bool ok = backupWrite(bkText, n);
+  Serial.printf("BACKUP %s (%u bytes)\n", ok ? "ok" : "failed", (unsigned)n);
+  if (ok) bkDay = clockLocalDay(pet.lastSeenEpoch);
+  backupRefresh();
+  return ok;
+}
+
+// Puts the newest copy (or the one before, gen 1) back; the sprites follow by
+// themselves (ensureMon).
+static bool backupRestore(uint8_t gen) {
+  if (!backupRead(gen, bkText, sizeof(bkText))) return false;
+  const bool ok = pet.importSave(bkText);
+  Serial.printf("RESTORE %s\n", ok ? "ok" : "failed");
+  backupRefresh();
+  return ok;
+}
+
+// Once a day, while the screen is dark: a copy of a pet that is up and about
+// (never an egg or the first-game choice, so a wiped board does not overwrite
+// the copy it could be restored from).
+static void backupDaily() {
+  if (!sdReady || pet.isEgg() || pet.awaitingStarter() || pet.ceremony) return;
+  const uint32_t day = clockLocalDay(pet.lastSeenEpoch);
+  if (!day || day == bkDay) return;
+  bkDay = day;  // once a day even if the card is out: no retrying every pass
+  backupNow();
+}
+#endif
+
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
   static const int8_t IDX[10] = { -1, 3, 4, 5, 0, 1, 2, 6, 7, 8 };
@@ -301,6 +422,8 @@ static const int16_t STARTER_DEX[3] = { 1, 4, 7 };
 #define STARTER_ROW_Y 110
 #define STARTER_ROW_H 70
 #define STARTER_ROW_GAP 8
+#define STARTER_RESTORE_Y 346  // the copy on the card, under the three (HAS_SAVE_BACKUP)
+#define STARTER_RESTORE_H 46
 // boton-CTA de evolucion (centrado, mitad de pantalla)
 #define EVO_BTN_W 256
 #define EVO_BTN_H 64
@@ -816,6 +939,9 @@ void loop() {
   fxEvents(now);
 #if HAS_SKY_DETAIL
   petRoutine(now);
+#if HAS_ENCOUNTERS
+  encounterTick(now);
+#endif
 #endif
 
 #if HAS_LOCK_CONTROLS
@@ -860,6 +986,9 @@ void loop() {
   if (pet.savePending() && (screenOff || lockBlank || dimStage >= 1 || pet.sleeping)) {
     pet.flushSave();
   }
+#if HAS_SAVE_BACKUP
+  if (screenOff || lockBlank || dimStage >= 1) backupDaily();
+#endif
 
   // anota la hora real cada 30 s (se persiste en cada save del juego)
   static uint32_t lastClock = 0;
@@ -922,6 +1051,12 @@ PowerCtx powerCtx(uint32_t now) {
 #endif
   c.sleeping = pet.sleeping;
   c.gameOpen = gameOpen || sackOpen;
+#if HAS_ENCOUNTERS
+  c.gameOpen = c.gameOpen || battleOpen;
+#endif
+#if HAS_SHIELD_GAME
+  c.gameOpen = c.gameOpen || shieldOpen;
+#endif
   c.usb = usbPresent();
   c.charging = batCharging();
   c.batPct = batPercent();
@@ -1105,17 +1240,52 @@ static int clockHour() {
 // when someone looks at it. The light button still rules: it can go back to
 // bed, and a nap in the daytime is left alone.
 uint32_t goodMorningUntil = 0;
+uint8_t weatherTalk = daylife::WT_NONE;  // what the status line says about the weather
+
+// How the pet takes the scene's weather (daylife::weatherFeel): a line for the
+// status, a little joy up or down (Pet::feelWeather), and a start at each flash
+// of lightning, or a pose for an electric one who loves it. A sky fixed with SKY
+// for a test changes what it says but never its joy or its diary.
+static void petWeather(uint32_t now, bool looking) {
+  static uint32_t lastFeel = 0, lastStartle = 0;
+  if (!gSkyValid || pet.isEgg() || pet.sleeping) {
+    weatherTalk = daylife::WT_NONE;
+    return;
+  }
+  const bool falling = gSky.weather.kind == skymath::W_CLEAR || gSky.weather.amount > 0.5f;
+  const daylife::WeatherFeel f =
+      daylife::weatherFeel(DEX_TBL[pet.speciesId].type, falling ? gSky.weather.kind : skymath::W_CLOUDY,
+                           gSky.light.daylight > 0.3f);
+  weatherTalk = f.talk;
+  if (now - lastFeel > 20000) {
+    lastFeel = now;
+    if (!skyForced()) pet.feelWeather(f.feel, gSky.weather.kind);
+  }
+  if (looking && gSky.flash > 0.6f && now - lastStartle > 6000 && pet.mood() == MOOD_HAPPY && beh.mode != 2) {
+    lastStartle = now;
+    const uint8_t act = f.feel > 0 ? PMD_POSE : PMD_HURT;
+    if (pmd.has(act)) {
+      beh.mode = 2;
+      beh.act = act;
+      beh.t0 = now;
+      beh.until = now + pmdActTotalMs(pmd.acts[act]);
+    }
+    hapticPlay(HFX_TAP);
+  }
+}
+
 void petRoutine(uint32_t now) {
   static bool sleptAtNight = false;
   static uint32_t nextNod = 0;
   const int h = clockHour();
   if (pet.isEgg() || pet.ceremony || pet.evolving() || h < 0) return;
+  const bool sleepyhead = pet.nature == NAT_SLEEPY;
   if (!pet.sleeping) sleptAtNight = false;
-  else if (daylife::drowsyHour(h)) sleptAtNight = true;
+  else if (daylife::drowsyHour(h, sleepyhead)) sleptAtNight = true;
   const bool looking = !screenOff && dimStage == DIM_AWAKE && !pet.awaitingStarter() && !galleryOpen &&
                        !gameOpen && !sackOpen && !kbOpen && !clockOpen && !cardOpen;
   if (pet.sleeping) {
-    if (looking && daylife::wakesUp(h, sleptAtNight, pet.energy)) {
+    if (looking && daylife::wakesUp(h, sleptAtNight, pet.energy, sleepyhead)) {
       sleptAtNight = false;
       pet.toggleLight();
       goodMorningUntil = now + 5000;
@@ -1129,7 +1299,8 @@ void petRoutine(uint32_t now) {
     }
     return;
   }
-  if (!looking || !daylife::drowsyHour(h) || pet.mood() != MOOD_HAPPY || beh.mode == 2) {
+  petWeather(now, looking);
+  if (!looking || !daylife::drowsyHour(h, sleepyhead) || pet.mood() != MOOD_HAPPY || beh.mode == 2) {
     nextNod = 0;
     return;
   }
@@ -1351,6 +1522,48 @@ void handleSerial() {
                   (unsigned long)(millis() / 1000), ESP.getFreeHeap(),
                   ESP.getMinFreeHeap(), sdReady, pmd.loaded || mon.loaded);
     Serial.println("DONE");
+#if HAS_SAVE_BACKUP
+  } else if (line == "BACKUP") {
+    backupNow();
+    Serial.println("DONE");
+  } else if (line == "RESTORE" || line == "RESTORE 0" || line == "RESTORE 1") {
+    backupRestore(line.endsWith("1") ? 1 : 0);
+    Serial.println("DONE");
+#endif
+#if HAS_ENCOUNTERS
+  } else if (line == "WILD" || line.startsWith("WILD ")) {
+    // WILD: one of the biome's comes by; WILD n: that one; WILD -1: away, no battle
+    const int d = line.length() > 5 ? line.substring(5).toInt() : 0;
+    battleOpen = false;
+    if (wildDex) wildLeave(millis());
+    if (d >= 0) wildArrive((int16_t)d, millis());
+    Serial.printf("WILD %d lv=%u\n", wildDex, wildLv);
+    Serial.println("DONE");
+  } else if (line == "BATTLE") {
+    if (wildDex && !battleOpen) battleStart(millis());
+    Serial.println("DONE");
+  } else if (line == "SPAR") {
+    sparStart();
+    Serial.printf("SPAR %d lv=%u streak=%u\n", battleOpen ? wildDex : 0, wildLv, sparStreak);
+    Serial.println("DONE");
+#endif
+#if HAS_SHIELD_GAME
+  } else if (line == "SHIELD") {
+    cardOpen = false;
+    startShield();
+    Serial.printf("SHIELD rock=%d\n", shieldOpen ? shRock.deg : 0);
+    Serial.println("DONE");
+  } else if (line == "SHIELD?") {
+    Serial.printf("SHIELD open=%d blocks=%u misses=%u rock=%d shield=%d\n", shieldOpen, shBlocks, shMisses,
+                  shRock.deg, shDeg);
+    Serial.println("DONE");
+#endif
+  } else if (line == "DIARY") {
+    for (uint8_t i = 0; i < pet.diaryCount(); i++) {
+      const DiaryEntry *e = pet.diaryAt(i);
+      if (e) Serial.printf("%lu kind=%u arg=%u\n", (unsigned long)e->when, e->kind, e->arg);
+    }
+    Serial.println("DONE");
   } else if (line == "STATS") {
     Serial.printf("spec=%d nv=%u com=%u fel=%u ene=%u lim=%u desc=%u sd=%d mon=%d bat=%d usb=%d rtc=%u\n",
                   pet.speciesId, pet.level(), pet.fullness, pet.joy, pet.energy,
@@ -1363,6 +1576,8 @@ void handleSerial() {
     Serial.printf("shiny=%d streak=%u/%u bond=%u medals=0x%X(%u) nick=%s\n",
                   pet.shiny, pet.streak, pet.bestStreak, pet.bond, pet.medals,
                   pet.totalMedals, pet.nick);
+    Serial.printf("nature=%u wins=%u shieldHi=%u diary=%u\n", pet.nature, pet.wins, pet.shieldHi,
+                  pet.diaryCount());
     Serial.println("DONE");
   }
 }
@@ -1448,7 +1663,16 @@ static KnobCtx knobCtx() {
   if (pet.awaitingStarter()) return KC_STARTER;
   if (galleryOpen) return KC_GALLERY;
   if (gameOpen) return gameOverUntil ? KC_NONE : KC_GAME;
+#if HAS_SHIELD_GAME
+  if (shieldOpen) return shOverUntil ? KC_NONE : KC_SHIELD;
+#endif
+#if HAS_ENCOUNTERS
+  if (battleOpen) return KC_BATTLE;
+#endif
   if (sackOpen || kbOpen) return KC_NONE;
+#if HAS_SAVE_BACKUP
+  if (clockOpen && bkPanel) return KC_NONE;
+#endif
   if (clockOpen) return KC_CLOCK;
   if (cardOpen) return KC_CARD;
   if (pet.ceremony || choiceKind || confirmUntil) return KC_NONE;
@@ -1479,7 +1703,7 @@ void handleKnob() {
     gameKnob = false;
   }
   // the knob task clicks each detent at once, on the screens where it moves something
-  knobSetTicks(ctx != KC_NONE && ctx != KC_GAME && dimStage == 0);
+  knobSetTicks(ctx != KC_NONE && ctx != KC_GAME && ctx != KC_SHIELD && dimStage == 0);
   if (!steps || ctx == KC_NONE) return;
   if (dimStage > 0) {  // like a touch, the first turn on a dimmed screen only wakes it
     wakeUI();
@@ -1488,7 +1712,11 @@ void handleKnob() {
   wakeUI();
   switch (ctx) {
     case KC_STARTER:
+#if HAS_SAVE_BACKUP
+      knobSel = knobMove(knobSel, steps, bkInfo ? 4 : 3);
+#else
       knobSel = knobMove(knobSel, steps, 3);
+#endif
       break;
     case KC_FEED:
       knobSel = knobMove(knobSel, steps, 4);
@@ -1496,7 +1724,7 @@ void handleKnob() {
       break;
     case KC_CARD: {
       int p = (int)cardPage + steps;
-      cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
+      cardPage = p < 0 ? 0 : (p >= cardPages() ? cardPages() - 1 : p);
       break;
     }
     case KC_GALLERY:
@@ -1530,6 +1758,14 @@ void handleKnob() {
       gamePetX += steps * 22;
       if (gamePetX < CX - 150) gamePetX = CX - 150;
       if (gamePetX > CX + 150) gamePetX = CX + 150;
+      break;
+    case KC_BATTLE:
+      knobSel = knobMove(knobSel, steps, 3);
+      break;
+    case KC_SHIELD:
+#if HAS_SHIELD_GAME
+      shDeg = shield::shieldFromKnob(shDeg, steps);
+#endif
       break;
     case KC_NONE:
       break;
@@ -1630,9 +1866,15 @@ void handleTouch() {
     swallowGesture = (dimStage > 0) || screenOff;  // si estaba a oscuras, solo despierta
     screenOff = false;
     wakeUI();
+#if HAS_SHIELD_GAME
+    if (shieldOpen && !swallowGesture) shieldTouch(x, y);
+#endif
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
+#if HAS_SHIELD_GAME
+    if (shieldOpen && !swallowGesture) shieldTouch(x, y);
+#endif
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
     if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
@@ -1657,9 +1899,24 @@ void handleTouch() {
 // deslizar vertical: abre/cierra la ficha del bicho
 void openClock();  // prototipo
 
+#define DIARY_PER_PAGE 6
+#define CARD_BTN_W 96      // the battle page's three buttons (HAS_ENCOUNTERS)
+#define CARD_BTN_STEP 104
+#define CARD_BTN_X0 (CX - 152)
+// The card's pages: profile, battle, medals, progress and the diary (a second
+// diary page once it has more lines than one holds).
+// the diary's pages show up with its first line (a pet from before it has none)
+static int cardPages() { return !pet.diaryCount() ? 4 : pet.diaryCount() > DIARY_PER_PAGE ? 6 : 5; }
+
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
   if (gameOpen || galleryOpen || kbOpen || sackOpen || pet.ceremony) return;
+#if HAS_ENCOUNTERS
+  if (battleOpen) return;
+#endif
+#if HAS_SHIELD_GAME
+  if (shieldOpen) return;
+#endif
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1677,9 +1934,15 @@ void onSwipeV(int dir) {
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
   if (gameOpen || kbOpen || clockOpen) return;
-  if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
+#if HAS_ENCOUNTERS
+  if (battleOpen) return;
+#endif
+#if HAS_SHIELD_GAME
+  if (shieldOpen) return;
+#endif
+  if (cardOpen) {  // dentro de la ficha: cambiar de pagina
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
-    cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
+    cardPage = p < 0 ? 0 : (p >= cardPages() ? cardPages() - 1 : p);
     return;
   }
   if (!galleryOpen) {
@@ -1720,14 +1983,33 @@ void cardTap(int16_t x, int16_t y) {
     openKeyboard();
     return;
   }
+#if HAS_SHIELD_GAME
+  if (cardPage == 1 && y >= 284 && y <= 350 && abs(x - CX) <= 160) {  // train: strength | defence | fight
+#if HAS_ENCOUNTERS
+    int b = (x - CARD_BTN_X0 + (CARD_BTN_STEP - CARD_BTN_W) / 2) / CARD_BTN_STEP;
+    b = b < 0 ? 0 : b > 2 ? 2 : b;
+    if (b == 2) {
+      sparStart();  // closes the card if the match starts
+      return;
+    }
+#else
+    const int b = x < CX ? 0 : 1;
+#endif
+    cardOpen = false;
+    if (b == 0) startSack();
+    else startShield();
+    return;
+  }
+#else
   if (cardPage == 1 && y >= 286 && y <= 354 && x >= 80 + UI_DX && x <= 386 + UI_DX) {
     cardOpen = false;
     startSack();
     return;
   }
+#endif
   if (y < 388) {
     const int p = x < CX - 80 ? cardPage - 1 : x > CX + 80 ? cardPage + 1 : -1;
-    if (p >= 0 && p <= 3) {
+    if (p >= 0 && p < cardPages()) {
       cardPage = p;
       hapticPlay(HFX_TICK);
       return;
@@ -1744,7 +2026,18 @@ void onTap(int16_t x, int16_t y) {
       int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
       if (x >= 70 + UI_DX && x <= 396 + UI_DX && y >= ry && y <= ry + STARTER_ROW_H) pick = i;
     }
+#if HAS_SAVE_BACKUP
+    if (bkInfo && x >= 70 + UI_DX && x <= 396 + UI_DX && y >= STARTER_RESTORE_Y - 4 &&
+        y <= STARTER_RESTORE_Y + STARTER_RESTORE_H + 8)
+      pick = 3;
+#endif
     if (pick < 0) pick = knobSel;  // a tap off the rows confirms the knob's highlight
+#if HAS_SAVE_BACKUP
+    if (pick == 3) {
+      if (backupRestore(0)) sfxPlay(SFX_HATCH);
+      return;
+    }
+#endif
     if (pick >= 0) {
       pet.chooseStarter(STARTER_DEX[pick]);
       sfxPlay(SFX_TAP);
@@ -1772,6 +2065,18 @@ void onTap(int16_t x, int16_t y) {
     gameTap(x, y);
     return;
   }
+#if HAS_ENCOUNTERS
+  if (battleOpen) {
+    battleTap(x, y);
+    return;
+  }
+#endif
+#if HAS_SHIELD_GAME
+  if (shieldOpen) {  // the finger aims the shield; a tap at the top gives up
+    if (y < 40 && !shOverUntil) shieldOpen = false;
+    return;
+  }
+#endif
   if (choiceKind) {          // dialogo de decision: boton accion (arriba) / mantener (abajo)
     bool b1 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 206 && y <= 258);  // accion
     bool b2 = (x >= 93 + UI_DX && x <= 373 + UI_DX && y >= 268 && y <= 320);  // mantener / quedaros
@@ -1813,6 +2118,13 @@ void onTap(int16_t x, int16_t y) {
     fxBurst(FX_EGG_CRACK, CX, PET_CY, millis());
     return;
   }
+#if HAS_ENCOUNTERS
+  if (wildHit(x, y)) {  // the wild one passing by: a battle
+    hapticPlay(HFX_TICK);
+    battleStart(millis());
+    return;
+  }
+#endif
   // boton de evolucion: abre el dialogo evolucionar/mantener
   if (pet.wantEvolveButton() && x >= EVO_BTN_X && x <= EVO_BTN_X + EVO_BTN_W &&
       y >= EVO_BTN_Y && y <= EVO_BTN_Y + EVO_BTN_H) {
@@ -1904,6 +2216,8 @@ void drawClouds(uint32_t now, uint16_t col) {
 void drawScene(uint8_t biome, uint32_t now, bool night) {
 #if HAS_SKY_DETAIL
   const SkyFrame sky = skyDrawBack(biome, now, night, pet.lastSeenEpoch, HORIZON);
+  gSky = sky;
+  gSkyValid = true;
 #else
   int h = sceneHour();
   uint16_t top, bot;
@@ -2047,6 +2361,27 @@ void renderStarterSelect() {
     printT(dexName(d));
     if (knobSel == i) drawKnobFocus(70 + UI_DX, ry, 326, STARTER_ROW_H, 14, false);
   }
+#if HAS_SAVE_BACKUP
+  // a wiped board: the copy on the card can come back instead
+  static bool looked = false;
+  if (!looked) {
+    looked = true;
+    backupRefresh();
+  }
+  if (bkInfo) {
+    const int ry = STARTER_RESTORE_Y;
+    char r[48];
+    snprintf(r, sizeof(r), T(S_RESTORE_FMT), bkNick[0] ? bkNick : dexName(bkDex), bkLv);
+    gfx->fillRoundRect(70 + UI_DX, ry, 326, STARTER_RESTORE_H, 14, UI_WHITE);
+    if (knobSel == 3) drawKnobFocus(70 + UI_DX, ry, 326, STARTER_RESTORE_H, 14, true);
+    gfx->drawRoundRect(70 + UI_DX, ry, 326, STARTER_RESTORE_H, 14, UI_BAR_OK);
+    gfx->setTextColor(UI_INK);
+    setSize(2);
+    setCur(centerX(r, 2), ry + 15);
+    printT(r);
+    if (knobSel == 3) drawKnobFocus(70 + UI_DX, ry, 326, STARTER_RESTORE_H, 14, false);
+  }
+#endif
   flushUI();
 }
 
@@ -2177,6 +2512,12 @@ void printT(const char *s) {
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
   if (galleryOpen || gameOpen || sackOpen) return false;  // la galeria gestiona su propio repintado
+#if HAS_ENCOUNTERS
+  if (battleOpen) return false;
+#endif
+#if HAS_SHIELD_GAME
+  if (shieldOpen) return false;
+#endif
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -2184,6 +2525,9 @@ static uint32_t mixKey(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 static uint32_t screenKey() {
   uint32_t h = 2166136261u;
   h = mixKey(h, pet.awaitingStarter() ? 1 : kbOpen ? 2 : clockOpen ? 3 : 4 + cardPage);
+#if HAS_SAVE_BACKUP
+  if (pet.awaitingStarter()) h = mixKey(h, bkInfo);
+#endif
   h = mixKey(h, sdEpoch);
   h = mixKey(h, (uint32_t)(knobSel + 1));
   if (kbOpen) {
@@ -2198,13 +2542,19 @@ static uint32_t screenKey() {
     h = mixKey(h, userDim);
     h = mixKey(h, gLang);
     h = mixKey(h, batGaugeKey(batPercent(), batCharging()));  // repaint when the gauge changes
+#if HAS_SAVE_BACKUP
+    h = mixKey(h, bkPanel | bkConfirm << 1 | bkInfo << 2 | bkNote << 3);
+    h = mixKey(h, bkWhen);
+#endif
   } else if (cardOpen) {
     for (uint32_t v : { (uint32_t)pet.speciesId, (uint32_t)pet.shiny, (uint32_t)pet.ageMinutes, (uint32_t)pet.streak,
                         (uint32_t)pet.bestStreak, (uint32_t)pet.bond, (uint32_t)pet.medals, (uint32_t)pet.weight,
                         (uint32_t)pet.trAtk, (uint32_t)pet.trDef, (uint32_t)pet.trSpe, (uint32_t)pet.geneAtk,
                         (uint32_t)pet.geneDef, (uint32_t)pet.geneSpe, (uint32_t)pet.careMistakes,
                         (uint32_t)pet.fullness, (uint32_t)pet.joy, (uint32_t)pet.energy, (uint32_t)pet.hygiene,
-                        (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)gLang })
+                        (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)gLang,
+                        (uint32_t)pet.nature, (uint32_t)pet.wins, (uint32_t)pet.diaryCount(),
+                        pet.diaryCount() ? pet.diaryAt(pet.diaryCount() - 1)->when : 0u })
       h = mixKey(h, v);
     for (const char *c = pet.nick; *c; c++) h = mixKey(h, (uint8_t)*c);
   }
@@ -2302,6 +2652,18 @@ bool render() {
     renderSack();
     return true;
   }
+#if HAS_SHIELD_GAME
+  if (shieldOpen) {
+    renderShield();
+    return true;
+  }
+#endif
+#if HAS_ENCOUNTERS
+  if (battleOpen) {
+    renderBattle();
+    return true;
+  }
+#endif
   if (kbOpen) {
     renderKeyboard();
     return true;
@@ -2371,6 +2733,9 @@ bool render() {
     snprintf(name, sizeof(name), T(S_NAME_FMT), pet.shiny ? "*" : "", base, pet.level());
     drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
     drawStreakBadge();
+#if HAS_ENCOUNTERS
+    drawWild(millis());
+#endif
     drawPet();
     drawBath();
     drawPoops();
@@ -2835,6 +3200,607 @@ void renderGame() {
   flushUI();
 }
 
+#if HAS_SHIELD_GAME
+// ---------- the shield game (trains the defence) ----------
+// The pet stands in the middle and rocks fly at it from the rim; the knob (or a
+// finger) turns a shield round it. A mark on the rim shows where the next rock
+// comes from. Three rocks through and the round is over.
+
+#define SH_CY 262       // the pet's middle, the centre of the shield's circle
+#define SH_GROUND 330
+#define SH_R 92         // the shield's radius
+#define SH_START 196    // where the rocks set off from
+#define SH_ROCK_R 11
+
+void startShield() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  shieldOpen = true;
+  shDeg = 0;
+  shRockN = shBlocks = 0;
+  shMisses = 0;
+  shOverUntil = shHurtUntil = 0;
+  shNewHi = false;
+  shRock = shield::next(0, (uint32_t)random(0x7FFFFFFF), 999);
+  shRockT0 = millis();
+  shRockState = 0;
+}
+
+// a finger on the screen turns the shield towards it
+void shieldTouch(int16_t x, int16_t y) {
+  if (!shOverUntil) shDeg = shield::shieldFromTouch(x - CX, y - SH_CY);
+}
+
+// how far the rock is from the centre now
+static float shRockDist(uint32_t now) {
+  const int32_t fly = (int32_t)(now - shRockT0) - shRock.warnMs;
+  return fly <= 0 ? SH_START : SH_START - shRock.speed * fly / 1000.0f;
+}
+
+static void stepShield(uint32_t now) {
+  if (shRockState == 0 && (int32_t)(now - shRockT0) >= (int32_t)shRock.warnMs) shRockState = 1;
+  if (shRockState == 1) {
+    const float d = shRockDist(now);
+    if (d <= SH_R + SH_ROCK_R && d > SH_R - 18 && shield::blocks(shDeg, shRock.deg, shield::halfArc(shRockN))) {
+      shRockState = 2;
+      shResolvedAt = now;
+      shBlocks++;
+      sfxPlay(SFX_PLAY);
+      hapticPlay(HFX_TAP);
+    } else if (d <= 34) {  // it got through to the pet
+      shRockState = 3;
+      shResolvedAt = now;
+      shMisses++;
+      shHurtUntil = now + 700;
+      sfxPlay(SFX_DENY);
+      hapticPlay(HFX_HATCH);
+    }
+  }
+  if (shRockState >= 2 && now - shResolvedAt > 380) {
+    if (shMisses >= shield::kLives) {
+      shNewHi = shBlocks > pet.shieldHi;
+      shGain = pet.trainDefense(shBlocks);
+      sfxPlay(shNewHi && shBlocks ? SFX_MEDAL : SFX_LEVEL);
+      shOverUntil = now + 4000;
+    } else {
+      shRockN++;
+      shRock = shield::next(shRockN, (uint32_t)random(0x7FFFFFFF), shRock.deg);
+      shRockT0 = now;
+      shRockState = 0;
+    }
+  }
+}
+
+// a point at `deg` (0 up, clockwise) and distance `r` from the shield's centre
+static void shPoint(int deg, float r, int &x, int &y) {
+  const float a = deg * 0.0174533f;
+  x = CX + (int)(sinf(a) * r);
+  y = SH_CY - (int)(cosf(a) * r);
+}
+
+void renderShield() {
+  const uint32_t now = millis();
+  drawGameScene();
+  const bool night = sceneHour() < 6 || sceneHour() >= 20;
+  const uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
+
+  if (shOverUntil) {  // the result, as the bag shows it
+    if (!timeLeft(shOverUntil)) {
+      shieldOpen = false;
+      return;
+    }
+    char b[24];
+    snprintf(b, sizeof(b), T(S_BLOCKS_FMT), shBlocks);
+    gfx->setTextColor(ink);
+    setSize(4);
+    setCur(centerX(b, 4), 150);
+    printT(b);
+    char g[24];
+    snprintf(g, sizeof(g), T(S_DEF_GAIN_FMT), shGain);
+    gfx->setTextColor(0x4C98);
+    setSize(3);
+    setCur(centerX(g, 3), 210);
+    printT(g);
+    setSize(2);
+    if (shNewHi && shBlocks > 0) {
+      gfx->setTextColor(UI_BAR_WARN);
+      setCur(centerX(T(S_NEW_RECORD), 2), 256);
+      printT(T(S_NEW_RECORD));
+    } else {
+      char r[24];
+      snprintf(r, sizeof(r), T(S_RECORD_FMT), pet.shieldHi);
+      gfx->setTextColor(ink);
+      setCur(centerX(r, 2), 256);
+      printT(r);
+    }
+    flushUI();
+    return;
+  }
+
+  stepShield(now);
+
+  // the score at the top, the lives at the bottom
+  char s[8];
+  snprintf(s, sizeof(s), "%u", shBlocks);
+  gfx->setTextColor(ink);
+  setSize(3);
+  setCur(centerX(s, 3), 22);
+  printT(s);
+  for (int i = 0; i < shield::kLives; i++) {
+    if (i < shield::kLives - shMisses) gfx->fillCircle(CX - 28 + i * 28, 404, 7, 0x4C98);
+    else gfx->drawCircle(CX - 28 + i * 28, 404, 7, UI_TRACK);
+  }
+  if (shRockN < 3) {  // the first rocks: how to play
+    gfx->setTextColor(ink);
+    setSize(2);
+    setCur(centerX(T(S_TURN_SHIELD), 2), 372);
+    printT(T(S_TURN_SHIELD));
+  }
+
+  // the pet: a start when a rock gets through
+  gfx->fillEllipse(CX, SH_GROUND, 62, 12, lerp565(BIOME_SOIL[0], UI_INK, 4, 16));  // the ground it stands on
+  if (pmd.loaded) {
+    uint8_t act = timeLeft(shHurtUntil) && pmd.has(PMD_HURT) ? PMD_HURT : PMD_IDLE;
+    drawPmdAct(act, CX, SH_GROUND, now, true, false, 3);
+  }
+
+  int x, y;
+  if (shRockState == 0) {  // the mark where the next one comes from, pulsing
+    const int k = 6 + (int)(3 * sinf(now * 0.02f));
+    shPoint(shRock.deg, SH_START + 10, x, y);
+    gfx->fillCircle(x, y, k, UI_BAR_WARN);
+    gfx->drawCircle(x, y, k + 3, UI_BAR_BAD);
+  } else if (shRockState == 1 || now - shResolvedAt < 160) {  // the rock
+    shPoint(shRock.deg, shRockState == 2 ? SH_R + SH_ROCK_R : shRockDist(now), x, y);
+    gfx->fillCircle(x, y, SH_ROCK_R, C565(0x8a, 0x6a, 0x4a));
+    gfx->fillCircle(x - 3, y - 3, 4, C565(0xb0, 0x92, 0x70));
+    gfx->drawCircle(x, y, SH_ROCK_R, C565(0x3a, 0x2a, 0x1c));
+  }
+  if (shRockState == 2 && now - shResolvedAt < 320) {  // sparks off the shield
+    shPoint(shRock.deg, SH_R + 4, x, y);
+    const int r = 8 + (int)((now - shResolvedAt) / 20);
+    for (int a = 0; a < 360; a += 60) {
+      const float ra = (shRock.deg + a) * 0.0174533f;
+      gfx->drawLine(x + (int)(sinf(ra) * (r - 6)), y - (int)(cosf(ra) * (r - 6)), x + (int)(sinf(ra) * r),
+                    y - (int)(cosf(ra) * r), C565(0xff, 0xe7, 0x9f));
+    }
+  }
+
+  // the shield: an arc that narrows as the round goes on
+  const int half = shield::halfArc(shRockN);
+  for (int a = -half; a <= half; a += 2) {
+    shPoint(shDeg + a, SH_R, x, y);
+    gfx->fillCircle(x, y, 6, 0x4C98);
+  }
+  for (int a = -half + 3; a <= half - 3; a += 2) {
+    shPoint(shDeg + a, SH_R - 2, x, y);
+    gfx->fillCircle(x, y, 2, C565(0xbf, 0xe6, 0xf5));
+  }
+  flushUI();
+}
+#endif
+
+#if HAS_ENCOUNTERS
+// ---------- wild encounters and their battles ----------
+// Now and then, while someone is looking at a happy pet, a Pokemon of the biome
+// walks in on the right and stays about 45 s. A tap on it starts a battle:
+// each turn the player picks attack, guard or run; battle.h has the numbers.
+
+#define WILD_X (CX + 128)     // where it stands in the scene
+#define BT_FOE_X (CX + 86)    // the battle: the wild one at the back on the right
+#define BT_FOE_GROUND 240
+#define BT_PET_X (CX - 84)    // and the pet in front on the left
+#define BT_PET_GROUND 318
+#define BT_BTN_Y 352
+#define BT_BTN_H 44
+#define BT_ACT_MS 1000
+
+static bool sceneLooked() {
+  return !screenOff && dimStage == DIM_AWAKE && !pet.awaitingStarter() && !galleryOpen && !gameOpen && !sackOpen &&
+         !kbOpen && !clockOpen && !cardOpen && !battleOpen && !feedMenuUntil && !confirmUntil && !choiceKind &&
+         !pet.ceremony && !pet.evolving() && !bathUntil
+#if HAS_SHIELD_GAME
+         && !shieldOpen
+#endif
+      ;
+}
+
+void wildLeave(uint32_t now) {
+  wildDex = 0;
+  wildPmd.unload();
+  wildNext = now + 8UL * 60000;  // a while before the next one
+}
+
+// A wild one comes by: `dex` 0 picks one of the biome's.
+void wildArrive(int16_t dex, uint32_t now) {
+  if (pet.isEgg() || !pmd.loaded) return;
+  uint8_t biome = DEX_TBL[pet.speciesId].biome;
+#if HAS_SKY_DETAIL
+  if (skyForcedBiome() >= 0) biome = (uint8_t)skyForcedBiome();
+#endif
+  if (!dex) dex = battle::wildPick(biome, pet.level(), (uint32_t)random(0x7FFFFFFF));
+  if (dex < 1 || dex > DEX_COUNT) return;
+  wildPmd.load((uint8_t)dex, false);
+  if (!wildPmd.loaded) return;  // no sprite on the card: nobody comes
+  wildDex = dex;
+  wildLv = battle::wildLevel(pet.level(), (uint32_t)random(0x7FFFFFFF));
+  wildSince = now;
+  wildUntil = now + 45000;
+  snprintf(wildMsg, sizeof(wildMsg), T(S_WILD_FMT), dexName(dex));
+  sfxPlay(SFX_TAP);
+  hapticPlay(HFX_TAP);
+}
+
+// A chance a minute, while someone looks at a happy pet with energy to spare.
+void encounterTick(uint32_t now) {
+  if (battleOpen) return;
+  if (wildDex) {
+    if ((int32_t)(now - wildUntil) >= 0 || pet.sleeping || pet.isEgg() || pet.ceremony || dimStage != DIM_AWAKE)
+      wildLeave(now);
+    return;
+  }
+  if ((int32_t)(now - wildNext) < 0) return;
+  wildNext = now + 60000;
+  if (!sceneLooked() || pet.isEgg() || pet.sleeping || pet.mood() != MOOD_HAPPY || pet.energy < 20) return;
+  if (random(8)) return;
+  wildArrive(0, now);
+}
+
+// Where the wild one is in the scene: it walks in, stands, and walks off.
+static int wildSceneX(uint32_t now, uint8_t &act) {
+  const uint32_t in = now - wildSince;
+  int32_t left = (int32_t)(wildUntil - now);
+  if (left < 0) left = 0;
+  act = PMD_IDLE;
+  if (in < 2500) {
+    act = PMD_WALKL;
+    return WILD_X + (int)(150 * (2500 - in) / 2500);
+  }
+  if (left < 2500) {
+    act = PMD_WALKR;
+    return WILD_X + (int)(150 * (2500 - left) / 2500);
+  }
+  return WILD_X;
+}
+
+void drawWild(uint32_t now) {
+  if (!wildDex || !wildPmd.loaded) return;
+  uint8_t act;
+  const int x = wildSceneX(now, act);
+  if (!wildPmd.has(act)) act = PMD_IDLE;
+  drawPmdActM(wildPmd, act, x, PET_GROUND - 4, now - wildSince, true, false, 3);
+}
+
+bool wildHit(int16_t x, int16_t y) {
+  if (!wildDex) return false;
+  uint8_t act;
+  const int wx = wildSceneX(millis(), act);
+  return abs(x - wx) < 76 && y > PET_GROUND - 170 && y < PET_GROUND + 12;
+}
+
+static char btLine[80];  // the line under the fighters
+
+static const char *fighterName(bool isPet) {
+  if (isPet) return pet.nick[0] ? pet.nick : dexName(pet.speciesId);
+  return dexName(bt.foe.dex);
+}
+
+void battleStart(uint32_t now) {
+  if (pet.energy < 20) {  // too tired to fight: it says so, and the visitor leaves
+    snprintf(wildMsg, sizeof(wildMsg), "%s", T(S_BT_TIRED));
+    wildUntil = now + 3000;
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  const DexEntry &e = DEX_TBL[pet.speciesId];
+  battle::Fighter me;
+  me.dex = pet.speciesId;
+  me.lv = pet.level();
+  me.atk = pet.atkStat();
+  me.def = pet.defStat();
+  me.spe = pet.speStat();
+  me.hp = me.maxHp = battle::maxHpOf(e.bHp, me.lv);
+  me.type = e.type;
+  bt.me = me;
+  bt.foe = battle::make(wildDex, wildLv, 100, battle::wildTraining(wildLv, (uint32_t)random(0x7FFFFFFF)),
+                        battle::wildTraining(wildLv, (uint32_t)random(0x7FFFFFFF)),
+                        battle::wildTraining(wildLv, (uint32_t)random(0x7FFFFFFF)));
+  bt.phase = BP_INTRO;
+  bt.t0 = now;
+  bt.nActs = bt.cur = 0;
+  bt.meGuard = bt.foeGuard = bt.meCharged = bt.foeCharged = false;
+  bt.meFrom = bt.me.hp;
+  bt.foeFrom = bt.foe.hp;
+  bt.result = 0;
+  bt.spar = bt.lastCrit = false;
+  bt.hits = bt.guards = bt.firsts = bt.gain = 0;
+  bt.focus = battle::STYLE_NONE;
+  snprintf(btLine, sizeof(btLine), "%s", wildMsg);
+  battleOpen = true;
+  knobSel = -1;
+  feedMenuUntil = 0;
+  sfxPlay(SFX_PLAY);
+}
+
+static void battleFinish(int8_t result, uint32_t now) {
+  bt.result = result;
+  bt.phase = BP_END;
+  bt.t0 = now;
+  if (bt.spar) sparStreak = result == 1 ? sparStreak + (sparStreak < 255) : 0;
+  if (result == 2) {
+    snprintf(btLine, sizeof(btLine), "%s", T(S_BT_FLED));
+    pet.markSeen(wildDex);
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (result > 0)
+    bt.focus = battle::styleOf(bt.hits, bt.guards, bt.firsts, pet.trAtk, pet.trDef, pet.trSpe);
+  uint8_t *tr = bt.focus == battle::STYLE_ATK ? &pet.trAtk
+              : bt.focus == battle::STYLE_DEF ? &pet.trDef
+              : bt.focus == battle::STYLE_SPE ? &pet.trSpe : nullptr;
+  const uint8_t before = tr ? *tr : 0;
+  pet.battleEnd(result > 0, wildDex, bt.focus);  // battle::Style and TrainFocus share their order
+  bt.gain = tr ? (uint8_t)(*tr - before) : 0;
+  snprintf(btLine, sizeof(btLine), "%s", T(result > 0 ? S_BT_WON : S_BT_LOST));
+  sfxPlay(result > 0 ? SFX_MEDAL : SFX_BYE);
+  hapticPlay(result > 0 ? HFX_HEART : HFX_TAP);
+}
+
+// The player picks a move: the guards go first, then the blows, the quicker
+// fighter before the other.
+static void battleChoose(uint8_t move, uint32_t now) {
+  if (bt.phase != BP_CHOOSE) return;
+  hapticPlay(HFX_TICK);
+  if (move == BM_RUN) {
+    battleFinish(2, now);
+    return;
+  }
+  bt.meGuard = move == BM_GUARD;
+  bt.foeGuard = battle::wildGuards(bt.foeCharged, (uint32_t)random(0x7FFFFFFF));
+  bt.nActs = 0;
+  const bool petFirst = battle::petFirst(bt.me, bt.foe, (uint32_t)random(2));
+  const BattleAct mine = { true, bt.meGuard }, theirs = { false, bt.foeGuard };
+  const bool mineFirst = mine.guard != theirs.guard ? mine.guard : petFirst;
+  bt.acts[bt.nActs++] = mineFirst ? mine : theirs;
+  bt.acts[bt.nActs++] = mineFirst ? theirs : mine;
+  bt.cur = 0;
+  bt.phase = BP_ACT;
+  bt.t0 = now;
+  bt.hitDone = false;
+  bt.lastDmg = 0;
+  btLine[0] = 0;
+}
+
+// Runs the act on show: a guard is a word and a shimmer; a blow lands halfway.
+static void stepBattle(uint32_t now) {
+  if (bt.phase == BP_INTRO && now - bt.t0 > 1400) {
+    bt.phase = BP_CHOOSE;
+    btLine[0] = 0;
+  }
+  if (bt.phase == BP_END && now - bt.t0 > (bt.spar ? 3800u : 3000u)) {
+    battleOpen = false;
+    wildLeave(now);
+    if (bt.spar) {  // back to the card's battle page, to see the stats it trained
+      cardOpen = true;
+      cardPage = 1;
+    }
+    return;
+  }
+  if (bt.phase != BP_ACT) return;
+  const BattleAct &a = bt.acts[bt.cur];
+  const uint32_t t = now - bt.t0;
+  if (t >= 450 && !bt.hitDone) {
+    bt.hitDone = true;
+    if (a.guard) {
+      snprintf(btLine, sizeof(btLine), T(S_BT_GUARDS_FMT), fighterName(a.byPet));
+    } else {
+      battle::Fighter &att = a.byPet ? bt.me : bt.foe, &def = a.byPet ? bt.foe : bt.me;
+      const bool guarded = a.byPet ? bt.foeGuard : bt.meGuard, charged = a.byPet ? bt.meCharged : bt.foeCharged;
+      bt.lastCrit = battle::critical((uint32_t)random(0x7FFFFFFF));
+      const uint16_t dmg = battle::damage(att, def, guarded, charged, (uint8_t)random(16), bt.lastCrit);
+      (a.byPet ? bt.foeFrom : bt.meFrom) = def.hp;
+      def.hp = dmg >= def.hp ? 0 : def.hp - dmg;
+      bt.lastDmg = dmg;
+      bt.lastQuarters = battle::typeQuarters(att.type, def.type);
+      if (a.byPet && !guarded && bt.hits < 255) bt.hits++;
+      if (a.byPet && bt.cur == 0 && !bt.acts[1].guard && bt.firsts < 255) bt.firsts++;  // struck first
+      if (!a.byPet && guarded && bt.guards < 255) bt.guards++;
+      if (bt.lastCrit) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_CRIT));
+      else if (bt.lastQuarters >= 8) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_SUPER));
+      else if (bt.lastQuarters <= 2) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_WEAK));
+      else btLine[0] = 0;
+      sfxPlay(SFX_PLAY);
+      hapticPlay(guarded ? HFX_TICK : bt.lastCrit ? HFX_HATCH : HFX_TAP);
+    }
+  }
+  if (t < BT_ACT_MS) return;
+  if (bt.foe.hp == 0 || bt.me.hp == 0) {
+    battleFinish(bt.foe.hp == 0 ? 1 : -1, now);
+    return;
+  }
+  if (++bt.cur < bt.nActs) {
+    bt.t0 = now;
+    bt.hitDone = false;
+    bt.lastDmg = 0;
+    return;
+  }
+  bt.meCharged = bt.meGuard;  // a guard makes the next blow stronger
+  bt.foeCharged = bt.foeGuard;
+  bt.meGuard = bt.foeGuard = false;
+  bt.phase = BP_CHOOSE;
+}
+
+// a fighter's name, level and health, sliding down for 400 ms after a blow
+static void drawFighterBox(int x, int y, bool isPet, uint32_t now) {
+  const battle::Fighter &f = isPet ? bt.me : bt.foe;
+  gfx->fillRoundRect(x, y, 172, 48, 10, UI_WHITE);
+  gfx->drawRoundRect(x, y, 172, 48, 10, UI_INK);
+  char n[40];
+  snprintf(n, sizeof(n), T(S_NAME_FMT), "", fighterName(isPet), f.lv);
+  setSize(textW(n, 2) <= 156 ? 2 : 1);
+  gfx->setTextColor(UI_INK);
+  setCur(x + 8, y + 7);
+  printT(n);
+  uint32_t hp = f.hp;
+  const uint16_t from = isPet ? bt.meFrom : bt.foeFrom;
+  const uint32_t since = bt.phase == BP_ACT ? now - bt.t0 : 1000;
+  if (from > f.hp && since >= 450 && since < 850) hp = from - (from - f.hp) * (since - 450) / 400;
+  else if (from > f.hp && since < 450) hp = from;
+  const int bw = 156, fw = (int)(bw * hp / (f.maxHp ? f.maxHp : 1));
+  const uint16_t col = hp * 2 > f.maxHp ? UI_BAR_OK : hp * 5 > f.maxHp ? UI_BAR_WARN : UI_BAR_BAD;
+  gfx->fillRoundRect(x + 8, y + 30, bw, 10, 4, UI_TRACK);
+  if (fw > 2) gfx->fillRoundRect(x + 8, y + 30, fw, 10, 4, col);
+}
+
+// one fighter: lunging at its turn to strike, blinking when struck, a shimmer
+// round it while it guards, falling back when it is beaten
+static void drawFighter(bool isPet, uint32_t now) {
+  PmdMon &m = isPet ? pmd : wildPmd;
+  if (!m.loaded) return;
+  int x = isPet ? BT_PET_X : BT_FOE_X, g = isPet ? BT_PET_GROUND : BT_FOE_GROUND;
+  const uint8_t maxS = isPet ? 3 : 2;
+  uint8_t act = PMD_IDLE;
+  uint32_t t = now;
+  if (bt.phase == BP_INTRO && !isPet) x += (int)(200 * (1400 - (now - bt.t0 > 1400 ? 1400 : now - bt.t0)) / 1400);
+  if (bt.phase == BP_ACT) {
+    const BattleAct &a = bt.acts[bt.cur];
+    const uint32_t at = now - bt.t0;
+    if (a.byPet == isPet && !a.guard && at < 700) {  // strikes: towards the other one and back
+      const int k = (int)(34 * sinf(3.14159f * (at > 450 ? 450 : at) / 450.0f));
+      x += isPet ? k : -k;
+      g += isPet ? -k / 2 : k / 2;
+      if (m.has(PMD_ATTACK)) { act = PMD_ATTACK; t = at; }
+    } else if (a.byPet != isPet && !a.guard && at >= 450 && at < 900) {  // struck
+      if (m.has(PMD_HURT)) { act = PMD_HURT; t = at - 450; }
+      if ((at / 80) % 2) return;
+    }
+  }
+  if (bt.phase == BP_END && bt.result != 2) {
+    const bool won = (bt.result > 0) == isPet;
+    const uint32_t at = now - bt.t0;
+    if (won && m.has(PMD_POSE)) { act = PMD_POSE; t = at; }
+    if (!won) {
+      if (m.has(PMD_HURT)) act = PMD_HURT;
+      g += (int)(at / 12 > 60 ? 60 : at / 12);  // sinks out of sight
+      if (at > 900) return;
+    }
+  }
+  if (!m.has(act)) act = PMD_IDLE;
+  // the ground it stands on
+  gfx->fillEllipse(x, g, isPet ? 70 : 52, isPet ? 14 : 10, lerp565(BIOME_SOIL[0], UI_INK, 4, 16));
+  drawPmdActM(m, act, x, g, t, act == PMD_IDLE, false, maxS);
+  const bool guarding = (bt.phase == BP_ACT || bt.phase == BP_CHOOSE) && (isPet ? bt.meGuard : bt.foeGuard);
+  if (guarding && bt.phase == BP_ACT) {
+    const int cy = g - (isPet ? 60 : 40), r = isPet ? 74 : 54;
+    for (int k = 0; k < 3; k++) gfx->drawCircle(x, cy, r - k, C565(0x9f, 0xd4, 0xf5));
+  }
+}
+
+void renderBattle() {
+  const uint32_t now = millis();
+  stepBattle(now);
+  if (!battleOpen) return;
+  uint8_t biome = DEX_TBL[bt.spar ? bt.foe.dex : pet.speciesId].biome;
+#if HAS_SKY_DETAIL
+  if (skyForcedBiome() >= 0) biome = (uint8_t)skyForcedBiome();
+#endif
+  drawScene(biome, now, gNight);
+  drawFighter(false, now);
+  drawFighter(true, now);
+  drawFighterBox(CX - 172, 84, false, now);
+  drawFighterBox(CX + 4, 252, true, now);
+  if (bt.phase == BP_ACT && bt.lastDmg && !bt.acts[bt.cur].guard && now - bt.t0 >= 450 && now - bt.t0 < 950) {
+    char d[8];  // the blow's damage floating up from the one struck
+    snprintf(d, sizeof(d), "-%u", bt.lastDmg);
+    const bool onFoe = bt.acts[bt.cur].byPet;
+    const int rise = (int)((now - bt.t0 - 450) / 20);
+    gfx->setTextColor(UI_BAR_BAD);
+    setSize(3);
+    setCur((onFoe ? BT_FOE_X : BT_PET_X) - textW(d, 3) / 2, (onFoe ? BT_FOE_GROUND - 110 : BT_PET_GROUND - 160) - rise);
+    printT(d);
+  }
+  if (btLine[0]) {
+    gfx->setTextColor(gNight ? UI_INK_NIGHT : UI_INK);
+    setSize(2);
+    setCur(centerX(btLine, 2), 326);
+    printT(btLine);
+  }
+  if (bt.phase == BP_END) {
+    const uint16_t ink = gNight ? UI_INK_NIGHT : UI_INK;
+    if (bt.result > 0 && bt.focus < battle::STYLE_NONE && bt.gain) {
+      static const StrId STAT[3] = { S_STAT_ATK, S_STAT_DEF, S_STAT_SPE };
+      static const uint16_t COL[3] = { UI_BAR_BAD, 0x4C98, UI_BAR_WARN };
+      char g[32];
+      snprintf(g, sizeof(g), "%s +%u", T(STAT[bt.focus]), bt.gain);
+      gfx->setTextColor(COL[bt.focus]);
+      setSize(3);
+      setCur(centerX(g, 3), 356);
+      printT(g);
+    }
+    if (bt.spar && sparStreak >= 2) {
+      char s[32];
+      snprintf(s, sizeof(s), T(S_BT_STREAK_FMT), sparStreak);
+      gfx->setTextColor(ink);
+      setSize(2);
+      setCur(centerX(s, 2), 396);
+      printT(s);
+    }
+    flushUI();
+    return;
+  }
+  // the three moves; greyed while the turn plays out
+  static const StrId MOVE[3] = { S_ATTACK, S_GUARD, S_RUN };
+  static const uint16_t FILL[3] = { UI_BAR_BAD, 0x4C98, 0x8C51 };
+  const bool choosing = bt.phase == BP_CHOOSE;
+  for (int i = 0; i < 3; i++) {
+    const int bx = CX - 158 + i * 108;
+    if (choosing && knobSel == i) drawKnobFocus(bx - 4, BT_BTN_Y - 4, 108, BT_BTN_H + 8, 14, true);
+    gfx->fillRoundRect(bx, BT_BTN_Y, 100, BT_BTN_H, 12, choosing ? FILL[i] : UI_TRACK);
+    gfx->setTextColor(UI_WHITE);
+    setSize(textW(T(MOVE[i]), 2) <= 96 ? 2 : 1);
+    setCur(bx + 50 - textW(T(MOVE[i]), textW(T(MOVE[i]), 2) <= 96 ? 2 : 1) / 2, BT_BTN_Y + 15);
+    printT(T(MOVE[i]));
+    if (choosing && knobSel == i) drawKnobFocus(bx - 4, BT_BTN_Y - 4, 108, BT_BTN_H + 8, 14, false);
+  }
+  flushUI();
+}
+
+// A sparring match from the card: a rival of any biome, a little stronger for
+// each win in a row. Too tired (energy under 20) and it only says no.
+void sparStart() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony || battleOpen || !pmd.loaded) return;
+  if (pet.energy < 20) {
+    sfxPlay(SFX_DENY);
+    hapticPlay(HFX_TICK);
+    return;
+  }
+  const int16_t dex = battle::sparPick(pet.level(), (uint32_t)random(0x7FFFFFFF));
+  if (!dex) return;
+  wildPmd.load((uint8_t)dex, false);
+  if (!wildPmd.loaded) {  // no sprite on the card for it
+    wildDex = 0;
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  const uint32_t now = millis();
+  wildDex = dex;
+  wildLv = battle::sparLevel(pet.level(), sparStreak, (uint32_t)random(0x7FFFFFFF));
+  wildSince = now;
+  wildUntil = now + 45000;
+  snprintf(wildMsg, sizeof(wildMsg), T(S_SPAR_FMT), dexName(dex));
+  cardOpen = false;
+  battleStart(now);
+  bt.spar = true;
+}
+
+void battleTap(int16_t x, int16_t y) {
+  if (bt.phase != BP_CHOOSE) return;
+  int move = -1;
+  if (y >= BT_BTN_Y - 10 && y <= BT_BTN_Y + BT_BTN_H + 14 && abs(x - CX) <= 166) move = (x - (CX - 162)) / 108;
+  if (move < 0 || move > 2) move = knobSel;  // a tap off the moves confirms the knob's highlight
+  if (move >= 0 && move <= 2) battleChoose((uint8_t)move, millis());
+}
+#endif
+
 // ---------- ficha del bicho (deslizar vertical) ----------
 
 // x donde arrancan las barras de la ficha. Estaba fijo en 150, que daba de sobra
@@ -2881,6 +3847,9 @@ void openClock() {
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   clockEditFields(e, clockF);
   clockOpen = true;
+#if HAS_SAVE_BACKUP
+  bkPanel = false;
+#endif
 }
 
 void applyClock() {
@@ -2957,7 +3926,107 @@ static void drawPillFrame(const PillRect &p) {
   gfx->drawRoundRect(p.x, p.y, p.w, PILL_H, 8, UI_INK);
 }
 
+#if HAS_SAVE_BACKUP
+#define BK_COPY_Y 236  // the two buttons of the backup panel
+#define BK_RESTORE_Y 302
+#define BK_BTN_H 54
+
+static void drawBackupBtn(int y, const char *label, uint16_t fill) {
+  gfx->fillRoundRect(CX - 140, y, 280, BK_BTN_H, 14, fill);
+  gfx->setTextColor(UI_WHITE);
+  setSize(2);
+  setCur(centerX(label, 2), y + 19);
+  printT(label);
+}
+
+// The backup panel, over the settings: whose the newest copy is and when it
+// was made, a button to make one now and one to restore it (tapped twice).
+static void renderBackupPanel() {
+  gfx->fillScreen(RGB565_BLACK);
+  fillBackdrop(UI_BG_DAY);
+  gfx->setTextColor(UI_INK);
+  // the title lower than other screens' so a long one clears the round edge
+  setSize(textW(T(S_BACKUP), 3) <= 340 ? 3 : 2);
+  setCur(centerX(T(S_BACKUP), textW(T(S_BACKUP), 3) <= 340 ? 3 : 2), 88);
+  printT(T(S_BACKUP));
+  char l[48];
+  if (bkInfo) {
+    snprintf(l, sizeof(l), T(S_NAME_FMT), "", bkNick[0] ? bkNick : dexName(bkDex), bkLv);
+    gfx->setTextColor(DEX_TBL[bkDex].accent);
+    setSize(3);
+    setCur(centerX(l, 3), 138);
+    printT(l);
+    struct tm t = {};
+    if (bkWhen && clockLocalTime(bkWhen, t)) {
+      dateLabel(l, sizeof(l), t.tm_wday, t.tm_mon + 1, t.tm_mday);
+      const size_t n = strlen(l);
+      snprintf(l + n, sizeof(l) - n, "  %02d:%02d", t.tm_hour, t.tm_min);
+      gfx->setTextColor(UI_INK);
+      setSize(2);
+      setCur(centerX(l, 2), 178);
+      printT(l);
+    }
+  } else {
+    gfx->setTextColor(UI_TRACK);
+    setSize(2);
+    setCur(centerX(T(S_NO_BACKUP), 2), 150);
+    printT(T(S_NO_BACKUP));
+  }
+  if (bkNote) {
+    const char *n = T(bkNote == 1 ? S_BACKUP_DONE : S_BACKUP_FAIL);
+    gfx->setTextColor(bkNote == 1 ? UI_BAR_OK : UI_BAR_BAD);
+    setSize(2);
+    setCur(centerX(n, 2), 206);
+    printT(n);
+  }
+  drawBackupBtn(BK_COPY_Y, T(S_BACKUP_NOW), UI_BAR_OK);
+  drawBackupBtn(BK_RESTORE_Y, T(bkConfirm ? S_SURE : S_RESTORE), !bkInfo ? UI_TRACK : bkConfirm ? UI_BAR_BAD : UI_BAR_WARN);
+  gfx->setTextColor(UI_TRACK);
+  setSize(2);
+  setCur(centerX(T(S_BACK), 2), 392);
+  printT(T(S_BACK));
+  flushUI();
+}
+
+static void backupPanelTap(int16_t x, int16_t y) {
+  (void)x;
+  if (y >= BK_COPY_Y - 6 && y < BK_COPY_Y + BK_BTN_H + 6) {
+    hapticPlay(HFX_TICK);
+    bkConfirm = false;
+    bkNote = backupNow() ? 1 : 2;
+    sfxPlay(bkNote == 1 ? SFX_MEDAL : SFX_DENY);
+    return;
+  }
+  if (y >= BK_RESTORE_Y - 4 && y < BK_RESTORE_Y + BK_BTN_H + 10) {
+    if (!bkInfo) return;
+    hapticPlay(HFX_TICK);
+    if (!bkConfirm) {
+      bkConfirm = true;
+      return;
+    }
+    bkConfirm = false;
+    if (backupRestore(0)) {
+      sfxPlay(SFX_HATCH);
+      bkPanel = false;
+      clockOpen = false;  // back to the scene, with the pet that came back
+    } else {
+      bkNote = 2;
+      sfxPlay(SFX_DENY);
+    }
+    return;
+  }
+  bkPanel = false;  // anywhere else: back to the settings
+  bkConfirm = false;
+}
+#endif
+
 void renderClock() {
+#if HAS_SAVE_BACKUP
+  if (bkPanel) {
+    renderBackupPanel();
+    return;
+  }
+#endif
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
   drawBattery(UI_INK);
@@ -3050,10 +4119,17 @@ void renderClock() {
   setCur(CX - 18, 352);
   printT("OK");
 
+#if HAS_SAVE_BACKUP
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(T(S_BACKUP_LINK), 2), 404);
+  printT(T(S_BACKUP_LINK));
+#else
   gfx->setTextColor(UI_TRACK);
   setSize(2);
   setCur(centerX(T(S_CLOCK_CANCEL), 2), 410);
   printT(T(S_CLOCK_CANCEL));
+#endif
 
   // version del firmware (discreta, abajo del todo)
   char ver[20];
@@ -3100,6 +4176,20 @@ static void settingsPillTap(uint8_t i) {
 // a row by its whole band, gaps and labels included, and within the row to the
 // nearest target, so a finger a little off still lands.
 void clockTap(int16_t x, int16_t y) {
+#if HAS_SAVE_BACKUP
+  if (bkPanel) {
+    backupPanelTap(x, y);
+    return;
+  }
+  if (y > 398 && abs(x - CX) < 150) {  // the backup line under OK
+    hapticPlay(HFX_TICK);
+    bkPanel = true;
+    bkNote = 0;
+    bkConfirm = false;
+    backupRefresh();
+    return;
+  }
+#endif
   if (y >= 84 && y < 214 && x >= CX - 150 && x <= CX + 150) {  // the digits pick the field
     if (y < CLOCK_DATE_Y - 8) clockField = x < CX ? CF_HOUR : CF_MIN;
     else clockField = x < CX - 60 ? CF_DAY : x < CX + 12 ? CF_MON : CF_YEAR;
@@ -3126,7 +4216,7 @@ void clockTap(int16_t x, int16_t y) {
     if (best >= 0) settingsPillTap((uint8_t)best);
     return;
   }
-  if (y >= 334 && y <= 402 && x >= 110 + UI_DX && x <= 356 + UI_DX) {
+  if (y >= 334 && y <= 398 && x >= 110 + UI_DX && x <= 356 + UI_DX) {
     hapticPlay(HFX_TICK);
     applyClock();
   }
@@ -3226,7 +4316,7 @@ void renderCardProfile() {
   setCur(sx + 24, sy + 2);
   printT(rl);
 
-  drawCardStat(258, T(S_VIN), pet.bond, 100, C565(0xd4, 0x52, 0x7e));
+  drawCardStat(252, T(S_VIN), pet.bond, 100, C565(0xd4, 0x52, 0x7e));
 
   const char *berry = !pet.berryKnown ? T(S_BERRY_UNK)
                       : pet.lovesBerry(0) ? T(S_BERRY_RED)
@@ -3237,11 +4327,28 @@ void renderCardProfile() {
            (unsigned long)(pet.ageMinutes / 1440));
   gfx->setTextColor(UI_INK);
   setSize(2);
-  setCur(centerX(info, 2), 296);
+  setCur(centerX(info, 2), 280);
   printT(info);
 
+  // its nature: the name in its colour and what it is like, or the name alone
+  // where both do not fit
+  const char *nn = T((StrId)(S_NAT_CALM + pet.nature)), *nd = T((StrId)(S_NATD_CALM + pet.nature));
+  const int wn = textW(nn, 2), wd = textW(nd, 2), gap = textW(": ", 2);
+  const bool both = wn + gap + wd <= 380;
+  int nx = CX - (both ? wn + gap + wd : wn) / 2;
+  gfx->setTextColor(d.accent);
+  setCur(nx, 310);
+  printT(nn);
+  if (both) {
+    gfx->setTextColor(UI_INK);
+    setCur(nx + wn, 310);
+    printT(": ");
+    setCur(nx + wn + gap, 310);
+    printT(nd);
+  }
+
   gfx->setTextColor(UI_TRACK);
-  setCur(centerX(T(S_RENAME_HINT), 2), 332);
+  setCur(centerX(T(S_RENAME_HINT), 2), 340);
   printT(T(S_RENAME_HINT));
 }
 
@@ -3251,6 +4358,48 @@ void renderCardStats() {
   setSize(3);
   setCur(centerX(T(S_BATTLE), 3), 48);
   printT(T(S_BATTLE));
+#if HAS_SHIELD_GAME
+  drawCardStat(100, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
+  drawCardStat(136, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
+  drawCardStat(172, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
+  drawCardStat(208, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
+#if HAS_ENCOUNTERS
+  char w[24];
+  snprintf(w, sizeof(w), T(S_WINS_FMT), pet.wins);
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(w, 2), 240);
+  printT(w);
+#endif
+  gfx->setTextColor(UI_TRACK);
+  setSize(2);
+  setCur(centerX(T(S_TRAIN), 2), 268);
+  printT(T(S_TRAIN));
+  // strength: the bag; defence: the shield; and a sparring match (greyed while too tired)
+#if HAS_ENCOUNTERS
+  const bool canFight = pet.energy >= 20 && !pet.sleeping;
+  const StrId LBL[3] = { S_STAT_ATK, S_STAT_DEF, S_FIGHT };
+  const uint16_t FILL[3] = { UI_BAR_BAD, 0x4C98, (uint16_t)(canFight ? UI_BAR_WARN : UI_TRACK) };
+  for (int i = 0; i < 3; i++) {
+    const int bx = CARD_BTN_X0 + i * CARD_BTN_STEP;
+    gfx->fillRoundRect(bx, 290, CARD_BTN_W, 46, 12, FILL[i]);
+    const uint8_t sz = textW(T(LBL[i]), 2) <= CARD_BTN_W - 8 ? 2 : 1;
+    gfx->setTextColor(UI_BG_DAY);
+    setSize(sz);
+    setCur(bx + CARD_BTN_W / 2 - textW(T(LBL[i]), sz) / 2, sz == 2 ? 305 : 309);
+    printT(T(LBL[i]));
+  }
+#else
+  gfx->fillRoundRect(CX - 150, 290, 140, 46, 12, UI_BAR_BAD);
+  gfx->fillRoundRect(CX + 10, 290, 140, 46, 12, 0x4C98);
+  gfx->setTextColor(UI_BG_DAY);
+  setCur(CX - 80 - textW(T(S_STAT_ATK), 2) / 2, 305);
+  printT(T(S_STAT_ATK));
+  setCur(CX + 80 - textW(T(S_STAT_DEF), 2) / 2, 305);
+  printT(T(S_STAT_DEF));
+#endif
+  return;
+#endif
 
   drawCardStat(118, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
   drawCardStat(160, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
@@ -3355,30 +4504,91 @@ void renderCardProgress() {
   printT(ms);
 }
 
+// One diary line, in the active language.
+static void diaryLine(const DiaryEntry &e, char *out, size_t cap) {
+  const int16_t dex = e.arg >= 1 && e.arg <= DEX_COUNT ? (int16_t)e.arg : 0;
+  char line[64];
+  line[0] = 0;
+  switch (e.kind) {
+    case DK_HATCH: snprintf(line, sizeof(line), T(S_D_HATCH), dex ? dexName(dex) : "?"); break;
+    case DK_EVOLVE: snprintf(line, sizeof(line), T(S_D_EVOLVE), dex ? dexName(dex) : "?"); break;
+    case DK_MEDAL: snprintf(line, sizeof(line), T(S_D_MEDAL), e.arg < MED_COUNT ? medalLabel(e.arg) : "?"); break;
+    case DK_GAME_HI: snprintf(line, sizeof(line), T(S_D_GAME), e.arg); break;
+    case DK_SACK_HI: snprintf(line, sizeof(line), T(S_D_SACK), e.arg); break;
+    case DK_SHIELD_HI: snprintf(line, sizeof(line), T(S_D_SHIELD), e.arg); break;
+    case DK_STREAK: snprintf(line, sizeof(line), T(S_D_STREAK), e.arg); break;
+    case DK_BERRY: snprintf(line, sizeof(line), T(S_D_BERRY), T((StrId)(S_BERRY_RED + (e.arg % 3)))); break;
+    case DK_WIN: snprintf(line, sizeof(line), T(S_D_WIN), dex ? dexName(dex) : "?"); break;
+    case DK_WEATHER:
+      snprintf(line, sizeof(line), "%s", T(e.arg == 3 ? S_D_SNOW : e.arg == 4 ? S_D_STORM : S_D_RAIN));
+      break;
+    default: break;
+  }
+  snprintf(out, cap, "%s", line);
+}
+
+// pages 4 and 5: the diary, newest first, each line with its date in grey
+// before it (left out where the line is too long to have it)
+void renderCardDiary(int part) {
+  gfx->setTextColor(UI_INK);
+  setSize(3);
+  setCur(centerX(T(S_DIARY), 3), 44);
+  printT(T(S_DIARY));
+  const int n = pet.diaryCount();
+  for (int i = 0; i < DIARY_PER_PAGE; i++) {
+    const int k = n - 1 - part * DIARY_PER_PAGE - i;
+    if (k < 0) break;
+    const DiaryEntry *e = pet.diaryAt((uint8_t)k);
+    char date[24] = "", text[64];
+    struct tm t = {};
+    if (e->when && clockLocalTime(e->when, t)) dateLabel(date, sizeof(date), -1, t.tm_mon + 1, t.tm_mday);
+    diaryLine(*e, text, sizeof(text));
+    const int y = 94 + i * 44;
+    setSize(2);
+    const int wd = date[0] ? textW(date, 2) + 14 : 0, wt = textW(text, 2);
+    const int half = (int)sqrtf((float)(CX * CX - (y + 8 - CY) * (y + 8 - CY))) - 22;  // the round panel's width there
+    const bool withDate = wd && wd + wt <= 2 * half;
+    int x = CX - (withDate ? wd + wt : wt) / 2;
+    if (withDate) {
+      gfx->setTextColor(UI_TRACK);
+      setCur(x, y);
+      printT(date);
+      x += wd;
+    }
+    gfx->setTextColor(UI_INK);
+    setCur(x, y);
+    printT(text);
+  }
+}
+
 void renderCard() {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
+  const int pages = cardPages();
+  if (cardPage >= pages) cardPage = pages - 1;
   if (cardPage == 0) renderCardProfile();
   else if (cardPage == 1) renderCardStats();
   else if (cardPage == 2) renderCardMedals();
-  else renderCardProgress();
+  else if (cardPage == 3) renderCardProgress();
+  else renderCardDiary(cardPage - 4);
 
   // a tap on either side turns the page: chevrons by the dots where there is one to go to
+  const int dot0 = CX - (pages - 1) * 13;
   gfx->setTextColor(UI_TRACK);
   setSize(2);
   if (cardPage > 0) {
-    setCur(160 + UI_DX, 367);
+    setCur(dot0 - 34, 367);
     printT("<");
   }
-  if (cardPage < 3) {
-    setCur(294 + UI_DX, 367);
+  if (cardPage < pages - 1) {
+    setCur(dot0 + (pages - 1) * 26 + 22, 367);
     printT(">");
   }
 
-  // indicador de 4 paginas + ayuda
-  for (int i = 0; i < 4; i++) {
-    if (i == cardPage) gfx->fillCircle(194 + UI_DX + i * 26, 374, 5, UI_INK);
-    else gfx->drawCircle(194 + UI_DX + i * 26, 374, 4, UI_INK);
+  // indicador de paginas + ayuda
+  for (int i = 0; i < pages; i++) {
+    if (i == cardPage) gfx->fillCircle(dot0 + i * 26, 374, 5, UI_INK);
+    else gfx->drawCircle(dot0 + i * 26, 374, 4, UI_INK);
   }
   gfx->setTextColor(UI_TRACK);
   setSize(2);
@@ -3484,7 +4694,11 @@ void renderGallery() {
     gfx->fillScreen(RGB565_BLACK);
     fillBackdrop(UI_BG_DAY);
     const DexEntry &d = DEX_TBL[galleryDetail];
+#if HAS_ENCOUNTERS
+    bool reg = pet.isRegistered(galleryDetail) || pet.isSeen(galleryDetail);  // met: its name and colours
+#else
     bool reg = pet.isRegistered(galleryDetail);
+#endif
     char head[32];
     snprintf(head, sizeof(head), "N.%03d %s%s", galleryDetail,
              pet.isShinyRegistered(galleryDetail) ? "*" : "", reg ? dexName(galleryDetail) : "???");
@@ -3531,7 +4745,13 @@ void renderGallery() {
       if (dex == knobSel) drawKnobFocus(x + 3, y + 3, GAL_CELL - 6, GAL_CELL - 6, 10, true);
       const uint8_t *t = thumbs.get(dex);
       if (t) {
+#if HAS_ENCOUNTERS
+        const bool metOnly = !pet.isRegistered(dex) && pet.isSeen(dex);
+        drawThumb(t, x, y, 2, !pet.isRegistered(dex) && !metOnly);
+        if (metOnly) gfx->fillCircle(x + 10, y + 10, 4, UI_TRACK);  // met in the wild, not raised
+#else
         drawThumb(t, x, y, 2, !pet.isRegistered(dex));
+#endif
         if (pet.isShinyRegistered(dex)) {
           gfx->setTextColor(UI_BAR_WARN);
           setSize(2);
@@ -3549,6 +4769,16 @@ void renderGallery() {
       if (dex == knobSel) drawKnobFocus(x + 3, y + 3, GAL_CELL - 6, GAL_CELL - 6, 10, false);
     }
   }
+#if HAS_ENCOUNTERS
+  uint16_t seen = 0;
+  for (int16_t d = 1; d <= DEX_COUNT; d++) seen += pet.isRegistered(d) || pet.isSeen(d);
+  char sn[24];
+  snprintf(sn, sizeof(sn), T(S_SEEN_FMT), seen);
+  gfx->setTextColor(UI_TRACK);
+  setSize(2);
+  setCur(centerX(sn, 2), 410);
+  printT(sn);
+#endif
   // puntos de pagina
   for (int i = 0; i < 10; i++) {
     if (i == galleryPage) gfx->fillCircle(170 + UI_DX + i * 14, 436, 4, UI_INK);
@@ -3971,17 +5201,23 @@ void behNext() {
   uint32_t now = millis();
   beh.t0 = now;
   int r = random(100);
-  if (r < 35 && (pmd.has(PMD_WALKL) || pmd.has(PMD_WALKR))) {
+  // a playful one is always on the move, a calm one mostly stands and breathes
+  const int walkP = pet.nature == NAT_PLAYFUL ? 45 : pet.nature == NAT_CALM ? 25 : 35;
+  const int flairP = pet.nature == NAT_PLAYFUL ? 80 : pet.nature == NAT_CALM ? 45 : 60;
+  if (r < walkP && (pmd.has(PMD_WALKL) || pmd.has(PMD_WALKR))) {
     beh.mode = 1;  // paseo
     beh.targetX = 150 + UI_DX + random(176);
     beh.until = now + 15000;
-  } else if (r < 60) {
+  } else if (r < flairP) {
     // gesto aleatorio entre los disponibles
     // (Hop fuera: salta demasiado alto; Sit fuera: mira hacia atras)
-    static const uint8_t flair[] = { PMD_POSE, PMD_NOD, PMD_BREATH };
-    uint8_t pick[3], n = 0;
+    // A vain one poses more and a sleepyhead nods more: theirs is in twice.
+    const uint8_t extra = pet.nature == NAT_VAIN ? PMD_POSE : pet.nature == NAT_SLEEPY ? PMD_NOD
+                        : pet.nature == NAT_CALM ? PMD_BREATH : PMD_IDLE;
+    const uint8_t flair[] = { PMD_POSE, PMD_NOD, PMD_BREATH, extra };
+    uint8_t pick[4], n = 0;
     for (uint8_t f : flair)
-      if (pmd.has(f)) pick[n++] = f;
+      if (f != PMD_IDLE && pmd.has(f)) pick[n++] = f;
     if (n) {
       beh.mode = 2;
       beh.act = pick[random(n)];
@@ -4177,8 +5413,18 @@ const char *statusMsg() {
   if (pet.hygiene < 25) return T(S_NEEDS_BATH);
   if (pet.energy < 25) return T(S_EXHAUSTED);
   if (pet.joy < 25) return T(S_SAD);
+#if HAS_ENCOUNTERS
+  if (wildDex) return wildMsg;
+#endif
+  // what its nature asks for, a while before the need gets serious
+  if (pet.nature == NAT_GLUTTON && pet.fullness < 50) return T(S_WANT_FOOD);
+  if (pet.nature == NAT_PLAYFUL && pet.joy < 60) return T(S_WANT_PLAY);
+  if (pet.nature == NAT_VAIN && pet.hygiene < 60) return T(S_WANT_BATH);
+  if (pet.nature == NAT_SLEEPY && pet.energy < 50) return T(S_SLEEPY);
 #if HAS_SKY_DETAIL
-  if (daylife::drowsyHour(clockHour())) return T(S_SLEEPY);
+  // the weather, every other few seconds
+  if (weatherTalk != daylife::WT_NONE && (millis() / 6000) % 2) return T((StrId)(S_WT_LOVES_RAIN + weatherTalk - 1));
+  if (daylife::drowsyHour(clockHour(), pet.nature == NAT_SLEEPY)) return T(S_SLEEPY);
 #endif
   if (pet.weight > 60) return T(S_CHUBBY);
   if (pet.shiny && pet.ageMinutes < 15) return T(S_IS_SHINY);

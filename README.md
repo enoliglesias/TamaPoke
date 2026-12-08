@@ -128,7 +128,8 @@ After any ending, a **new egg** appears.
 
 ### Battle stats
 ATK / DEF / SPD = real **Gen-1 base** × genes + level + training (STRENGTH ← bag,
-SPEED ← minigame, DEFENSE ← 12 h of unbroken good care). *(Battles: on the roadmap.)*
+SPEED ← minigame, DEFENSE ← 12 h of unbroken good care and, on the P4 Knob, the shield
+game). On the P4 Knob, wild Pokémon come by and can be battled (see that board's section).
 
 ## Hardware
 
@@ -283,6 +284,13 @@ libraries can't drive), the IMU and light sleep.
   choose which one.
 - Ball minigame: turning moves your Pokémon, and the ball bounces off its head;
   tapping the ball still works.
+- Battle: turning highlights attack, guard or run; a tap off the buttons picks it.
+- Shield game: turning swings the shield, 15° a detent.
+
+**Also only on this board:** wild Pokémon that come by and can be battled, the
+shield game for DEF, the pet's reaction to the weather and a daily copy of the
+save on the SD card, restored from the settings screen ("Backup"). Details in
+[`PORTING.md`](PORTING.md).
 
 **Vibration** (strong, medium, light or off: the pill with a phone on the clock
 screen): a click per knob detent, a heartbeat when you pet it, a knock on each
@@ -419,8 +427,10 @@ Pokédex number (persisted in NVS).
 Each creature has ATK/DEF/SPD = real gen-1 base × **genes** (90–110 %, rolled at
 hatch) + level + **training**:
 - SPEED ← the minigame
-- DEFENSE ← sustained good care (12 h with no slip-ups)
+- DEFENSE ← sustained good care (12 h with no slip-ups) and the shield game (P4 Knob)
 - STRENGTH ← the training bag (whacking)
+- All three ← a win against a wild Pokémon or a sparring rival (P4 Knob), the
+  stat matching how it fought most
 
 Shown on the Battle page of the stat card. The (hidden) weight goes up with candy
 and burns off with training.
@@ -538,15 +548,14 @@ runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio tes
 `TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
 `LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot) ·
 `SHOT` (the screen as raw RGB565; `tools/shot.py --port <port> out.png` saves a PNG) · `TAP <x> <y>` /
-`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them) · `SKYDATE <month> <day>` / `SKYDATE` (P4: show another date's scene: season, moon, special days) · `SKYBIOME <0-5>` / `SKYBIOME` (P4: draw another biome's landscape) · `DESK 1` / `DESK 0` (P4: show the desk clock now, back to normal).
+`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them) · `SKYDATE <month> <day>` / `SKYDATE` (P4: show another date's scene: season, moon, special days) · `SKYBIOME <0-5>` / `SKYBIOME` (P4: draw another biome's landscape) · `DESK 1` / `DESK 0` (P4: show the desk clock now, back to normal) · `WILD [dex]` / `WILD -1` / `BATTLE` / `SPAR` (P4: a wild Pokémon comes by, goes away, battle it; a sparring match) · `SHIELD` / `SHIELD?` (P4: start the shield game, its state) · `BACKUP` / `RESTORE [0|1]` (P4: copy the save to the SD card, put back the newest or the one before) · `DIARY` (the diary's lines).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 
 ## Roadmap
 
-- **Wild encounters / battle** — designed (see project memory): resolution by
-  ATK/DEF/SPD with PMD Attack/Hurt animations, trainer rank as endgame. Style
-  still to pick (auto / timing / turn-based).
+- **Wild encounters / battle** — turn-based, on the P4 Knob; trainer rank as
+  endgame still to do.
 - **Soak test** 24–48 h (instrumentation ready: `HEALTH` command/heartbeat).
 
 *(Done: 3D-printed case [published on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi); repo public with the browser installer + one-click sprite bundle.)*

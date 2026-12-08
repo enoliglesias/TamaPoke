@@ -82,3 +82,29 @@ TEST(DayLife, UpWithTheSunButNotFromANap) {
   CHECK(!wakesUp(8, true, 59));    // not rested yet
   CHECK(!wakesUp(8, false, 100));  // a daytime nap
 }
+
+TEST(DayLife, ASleepyheadKeepsItsOwnHours) {
+  CHECK(!drowsyHour(19));
+  CHECK(drowsyHour(19, true));
+  CHECK(wakesUp(7, true, 70));
+  CHECK(!wakesUp(7, true, 100, true));  // still in bed at 7
+  CHECK(!wakesUp(9, true, 70, true));   // and wants more rest
+  CHECK(wakesUp(9, true, 80, true));
+}
+
+TEST(DayLife, EachTypeTakesTheWeatherItsWay) {
+  enum { NORMAL, FIRE, WATER, GRASS, ELECTRIC, ICE };
+  CHECK_EQ(weatherFeel(WATER, 2, true).feel, 1);
+  CHECK_EQ(weatherFeel(WATER, 2, true).talk, WT_LOVES_RAIN);
+  CHECK_EQ(weatherFeel(FIRE, 2, true).feel, -1);
+  CHECK_EQ(weatherFeel(NORMAL, 2, true).talk, WT_NONE);
+  CHECK_EQ(weatherFeel(ICE, 3, true).talk, WT_LOVES_SNOW);
+  CHECK_EQ(weatherFeel(NORMAL, 3, true).talk, WT_COLD);
+  CHECK_EQ(weatherFeel(NORMAL, 3, true).feel, 0);  // cold, but it does not mind
+  CHECK_EQ(weatherFeel(ELECTRIC, 4, false).talk, WT_LOVES_STORM);
+  CHECK_EQ(weatherFeel(ELECTRIC, 4, false).feel, 1);
+  CHECK_EQ(weatherFeel(NORMAL, 4, false).talk, WT_SCARED);
+  CHECK_EQ(weatherFeel(FIRE, 0, true).talk, WT_SUN);
+  CHECK_EQ(weatherFeel(FIRE, 0, false).talk, WT_NONE);  // no sun at night
+  CHECK_EQ(weatherFeel(GRASS, 1, true).talk, WT_NONE);  // a grey day is nothing
+}

@@ -209,6 +209,15 @@ class TestBuffersDeTexto(unittest.TestCase):
         'S_INFO_FMT': ('baya',),
         'S_FAREWELL_BTN': ('nombre_o_apodo',),
         'S_RUNAWAY_BTN': ('nombre_o_apodo',),
+        'S_RESTORE_FMT': ('nombre_o_apodo',),
+        'S_D_HATCH': ('nombre',),
+        'S_D_EVOLVE': ('nombre',),
+        'S_D_MEDAL': ('nombre',),  # a medal's name: shorter than any Pokemon's
+        'S_D_BERRY': ('baya',),
+        'S_D_WIN': ('nombre',),
+        'S_WILD_FMT': ('nombre',),
+        'S_SPAR_FMT': ('nombre',),
+        'S_BT_GUARDS_FMT': ('nombre_o_apodo',),
     }
     CIFRAS = {'u': 5, 'd': 5, 'lu': 10}
     ESPEC = re.compile(r'%0?\d*(lu|u|d|s)')

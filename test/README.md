@@ -31,7 +31,9 @@ python3 test/test_tools.py    # solo las herramientas de tools/
 | `test_trainingtouch.cpp` | 1.75C strength training: tap target, hold-to-exit button, CST9217 report decoding |
 | `test_clockzone.cpp` | timezone: unset = old UTC pass-through, NVS setting and restart, bad strings, phone CTS offset applied once, local midnight, no double-counted ageing on resync; the clock screen's date and time fields, their wrap and the days of each month |
 | `test_skymath.cpp` | P4 Knob sky: colours through the day without jumps, sun by day and moon by night on their arc, moon phase on known dates, weather odds per biome and season, its build-up and die-down |
-| `test_daylife.cpp` | P4 Knob scene life: the special days' dates, New Year's fireworks, the creatures of each biome by day and night and in the rain, the pet drowsy at night and up in the morning but not from a nap |
+| `test_daylife.cpp` | P4 Knob scene life: the special days' dates, New Year's fireworks, the creatures of each biome by day and night and in the rain, the pet drowsy at night and up in the morning but not from a nap, a sleepyhead's hours, how each type takes the weather |
+| `test_battle.cpp` | P4 Knob battles: health, damage by stats, level and type, guards and charged blows, who strikes first, the wild one's level, training and species by biome, a fair fight lasting a few blows, critical blows, sparring rivals from every biome and stronger with a streak, the stat a win trains by how it fought |
+| `test_shield.cpp` | P4 Knob shield game: angles wrap, the arc blocks and narrows (the knob can still meet any rock), finger and knob aim within reach, each rock comes from away from the last one and they speed up within limits |
 | `test_btpolicy.cpp` | Bluetooth time rules: new bonds only in the pairing window, time only over an encrypted bonded link, unbonded pairing outside the window is dropped |
 | `test_tools.py` | los scripts de `tools/` compilan, los datos de la Pokedex son coherentes y `dex.h` sigue coincidiendo con lo que genera `tools/gen_dex.py` |
 

@@ -10,6 +10,37 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Added
 
+- **Wild encounters (P4 Knob).** Now and then a wild Pokémon of the biome walks
+  into the scene while you watch a happy pet, and stays about 45 s. Tap it for a
+  short turn-based battle: attack, guard (the next blow hits harder) or run, by
+  touch or with the knob. The quicker one strikes first, ATK against DEF, with
+  type advantages, and now and then a critical blow. A win trains all three
+  battle stats a little and the one matching how you fought two more: landing
+  blows trains ATK, guarding DEF, striking first SPD. Either way the wild one
+  counts as seen in the Pokédex (grey dot).
+- **Sparring (P4 Knob).** FIGHT on the card's battle page calls a rival of any
+  biome for a battle whenever your Pokémon has the energy. Each win in a row
+  brings a stronger one; the streak shows at the end.
+- **Shield game (P4 Knob).** From the battle page of the card, DEF opens it:
+  turn the knob (or drag a finger) to swing a shield round your Pokémon and
+  block the rocks thrown at it. The shield narrows as the round goes on. Three
+  through and the round ends; every 4 blocks train the defence by 1.
+- **Nature.** Each pet hatches calm, sleepy, glutton, playful or vain. It
+  changes what drains faster, its bedtime and waking hour, what it does when
+  happy, what it asks for and some rewards. Shown on the card's profile page.
+  Pets from before get one on the first start.
+- **Weather (P4 Knob).** The pet reacts to the scene's weather by its type: rain
+  for water and grass types, snow for ice, storms for electric ones; others
+  complain of the cold or start at each flash. Liked weather lifts its joy a
+  little, disliked weather lowers it.
+- **Diary.** The card keeps the last 12 moments with their dates: hatching,
+  evolving, medals, records, streak milestones, the favourite berry, wins and
+  the first rain, snow or storm.
+- **Save backup on the SD card (P4 Knob).** A copy once a day, while the screen
+  is dimmed, plus "Backup" on the settings screen to copy now or restore. After
+  a wipe, the first-game screen offers to bring the copy back. The previous copy
+  is kept too.
+
 - **The clock screen sets the date too.** Tap a field (hour, minute, day, month
   or year) and change it with − / + (or the knob on the P4 Knob). Correcting a
   wrong date keeps the streak and does not age the pet. Laid out and tested on

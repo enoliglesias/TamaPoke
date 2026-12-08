@@ -57,6 +57,24 @@ static const ExpectedFmt EXPECTED[] = {
   { S_MISTAKES_FMT,    "%u" },
   { S_FAREWELL_BTN,    "%s" },
   { S_RUNAWAY_BTN,     "%s" },
+  { S_RESTORE_FMT,     "%s,%u" },
+  { S_D_HATCH,         "%s" },
+  { S_D_EVOLVE,        "%s" },
+  { S_D_MEDAL,         "%s" },
+  { S_D_GAME,          "%u" },
+  { S_D_SACK,          "%u" },
+  { S_D_SHIELD,        "%u" },
+  { S_D_STREAK,        "%u" },
+  { S_D_BERRY,         "%s" },
+  { S_D_WIN,           "%s" },
+  { S_WILD_FMT,        "%s" },
+  { S_BT_GUARDS_FMT,   "%s" },
+  { S_WINS_FMT,        "%u" },
+  { S_SEEN_FMT,        "%u" },
+  { S_BLOCKS_FMT,      "%u" },
+  { S_DEF_GAIN_FMT,    "%u" },
+  { S_BT_STREAK_FMT,   "%u" },
+  { S_SPAR_FMT,        "%s" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 
@@ -243,6 +261,16 @@ TEST(i18n, dateLabel_follows_each_languages_order) {
   gLang = LANG_JA;
   dateLabel(d, sizeof(d), 2, 12, 8);
   CHECK_EQ(std::string(d), std::string("12\xE3\x81\x8C\xE3\x81\xA4" "8\xE3\x81\xAB\xE3\x81\xA1 (\xE3\x81\x8B)"));
+  // without the weekday
+  gLang = LANG_ES;
+  dateLabel(d, sizeof(d), -1, 12, 8);
+  CHECK_EQ(std::string(d), std::string("8 DIC"));
+  gLang = LANG_EN;
+  dateLabel(d, sizeof(d), -1, 12, 8);
+  CHECK_EQ(std::string(d), std::string("DEC 8"));
+  gLang = LANG_JA;
+  dateLabel(d, sizeof(d), -1, 12, 8);
+  CHECK_EQ(std::string(d), std::string("12\xE3\x81\x8C\xE3\x81\xA4" "8\xE3\x81\xAB\xE3\x81\xA1"));
   // a short buffer cuts it, never overflows
   gLang = LANG_EN;
   dateLabel(d, 5, 2, 12, 8);

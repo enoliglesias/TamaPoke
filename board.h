@@ -267,6 +267,11 @@
 #define HAS_SKY_DETAIL 1
 // Desk clock on the dimmed screen (TamaPoke.ino)
 #define HAS_DESK_CLOCK 1
+// Daily copies of the save on the SD card, restored from settings (sdmon.cpp)
+#define HAS_SAVE_BACKUP 1
+// Wild encounters with short battles (battle.h) and the shield game (shield.h)
+#define HAS_ENCOUNTERS 1
+#define HAS_SHIELD_GAME 1
 #define BOARD_NAME "ESP32-P4-Knob-Touch-AMOLED-1.75"
 #endif
 
@@ -315,4 +320,13 @@
 #endif
 #ifndef HAS_DESK_CLOCK
 #define HAS_DESK_CLOCK 0
+#endif
+#ifndef HAS_SAVE_BACKUP
+#define HAS_SAVE_BACKUP 0
+#endif
+#ifndef HAS_ENCOUNTERS
+#define HAS_ENCOUNTERS 0
+#endif
+#ifndef HAS_SHIELD_GAME
+#define HAS_SHIELD_GAME 0
 #endif

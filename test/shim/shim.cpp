@@ -70,6 +70,13 @@ size_t mockNvsKeyCount(const char *ns) {
   std::map<std::string, KV>::iterator it = gStore.find(ns);
   return it == gStore.end() ? 0 : it->second.size();
 }
+std::string mockNvsKeys(const char *ns) {
+  std::string all;
+  std::map<std::string, KV>::iterator it = gStore.find(ns);
+  if (it == gStore.end()) return all;
+  for (KV::iterator k = it->second.begin(); k != it->second.end(); ++k) all += k->first + " ";
+  return all;
+}
 
 bool Preferences::begin(const char *name, bool readOnly) {
   ns_ = name;

@@ -41,6 +41,7 @@ uint16_t skyBackdrop(int16_t y) { return to565(skyAt(y < lastHorizon_ ? y : last
 
 int skyForcedMinute() { return forcedMinute_; }
 int skyForcedBiome() { return forcedBiome_; }
+bool skyForced() { return forcedMinute_ >= 0 || forcedWeather_ >= 0 || forcedMonth_ || forcedBiome_ >= 0; }
 
 // --- Stars -------------------------------------------------------------------------
 

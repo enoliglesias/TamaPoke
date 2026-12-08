@@ -292,6 +292,10 @@ also works.
 | `fx.h` / `fx.cpp` | **New.** Particles at the pet's key moments (below). Empty inline versions when `HAS_PARTICLES` is 0. |
 | `daylife.h` / `daylife.cpp` | **New.** Life in the scene (below): which creatures are out, the special days and the pet's own day, as pure rules in `daylife.h` covered by `test/test_daylife.cpp`; `daylife.cpp` draws the creatures, decorations and fireworks. Only with `HAS_SKY_DETAIL`. |
 | `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
+| `battle.h` | **New.** Battle rules (below): health, damage, type advantages, who strikes first, the wild Pokémon's level, training and species. Pure, covered by `test/test_battle.cpp`. |
+| `shield.h` | **New.** Shield game rules (below): the angle a finger or the knob gives, what blocks, the next rock. Pure, covered by `test/test_shield.cpp`. |
+| `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, and the save as text for the backup (`exportSave` / `importSave` / `peekSave`). Shared by every board; only the P4 sketch calls the battle, shield, weather and backup parts. |
+| `sdmon.h` / `sdmon.cpp` | `backupWrite` / `backupRead`: `/tamapoke/save.txt` and the one before, `save-1.txt`, written through a temporary file. |
 | `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
 | `.github/workflows/ci.yml` | `firmware-p4` job: the P4 build on core 3.3.12, separate from the S3 builds pinned to 3.3.10. |
@@ -408,6 +412,75 @@ The clock screen sets the date as well as the time: a tap picks a field (hour,
 minute, day, month or year), and the − and + buttons or the knob change it.
 Putting a wrong date right moves the pet's care calendar with it, so the streak
 is not broken, and the pet does not age.
+
+## Wild encounters
+
+With `HAS_ENCOUNTERS`, once a minute while someone looks at a happy pet with
+energy to spare there is a 1 in 8 chance that a wild Pokémon of the biome walks
+in. It stays about 45 s; after it leaves, none comes for 8 minutes. Base forms
+only, no legendaries, and now and then an evolved one once the pet is past its
+level. Its level is 80-110 % of the pet's.
+
+A tap on it starts a battle; a pet with energy under 20 is too tired. Each turn
+the player picks attack, guard or run. Guards go first, then the blows, the
+quicker one first. Damage is ATK against DEF, scaled by level and by type
+(double or half; no immunities). A guard quarters the blow it takes and makes
+the guard's next blow half as strong again. One blow in sixteen is critical,
+half as strong again on top. The wild one guards one turn in five, never two
+in a row. A battle tires the pet (energy −8, food −4); a win adds 1 to each
+training stat, joy and a little bond, and 2 more to the stat of how the pet
+fought: blows it landed (attack), blows it guarded (defence) or turns it struck
+first (speed); on a tie, the one with less training. The first win over each
+species goes in the diary.
+
+FIGHT on the card's battle page starts a sparring match at once, against a
+rival of any biome, fought in that rival's landscape. Its level is a wild one's
+plus 2 for each sparring win in a row (up to +12); a loss or running away ends
+the streak, which is not kept over a restart. After it the card comes back to
+show the stats. `SPAR` starts one over serial.
+Running away, winning or losing, the wild species counts as seen in the
+Pokédex. `WILD [dex]` brings one, `WILD -1` sends it off without a result and
+`BATTLE` starts the battle.
+
+## Shield game
+
+With `HAS_SHIELD_GAME`, DEF on the card's battle page starts it. A mark on the
+rim shows where the next rock comes from (never from below, never within 40°
+of the last one), then the rock flies at the pet. The knob turns the shield 15°
+a detent; a finger aims it at where it touches. The shield covers 24° each side
+at first and a degree less every 4 rocks, down to 16°, still more than half a
+detent, so the knob can always meet a rock. Rocks get quicker and their
+warning shorter as the round goes on; three through and it ends. Every 4 blocks
+add 1 to DEF training (at most 18 a round). A tap at the top gives up without
+training. `SHIELD` starts it and `SHIELD?` prints the blocks, misses and angles.
+
+## Nature and weather
+
+Every pet hatches with a nature, saved as `natr` (a pet from before gets one
+when it loads). Calm: forges DEF from care sooner and stands still more. Sleepy:
+loses energy faster, goes to bed from 19:00, gets up from 8:00 and recovers
+more asleep. Glutton: gets hungry faster and enjoys food more. Playful: gets
+bored faster, moves more and gains more from the minigame. Vain: sulks when
+dirty, poses more and loves its bath. Each says what it wants on the status
+line a while before the need is serious.
+
+With `HAS_SKY_DETAIL` the pet also takes the weather by its type: water and
+grass types love rain, fire, rock and ground ones hate it; ice types love snow
+and fire, grass, bug and dragon types feel the cold; electric ones love storms
+and the rest are scared of them, starting at each flash; fire and grass types
+enjoy the sun. Every 10 minutes liked weather adds 2 joy and disliked weather
+takes 1. A sky fixed with `SKY` changes what it says, never its joy or diary.
+
+## Save backup
+
+With `HAS_SAVE_BACKUP` the save is copied to `/tamapoke/save.txt` once a day
+while the screen is dimmed (never an egg or the first-game screen, so a wiped
+board does not overwrite the copy), keeping the previous one as `save-1.txt`.
+It is plain text, one `key=value` per line. "Backup" under OK on the settings
+screen shows whose the copy is and when it was made, copies now, and restores
+it with two taps. After a wipe the first-game screen offers the copy as a fourth
+row. A restore keeps the real clock, so the pet does not age for the time the
+copy sat on the card.
 
 ## What is not supported yet
 

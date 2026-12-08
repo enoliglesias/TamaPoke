@@ -999,3 +999,308 @@ TEST(save, el_autoguardado_se_marca_y_se_vuelca) {
   p.flushSave();
   CHECK(!p.savePending());
 }
+
+// ---------------------------------------------------------------- copy on the SD card
+static char gCopy[2048];
+
+TEST(copy, export_then_import_gives_back_the_same_pet) {
+  Pet a;
+  makePet(a, 25);
+  setStats(a, 61, 33, 72, 44);
+  a.trDef = 7;
+  a.nature = NAT_PLAYFUL;
+  a.rename("PIKA");
+  a.battleEnd(true, 19);
+  a.markSeen(129);
+  const size_t n = a.exportSave(gCopy, sizeof(gCopy));
+  CHECK(n > 0);
+
+  mockNvsReset();  // the board was wiped
+  Pet b;
+  b.begin();
+  CHECK(b.awaitingStarter());
+  CHECK(b.importSave(gCopy));
+  CHECK(!b.awaitingStarter());
+  CHECK_EQ(b.speciesId, (int16_t)25);
+  CHECK_EQ(b.joy, a.joy);
+  CHECK_EQ(b.trDef, a.trDef);
+  CHECK_EQ(b.nature, (uint8_t)NAT_PLAYFUL);
+  CHECK_STREQ(b.nick, "PIKA");
+  CHECK_EQ(b.wins, (uint16_t)1);
+  CHECK(b.isSeen(19) && b.isSeen(129) && b.isRegistered(25));
+  CHECK_EQ(b.diaryCount(), a.diaryCount());
+
+  Pet c;  // and it was saved: a restart keeps it
+  c.begin();
+  CHECK_EQ(c.speciesId, (int16_t)25);
+  CHECK_EQ(c.ageMinutes, a.ageMinutes);
+  CHECK_STREQ(c.nick, "PIKA");
+}
+
+TEST(copy, names_every_key_the_save_writes) {
+  Pet p;
+  makePet(p, 4);
+  p.rename("X");  // saves
+  p.exportSave(gCopy, sizeof(gCopy));
+  std::string keys = mockNvsKeys("tamapoke"), text = std::string("\n") + gCopy;
+  size_t at = 0;
+  while (at < keys.size()) {
+    const size_t sp = keys.find(' ', at);
+    const std::string k = keys.substr(at, sp - at);
+    at = sp + 1;
+    if (k == "init" || k == "seen") continue;  // not the pet's: the clock stays as it is
+    CHECK_MSG(text.find("\n" + k + "=") != std::string::npos, ("missing from the copy: " + k).c_str());
+  }
+}
+
+TEST(copy, a_bad_copy_changes_nothing) {
+  Pet p;
+  makePet(p, 4);
+  p.joy = 50;
+  CHECK(!p.importSave("hello"));
+  CHECK(!p.importSave("TamaPoke save 1\njoy=10\n"));  // no species or age
+  CHECK(!p.importSave("TamaPoke save 1\ndexn=7\nage=60\njoy=300\n"));
+  CHECK(!p.importSave("TamaPoke save 1\ndexn=7\nage=60\ndexreg=00ff\n"));  // cut short
+  CHECK(!p.importSave("TamaPoke save 1\ndexn=7\nage=x\n"));
+  CHECK_EQ(p.joy, (uint8_t)50);
+  CHECK_EQ(p.speciesId, (int16_t)4);
+}
+
+TEST(copy, restoring_does_not_age_the_pet) {
+  Pet p;
+  makePet(p, 4);
+  p.setClock(100u * 86400);
+  p.ageMinutes = 600;
+  p.exportSave(gCopy, sizeof(gCopy));
+  p.setClock(103u * 86400);  // three days later
+  p.ageMinutes = 5000;
+  CHECK(p.importSave(gCopy));
+  CHECK_EQ(p.ageMinutes, (uint32_t)600);
+  CHECK_EQ(p.lastSeenEpoch, 103u * 86400);
+  p.syncClock(103u * 86400 + 60);  // a minute on: nothing piles up from the copy's date
+  CHECK_RANGE(p.ageMinutes, (uint32_t)600, (uint32_t)602);
+}
+
+TEST(copy, a_peek_reads_who_is_in_it) {
+  Pet p;
+  makePet(p, 25);
+  p.ageMinutes = 16 * 60 + 5;
+  p.rename("PIKA");
+  p.exportSave(gCopy, sizeof(gCopy));
+  int16_t dex = 0;
+  uint16_t lv = 0;
+  char nick[12];
+  CHECK(Pet::peekSave(gCopy, dex, lv, nick, sizeof(nick)));
+  CHECK_EQ(dex, (int16_t)25);
+  CHECK_EQ(lv, (uint16_t)17);
+  CHECK_STREQ(nick, "PIKA");
+  CHECK(!Pet::peekSave("nothing", dex, lv, nick, sizeof(nick)));
+}
+
+TEST(copy, too_small_a_buffer_gives_nothing) {
+  Pet p;
+  makePet(p, 4);
+  char small[64];
+  CHECK_EQ(p.exportSave(small, sizeof(small)), (size_t)0);
+  CHECK_STREQ(small, "");
+}
+
+// ---------------------------------------------------------------- nature
+static uint8_t needAfter(uint8_t nature, int which) {
+  Pet p;
+  makePet(p, 4);
+  p.nature = nature;
+  setStats(p, 90, 90, 90, 90);
+  mockForceRandom(99);  // no droppings: they would cost joy at random
+  advance(p, 30);
+  mockClearForcedRandom();
+  return which == 0 ? p.fullness : which == 1 ? p.joy : p.energy;
+}
+
+TEST(nature, each_one_runs_short_of_its_own_thing) {
+  CHECK(needAfter(NAT_GLUTTON, 0) < needAfter(NAT_CALM, 0));
+  CHECK(needAfter(NAT_PLAYFUL, 1) < needAfter(NAT_CALM, 1));
+  CHECK(needAfter(NAT_SLEEPY, 2) < needAfter(NAT_CALM, 2));
+  CHECK_EQ(needAfter(NAT_GLUTTON, 2), needAfter(NAT_CALM, 2));  // the rest as usual
+}
+
+TEST(nature, a_calm_one_forges_defence_in_nine_hours) {
+  Pet p;
+  makePet(p, 4);
+  p.nature = NAT_CALM;
+  mockForceRandom(99);
+  for (int i = 0; i < 54; i++) {
+    setStats(p, 90, 90, 90, 90);
+    advance(p, 10);
+  }
+  mockClearForcedRandom();
+  CHECK_EQ(p.trDef, (uint8_t)1);
+}
+
+TEST(nature, the_rewards_follow_it) {
+  Pet p;
+  makePet(p, 4);
+  p.nature = NAT_PLAYFUL;
+  p.playResult(20);
+  CHECK_EQ(p.trSpe, (uint8_t)5);  // 20 / 4
+  makePet(p, 4);
+  p.nature = NAT_GLUTTON;
+  CHECK_EQ(p.trainStrength(30), (uint8_t)10);  // 30 / 3
+  makePet(p, 4);
+  p.nature = NAT_VAIN;
+  p.joy = 50;
+  p.clean();
+  CHECK_EQ(p.joy, (uint8_t)65);
+}
+
+TEST(nature, an_old_pet_gets_one_when_loaded) {
+  Pet a;
+  makePet(a, 4);
+  Preferences pr;
+  pr.begin("tamapoke");
+  pr.remove("natr");
+  Pet b;
+  b.begin();
+  CHECK(b.nature < NAT_COUNT);
+}
+
+// ---------------------------------------------------------------- weather
+TEST(weather, liked_weather_cheers_disliked_weather_dampens) {
+  Pet a, b;
+  makePet(a, 4);
+  a.nature = NAT_CALM;
+  setStats(a, 90, 60, 90, 90);
+  a.feelWeather(WF_LIKES, 2);
+  advance(a, 30);
+  const uint8_t liked = a.joy;
+  makePet(b, 4);
+  b.nature = NAT_CALM;
+  setStats(b, 90, 60, 90, 90);
+  b.feelWeather(WF_DISLIKES, 2);
+  advance(b, 30);
+  CHECK(liked > b.joy);
+}
+
+TEST(weather, the_first_rain_goes_in_the_diary_once) {
+  Pet p;
+  makePet(p, 7);
+  const uint8_t n = p.diaryCount();
+  p.feelWeather(WF_LIKES, 2);
+  p.feelWeather(WF_LIKES, 2);
+  p.feelWeather(WF_NONE, 0);  // clear skies are nothing new
+  CHECK_EQ(p.diaryCount(), (uint8_t)(n + 1));
+  CHECK_EQ(p.diaryAt(n)->kind, (uint8_t)DK_WEATHER);
+  CHECK_EQ(p.diaryAt(n)->arg, (uint16_t)2);
+}
+
+// ---------------------------------------------------------------- diary
+TEST(diary, hatching_and_evolving_are_written_down) {
+  Pet p;
+  makePet(p, 4);
+  p.setClock(100u * 86400);
+  CHECK_EQ(p.diaryAt(0)->kind, (uint8_t)DK_HATCH);
+  CHECK_EQ(p.diaryAt(0)->arg, (uint16_t)4);
+  p.ageMinutes = 20 * 60;
+  p.evolve();
+  const DiaryEntry *last = p.diaryAt(p.diaryCount() - 1);
+  CHECK_EQ(last->kind, (uint8_t)DK_EVOLVE);
+  CHECK_EQ(last->arg, (uint16_t)5);
+  CHECK_EQ(last->when, 100u * 86400);
+}
+
+TEST(diary, keeps_the_last_twelve) {
+  Pet p;
+  makePet(p, 4);
+  for (int i = 0; i < 20; i++) {
+    setStats(p, 90, 90, 90, 90);
+    p.battleEnd(true, (int16_t)(10 + i));
+  }
+  CHECK_EQ(p.diaryCount(), (uint8_t)DIARY_LEN);
+  CHECK_EQ(p.diaryAt(DIARY_LEN - 1)->arg, (uint16_t)29);
+  CHECK(p.diaryAt(DIARY_LEN) == nullptr);
+}
+
+TEST(diary, a_new_pet_starts_a_new_one) {
+  Pet p;
+  makePet(p, 4);
+  p.battleEnd(true, 19);
+  p.newEgg();
+  p.eggTap();
+  p.eggTap();
+  p.eggTap();
+  CHECK_EQ(p.diaryCount(), (uint8_t)1);
+  CHECK_EQ(p.diaryAt(0)->kind, (uint8_t)DK_HATCH);
+  CHECK_EQ(p.wins, (uint16_t)0);
+}
+
+// ---------------------------------------------------------------- battles and the shield
+TEST(battle, a_win_trains_all_three_and_a_loss_only_tires) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 90, 50, 90, 90);
+  CHECK(p.battleEnd(true, 19));
+  CHECK_EQ(p.trAtk, (uint8_t)1);
+  CHECK_EQ(p.trDef, (uint8_t)1);
+  CHECK_EQ(p.trSpe, (uint8_t)1);
+  CHECK_EQ(p.wins, (uint16_t)1);
+  CHECK(p.joy > 50);
+  CHECK(p.isSeen(19));
+  CHECK(!p.isRegistered(19));  // seen, not raised
+  const uint8_t joy = p.joy, energy = p.energy;
+  CHECK(p.battleEnd(false, 16));
+  CHECK_EQ(p.trAtk, (uint8_t)1);
+  CHECK_EQ(p.joy, joy);
+  CHECK(p.energy < energy);
+  CHECK(p.isSeen(16));
+}
+
+TEST(battle, how_it_fought_trains_one_stat_more) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 90, 50, 90, 90);
+  CHECK(p.battleEnd(true, 19, TF_DEF));
+  CHECK_EQ(p.trAtk, (uint8_t)1);
+  CHECK_EQ(p.trDef, (uint8_t)3);
+  CHECK_EQ(p.trSpe, (uint8_t)1);
+  p.trSpe = 99;
+  setStats(p, 90, 50, 90, 90);
+  CHECK(p.battleEnd(true, 16, TF_SPE));
+  CHECK_EQ(p.trSpe, (uint8_t)100);  // capped
+  setStats(p, 90, 50, 90, 90);
+  CHECK(p.battleEnd(false, 21, TF_ATK));  // a loss trains nothing
+  CHECK_EQ(p.trAtk, (uint8_t)2);
+}
+
+TEST(battle, only_the_first_win_over_a_species_goes_in_the_diary) {
+  Pet p;
+  makePet(p, 25);
+  const uint8_t before = p.diaryCount();
+  setStats(p, 90, 50, 90, 90);
+  p.battleEnd(true, 19);
+  setStats(p, 90, 50, 90, 90);
+  p.battleEnd(true, 19);
+  CHECK_EQ(p.diaryCount(), (uint8_t)(before + 1));
+  CHECK_EQ(p.wins, (uint16_t)2);
+}
+
+TEST(battle, no_battle_asleep_or_as_an_egg) {
+  Pet p;
+  makePet(p, 25);
+  p.toggleLight();
+  CHECK(!p.battleEnd(true, 19));
+  CHECK_EQ(p.wins, (uint16_t)0);
+  Pet e;
+  mockNvsReset();
+  e.begin();
+  CHECK(!e.battleEnd(true, 19));
+}
+
+TEST(battle, the_shield_trains_defence) {
+  Pet p;
+  makePet(p, 25);
+  CHECK_EQ(p.trainDefense(40), (uint8_t)10);
+  CHECK_EQ(p.trDef, (uint8_t)10);
+  CHECK_EQ(p.shieldHi, (uint16_t)40);
+  CHECK_EQ(p.diaryAt(p.diaryCount() - 1)->kind, (uint8_t)DK_SHIELD_HI);
+  CHECK_EQ(p.trainDefense(200), (uint8_t)18);  // capped per round, like the bag
+}

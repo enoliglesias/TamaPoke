@@ -65,6 +65,26 @@ enum StrId : uint8_t {
   S_WEEKDAYS,  // seven short names from Sunday, separated by spaces
   S_MONTHS,    // twelve, the same way
   S_DATE_FMT,  // how dateLabel() orders them: w weekday, d day, m month; anything else as it is
+  // copies of the save on the SD card (HAS_SAVE_BACKUP)
+  S_BACKUP, S_BACKUP_LINK, S_BACKUP_NOW, S_RESTORE, S_SURE, S_NO_BACKUP, S_BACKUP_DONE,
+  S_BACKUP_FAIL, S_RESTORE_FMT,
+  // the pet's nature: names, what each is like, what each asks for
+  S_NAT_CALM, S_NAT_SLEEPY, S_NAT_GLUTTON, S_NAT_PLAYFUL, S_NAT_VAIN, S_NATD_CALM,
+  S_NATD_SLEEPY, S_NATD_GLUTTON, S_NATD_PLAYFUL, S_NATD_VAIN, S_WANT_FOOD, S_WANT_PLAY,
+  S_WANT_BATH,
+  // what it says about the weather (daylife::WeatherTalk order)
+  S_WT_LOVES_RAIN, S_WT_HATES_RAIN, S_WT_COLD, S_WT_LOVES_SNOW, S_WT_SCARED,
+  S_WT_LOVES_STORM, S_WT_SUN,
+  // the diary page (DiaryKind order after the title)
+  S_DIARY, S_D_HATCH, S_D_EVOLVE, S_D_MEDAL, S_D_GAME, S_D_SACK, S_D_SHIELD, S_D_STREAK,
+  S_D_BERRY, S_D_WIN, S_D_RAIN, S_D_SNOW, S_D_STORM,
+  // wild encounters (HAS_ENCOUNTERS)
+  S_WILD_FMT, S_ATTACK, S_GUARD, S_RUN, S_BT_SUPER, S_BT_WEAK, S_BT_GUARDS_FMT, S_BT_WON,
+  S_BT_LOST, S_BT_FLED, S_BT_TIRED, S_WINS_FMT, S_SEEN_FMT,
+  // the shield game (HAS_SHIELD_GAME)
+  S_BLOCKS_FMT, S_DEF_GAIN_FMT, S_TURN_SHIELD, S_TRAIN,
+  // sparring from the card (HAS_ENCOUNTERS)
+  S_FIGHT, S_BT_CRIT, S_BT_STREAK_FMT, S_SPAR_FMT,
   STR_COUNT
 };
 
@@ -76,7 +96,8 @@ const char *medalDesc(int i);  // descripcion larga de medalla
 // into `out`; false (and "") if the list is shorter or the word does not fit.
 bool listItem(StrId id, int n, char *out, size_t cap);
 // A short date in the active language, e.g. "MAR 8 DIC" or "TUE DEC 8".
-// `wday` 0..6 from Sunday, `mon` 1..12. Cut short if `cap` is too small.
+// `wday` 0..6 from Sunday, or -1 to leave it out ("8 DIC", "DEC 8"); `mon`
+// 1..12. Cut short if `cap` is too small.
 void dateLabel(char *out, size_t cap, int wday, int mon, int day);
 
 void loadLang();             // lee el idioma de NVS (llamar en setup)

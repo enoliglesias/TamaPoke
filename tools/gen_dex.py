@@ -26,6 +26,14 @@ TYPE_BIOME = {
     'psiquico': 0, 'fantasma': 0,
 }
 
+# the type as an enum for the firmware, in TYPE_ACCENTS' order
+TYPE_ENUM = {
+    'normal': 'T_NORMAL', 'fuego': 'T_FIRE', 'agua': 'T_WATER', 'planta': 'T_GRASS',
+    'electrico': 'T_ELECTRIC', 'hielo': 'T_ICE', 'lucha': 'T_FIGHTING', 'veneno': 'T_POISON',
+    'tierra': 'T_GROUND', 'psiquico': 'T_PSYCHIC', 'bicho': 'T_BUG', 'roca': 'T_ROCK',
+    'fantasma': 'T_GHOST', 'dragon': 'T_DRAGON',
+}
+
 # excepciones por dex# (el tipo no basta): fosiles marinos roca/agua -> playa
 BIOME_OVERRIDE = {138: 1, 139: 1, 140: 1, 141: 1}  # Omanyte, Omastar, Kabuto, Kabutops
 
@@ -39,6 +47,9 @@ def main():
     out.append(
         "// rareza: 0 = solo por evolucion, 1 = comun, 2 = raro, 3 = legendario\n"
         "enum : uint8_t { R_EVO = 0, R_COMUN, R_RARO, R_LEGENDARIO };\n\n"
+        "enum PokeType : uint8_t {\n"
+        "  " + ", ".join(TYPE_ENUM[t] for t in TYPE_ACCENTS) + ", T_COUNT\n"
+        "};\n\n"
         "struct DexEntry {\n"
         "  const char *name;\n"
         "  uint8_t evolvesTo;    // numero de dex, 0 = forma final\n"
@@ -47,13 +58,14 @@ def main():
         "  uint16_t accent;      // color RGB565 del tipo para la UI\n"
         "  uint8_t bHp, bAtk, bDef, bSpe;  // base stats reales de gen 1\n"
         "  uint8_t biome;        // 0 pradera 1 playa 2 bosque 3 volcan 4 montana 5 nieve\n"
+        "  uint8_t type;         // PokeType\n"
         "};\n\n")
     # formas base = las que no son evolucion de nadie (las ramas de Eevee si lo son)
     evolved = {evo for *_, evo, _lvl in [(d[4], d[5]) for d in DEX] for evo in [_[0] for _ in [(d[4],) for d in DEX]]}
     evolved = {d[4] for d in DEX if d[4]} | {135, 136}
     rarities = []
     out.append("static const DexEntry DEX_TBL[DEX_COUNT + 1] = {\n")
-    out.append('  { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, 0 },  // 0: sin usar\n')
+    out.append('  { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, 0, T_NORMAL },  // 0: sin usar\n')
     for num, slug, display, typ, evo, lvl in DEX:
         acc = rgb565(TYPE_ACCENTS[typ])
         if num in evolved:
@@ -67,7 +79,7 @@ def main():
         rarities.append(rar)
         hp, atk, df, spe = BASE_STATS[num]
         bio = BIOME_OVERRIDE.get(num, TYPE_BIOME[typ])
-        out.append(f'  {{ "{display}", {evo}, {lvl}, {rar}, 0x{acc:04X}, {hp}, {atk}, {df}, {spe}, {bio} }},  // {num} {typ}\n')
+        out.append(f'  {{ "{display}", {evo}, {lvl}, {rar}, 0x{acc:04X}, {hp}, {atk}, {df}, {spe}, {bio}, {TYPE_ENUM[typ]} }},  // {num} {typ}\n')
     out.append("};\n\n")
 
     # Solo FR y DE tienen nombre propio en gen 1; ES/IT/PT usan el ingles.

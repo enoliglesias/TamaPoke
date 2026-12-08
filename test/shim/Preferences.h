@@ -43,3 +43,5 @@ private:
 // helpers de test: borra toda la "NVS" simulada
 void mockNvsReset();
 size_t mockNvsKeyCount(const char *ns);
+// every key in the namespace, in order
+std::string mockNvsKeys(const char *ns);

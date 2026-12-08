@@ -1,6 +1,10 @@
 #include "pet.h"
 #include "dex.h"
 #include "audio.h"
+#include <limits>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
 
 void Pet::begin() {
   prefs.begin("tamapoke", false);
@@ -141,7 +145,7 @@ void Pet::tick() {
   // cero, sin descuidos ni escapadas). despierto: comida -2/min, hig/joy -1/min.
   // El peso aun se quema; la racha de buen cuidado (goodTicks) queda en pausa.
   if (sleeping) {
-    energy = clamp100(energy + 6);
+    energy = clamp100(energy + (nature == NAT_SLEEPY ? 8 : 6));  // a sleepyhead sleeps well
     if (weight > 0 && ageMinutes % 3 == 0) weight--;
     if (ageMinutes % 2 == 0) {                 // ~4x mas lento que despierto
       fullness = dropTo(fullness, 1, 30);
@@ -164,9 +168,23 @@ void Pet::tick() {
   if (weight > 50) energy = clamp100(energy - 1);
   if (weight > 0 && ageMinutes % 3 == 0) weight--;
 
+  // its nature: each one runs short of one thing a little sooner
+  if (ageMinutes % 3 == 0) {
+    if (nature == NAT_SLEEPY) energy = clamp100(energy - 1);
+    else if (nature == NAT_GLUTTON) fullness = clamp100(fullness - 1);
+    else if (nature == NAT_PLAYFUL) joy = clamp100(joy - 1);
+    else if (nature == NAT_VAIN && hygiene < 50) joy = clamp100(joy - 1);
+  }
+  // the weather: a little happier in the one it likes, a little less in the other
+  if (ageMinutes % 10 == 0) {
+    if (weatherFeel == WF_LIKES) joy = clamp100(joy + 2);
+    else if (weatherFeel == WF_DISLIKES) joy = clamp100(joy - 1);
+  }
+
   // la disciplina forja la defensa: 12 h seguidas bien cuidado = +1 DEF
+  // (9 h for a calm one)
   if (lowestStat() >= 40) {
-    if (++goodTicks >= 720) {
+    if (++goodTicks >= (nature == NAT_CALM ? 540 : 720)) {
       goodTicks = 0;
       if (trDef < 100) trDef++;
     }
@@ -302,6 +320,7 @@ void Pet::registerCare() {
   if (ms > lastMilestone) {
     lastMilestone = ms;
     milestoneUntil = millis() + 4500;
+    diaryAdd(DK_STREAK, ms);
   }
   checkMedals();
   save();
@@ -327,6 +346,8 @@ void Pet::checkMedals() {
   uint16_t gained = medals & ~before;
   if (gained) {
     for (uint16_t m = gained; m; m &= (m - 1)) totalMedals++;
+    for (int i = 0; i < MED_COUNT; i++)
+      if (gained & (1 << i)) diaryAdd(DK_MEDAL, (uint16_t)i);
     newMedal = gained;
     medalUntil = millis() + 4000;
     if (!sleeping) sfxPlay(SFX_MEDAL);
@@ -411,12 +432,17 @@ void Pet::hatch() {
   geneDef = 90 + random(21);
   geneSpe = 90 + random(21);
   trAtk = trDef = trSpe = 0;
+  nature = (uint8_t)random(NAT_COUNT);
   berryKnown = false;
   bond = 0;          // vinculo, medallas y nombre son del individuo
   bondToday = 0;
   medals = 0;
   newMedal = 0;
   nick[0] = 0;
+  wins = 0;
+  weatherSeen = 0;
+  memset(diary, 0, sizeof(diary));
+  diaryAdd(DK_HATCH, (uint16_t)speciesId);
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
   sfxPlay(SFX_HATCH);
@@ -449,6 +475,7 @@ void Pet::evolve() {
   }
   speciesId = next;
   registerSpecies(speciesId);
+  diaryAdd(DK_EVOLVE, (uint16_t)speciesId);
   sfxPlay(SFX_EVOLVE);
   evolveUntil = millis() + EVOLVE_ANIM_MS;
   save();
@@ -465,11 +492,13 @@ void Pet::feedBerry(uint8_t color) {
     fullness = clamp100(fullness + 35);
     joy = clamp100(joy + 10);
     heartUntil = millis() + HEART_MS;  // "le encanta!"
+    if (!berryKnown) diaryAdd(DK_BERRY, color);
     berryKnown = true;                 // descubierto: se muestra en la ficha
     addBond(2);
   } else {
     fullness = clamp100(fullness + 25);
   }
+  if (nature == NAT_GLUTTON) joy = clamp100(joy + 5);  // food is its joy
   eatUntil = millis() + EAT_ANIM_MS;
   registerCare();
   save();
@@ -479,7 +508,7 @@ void Pet::feedCandy() {
   if (ceremony != CER_NONE) return;
   if (isEgg() || sleeping) return;
   fullness = clamp100(fullness + 10);
-  joy = clamp100(joy + 12);
+  joy = clamp100(joy + (nature == NAT_GLUTTON ? 17 : 12));
   weight = clamp100(weight + 12);  // las chuches pasan factura
   eatUntil = millis() + EAT_ANIM_MS;
   registerCare();
@@ -490,15 +519,19 @@ void Pet::playResult(uint16_t fullScore) {
   if (ceremony != CER_NONE || isEgg()) return;
   // el record guarda la puntuacion entera; las recompensas, topadas a 255 como antes (#48)
   uint8_t score = fullScore > 255 ? 255 : (uint8_t)fullScore;
-  uint8_t v = trSpe + score / 5;  // jugar entrena la velocidad
-  trSpe = v > 100 ? 100 : v;
-  joy = clamp100(joy + 5 + (score > 15 ? 30 : score * 2));
+  // jugar entrena la velocidad, and a playful one learns from it a quarter faster
+  uint16_t v = trSpe + (nature == NAT_PLAYFUL ? score / 4 : score / 5);
+  trSpe = v > 100 ? 100 : (uint8_t)v;
+  joy = clamp100(joy + 5 + (score > 15 ? 30 : score * 2) + (nature == NAT_PLAYFUL ? 10 : 0));
   energy = dropTo(energy, 10 + score / 2, 5);
   fullness = dropTo(fullness, 5, 5);
   int burn = (int)weight - score * 2;  // el ejercicio quema peso
   weight = burn > 0 ? burn : 0;
   if (score >= 5) heartUntil = millis() + HEART_MS;
-  if (fullScore > gameHi) gameHi = fullScore;  // nuevo record
+  if (fullScore > gameHi) {  // nuevo record
+    gameHi = fullScore;
+    if (fullScore >= 10) diaryAdd(DK_GAME_HI, fullScore);
+  }
   addBond(2);
   registerCare();
   save();
@@ -507,8 +540,9 @@ void Pet::playResult(uint16_t fullScore) {
 // saco de entrenamiento: los golpes entrenan la fuerza. Devuelve la subida.
 uint8_t Pet::trainStrength(uint16_t hits) {
   if (ceremony != CER_NONE || isEgg()) return 0;
-  uint8_t gain = hits / 4;          // ~4 golpes = 1 punto de entrenamiento
-  if (gain > 18) gain = 18;         // tope por sesion: la FUE se forja a fuego lento
+  // ~4 golpes = 1 punto de entrenamiento (3 for a glutton, who has the build for it)
+  uint16_t raw = hits / (nature == NAT_GLUTTON ? 3 : 4);
+  uint8_t gain = raw > 18 ? 18 : (uint8_t)raw;  // tope por sesion: la FUE se forja a fuego lento
   uint8_t antes = trAtk;
   uint16_t v = (uint16_t)trAtk + gain;
   trAtk = v > 100 ? 100 : (uint8_t)v;
@@ -520,11 +554,95 @@ uint8_t Pet::trainStrength(uint16_t hits) {
   weight = burn > 0 ? burn : 0;
   joy = clamp100(joy + 6);
   if (hits >= 20) heartUntil = millis() + HEART_MS;
-  if (hits > strHi) strHi = hits;   // record de golpes
+  if (hits > strHi) {               // record de golpes
+    strHi = hits;
+    if (hits >= 20) diaryAdd(DK_SACK_HI, hits);
+  }
   addBond(2);
   registerCare();
   save();
   return gain;
+}
+
+// The shield game: about four blocks make a point of training, as with the bag.
+uint8_t Pet::trainDefense(uint16_t blocks) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  uint16_t raw = blocks / 4;
+  uint8_t gain = raw > 18 ? 18 : (uint8_t)raw;
+  uint8_t before = trDef;
+  uint16_t v = (uint16_t)trDef + gain;
+  trDef = v > 100 ? 100 : (uint8_t)v;
+  gain = trDef - before;
+  energy = dropTo(energy, 12, 5);
+  fullness = dropTo(fullness, 5, 5);
+  joy = clamp100(joy + 6);
+  if (blocks >= 20) heartUntil = millis() + HEART_MS;
+  if (blocks > shieldHi) {
+    shieldHi = blocks;
+    if (blocks >= 15) diaryAdd(DK_SHIELD_HI, blocks);
+  }
+  addBond(2);
+  registerCare();
+  save();
+  return gain;
+}
+
+bool Pet::battleEnd(bool won, int16_t wildDex, uint8_t focus) {
+  if (ceremony != CER_NONE || isEgg() || sleeping) return false;
+  const bool newFoe = !isSeen(wildDex);
+  markSeen(wildDex);
+  energy = dropTo(energy, 8, 5);
+  fullness = dropTo(fullness, 4, 5);
+  if (won) {
+    if (trAtk < 100) trAtk++;
+    if (trDef < 100) trDef++;
+    if (trSpe < 100) trSpe++;
+    uint8_t *tr = focus == TF_ATK ? &trAtk : focus == TF_DEF ? &trDef : focus == TF_SPE ? &trSpe : nullptr;
+    if (tr) *tr = *tr > 98 ? 100 : *tr + 2;
+    joy = clamp100(joy + 15);
+    if (wins < 65535) wins++;
+    heartUntil = millis() + HEART_MS;
+    if (newFoe) diaryAdd(DK_WIN, (uint16_t)wildDex);
+    addBond(3);
+  }
+  registerCare();
+  save();
+  return true;
+}
+
+void Pet::markSeen(int16_t dex) {
+  if (dex >= 1 && dex <= 151) dexSeen[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
+}
+
+void Pet::feelWeather(int8_t feel, uint8_t kind) {
+  weatherFeel = feel;
+  if (isEgg() || sleeping || ceremony != CER_NONE || kind < 2 || kind > 7) return;
+  if (weatherSeen & (1 << kind)) return;
+  weatherSeen |= 1 << kind;  // rain, snow or a storm, the first time it is out in it
+  diaryAdd(DK_WEATHER, kind);
+  pendingSave = true;
+}
+
+void Pet::diaryAdd(uint8_t kind, uint16_t arg) {
+  uint8_t n = diaryCount();
+  if (n == DIARY_LEN) {  // full: the oldest line goes
+    memmove(diary, diary + 1, sizeof(DiaryEntry) * (DIARY_LEN - 1));
+    n--;
+  }
+  diary[n].when = lastSeenEpoch;
+  diary[n].kind = kind;
+  diary[n].pad = 0;
+  diary[n].arg = arg;
+}
+
+uint8_t Pet::diaryCount() const {
+  uint8_t n = 0;
+  while (n < DIARY_LEN && diary[n].kind != DK_NONE) n++;
+  return n;
+}
+
+const DiaryEntry *Pet::diaryAt(uint8_t n) const {
+  return n < diaryCount() ? &diary[n] : nullptr;
 }
 
 void Pet::play() {
@@ -550,6 +668,7 @@ void Pet::clean() {
   if (ceremony != CER_NONE) return;
   poops = 0;
   hygiene = 100;
+  if (nature == NAT_VAIN && !isEgg()) joy = clamp100(joy + 15);  // it loves being clean
   addBond(1);
   registerCare();
   save();
@@ -616,6 +735,12 @@ void Pet::save() {
   prefs.putUShort("ghi", gameHi);
   prefs.putUShort("shi", strHi);
   prefs.putString("nick", nick);
+  prefs.putUShort("dhi", shieldHi);
+  prefs.putUChar("natr", nature);
+  prefs.putUShort("wins", wins);
+  prefs.putUChar("wseen", weatherSeen);
+  prefs.putBytes("dexseen", dexSeen, sizeof(dexSeen));
+  prefs.putBytes("diary", diary, sizeof(diary));
 }
 
 void Pet::load() {
@@ -668,6 +793,259 @@ void Pet::load() {
   gameHi = prefs.getUShort("ghi", 0);
   strHi = prefs.getUShort("shi", 0);
   prefs.getString("nick", nick, sizeof(nick));
+  shieldHi = prefs.getUShort("dhi", 0);
+  // a pet from before natures gets its own now, once, like the genes above
+  nature = prefs.isKey("natr") ? prefs.getUChar("natr", NAT_CALM) : (uint8_t)random(NAT_COUNT);
+  if (nature >= NAT_COUNT) nature = NAT_CALM;
+  wins = prefs.getUShort("wins", 0);
+  weatherSeen = prefs.getUChar("wseen", 0);
+  prefs.getBytes("dexseen", dexSeen, sizeof(dexSeen));
+  prefs.getBytes("diary", diary, sizeof(diary));
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
+}
+
+// ---------- the save as text (a copy on the SD card) ----------
+
+static const char SAVE_HEADER[] = "TamaPoke save 1";
+
+// Every field of the save under its NVS key, for exportSave() and importSave().
+// "seen" (the clock) is left out on purpose: restoring a copy must not age the
+// pet. save() and load() keep their own lists, with their defaults and
+// migrations; test_pet checks that this one names every key save() writes.
+template <class V> void Pet::saveFields(V &v) {
+  v.num("full", fullness);
+  v.num("joy", joy);
+  v.num("ene", energy);
+  v.num("hyg", hygiene);
+  v.num("poop", poops);
+  v.num("wgt", weight);
+  v.num("gatk", geneAtk);
+  v.num("gdef", geneDef);
+  v.num("gspe", geneSpe);
+  v.num("tatk", trAtk);
+  v.num("tdef", trDef);
+  v.num("tspe", trSpe);
+  v.num("bk", berryKnown);
+  v.num("shy", shiny);
+  v.num("eshy", eggShiny);
+  v.num("stpk", starterPick);
+  v.bytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
+  v.num("age", ageMinutes);
+  v.num("dexn", speciesId);
+  v.num("eggT2", eggTarget);
+  v.num("crack", eggTaps);
+  v.num("mist", careMistakes);
+  v.num("sleep", sleeping);
+  v.num("lend", lastEnd);
+  v.bytes("dexreg", dexReg, sizeof(dexReg));
+  v.num("strk", streak);
+  v.num("bstrk", bestStreak);
+  v.num("cday", lastCareDay);
+  v.num("bond", bond);
+  v.num("medal", medals);
+  v.num("tmedal", totalMedals);
+  v.num("mstone", lastMilestone);
+  v.num("ghi", gameHi);
+  v.num("shi", strHi);
+  v.str("nick", nick, sizeof(nick));
+  v.num("dhi", shieldHi);
+  v.num("natr", nature);
+  v.num("wins", wins);
+  v.num("wseen", weatherSeen);
+  v.bytes("dexseen", dexSeen, sizeof(dexSeen));
+  v.bytes("diary", diary, sizeof(diary));
+}
+
+namespace {
+
+struct SaveWriter {
+  char *out;
+  size_t cap, len = 0;
+  bool ok = true;
+  SaveWriter(char *o, size_t c) : out(o), cap(c) {}
+  void put(const char *fmt, ...) {
+    if (!ok) return;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(out + len, cap - len, fmt, ap);
+    va_end(ap);
+    if (n < 0 || (size_t)n >= cap - len) ok = false;
+    else len += (size_t)n;
+  }
+  template <class T> void num(const char *k, T &x) { put("%s=%lld\n", k, (long long)x); }
+  void bytes(const char *k, const void *p, size_t n) {
+    put("%s=", k);
+    for (size_t i = 0; i < n; i++) put("%02x", ((const uint8_t *)p)[i]);
+    put("\n");
+  }
+  void str(const char *k, const char *s, size_t) { put("%s=%s\n", k, s); }
+};
+
+// Finds each key's line in a copy. With `apply` false it only checks the values;
+// with it true it also stores them.
+struct SaveReader {
+  const char *text;
+  bool apply;
+  bool ok = true;
+  SaveReader(const char *t, bool a) : text(t), apply(a) {}
+
+  // the value after "key=" on the key's own line, and its length; null if absent
+  const char *find(const char *k, size_t &len) const {
+    const size_t kl = strlen(k);
+    for (const char *p = text; p && *p;) {
+      const char *eol = strchr(p, '\n');
+      const size_t ll = eol ? (size_t)(eol - p) : strlen(p);
+      if (ll > kl && strncmp(p, k, kl) == 0 && p[kl] == '=') {
+        len = ll - kl - 1;
+        if (len && p[kl + 1 + len - 1] == '\r') len--;
+        return p + kl + 1;
+      }
+      p = eol ? eol + 1 : nullptr;
+    }
+    return nullptr;
+  }
+  static bool parseInt(const char *v, size_t n, long long &out) {
+    if (!n || n > 20) return false;
+    size_t i = 0;
+    bool neg = v[0] == '-';
+    if (neg) i = 1;
+    if (i == n) return false;
+    long long x = 0;
+    for (; i < n; i++) {
+      if (v[i] < '0' || v[i] > '9') return false;
+      x = x * 10 + (v[i] - '0');
+    }
+    out = neg ? -x : x;
+    return true;
+  }
+  template <class T> void num(const char *k, T &x) {
+    size_t n;
+    const char *v = find(k, n);
+    if (!v) return;
+    long long val;
+    if (!parseInt(v, n, val) || val < (long long)std::numeric_limits<T>::min() ||
+        val > (long long)std::numeric_limits<T>::max()) {
+      ok = false;
+      return;
+    }
+    if (apply) x = (T)val;
+  }
+  void num(const char *k, bool &x) {
+    size_t n;
+    const char *v = find(k, n);
+    if (!v) return;
+    if (n != 1 || (v[0] != '0' && v[0] != '1')) {
+      ok = false;
+      return;
+    }
+    if (apply) x = v[0] == '1';
+  }
+  static int hexDigit(char c) {
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
+         : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+  }
+  void bytes(const char *k, void *p, size_t size) {
+    size_t n;
+    const char *v = find(k, n);
+    if (!v) return;
+    if (n != size * 2) {
+      ok = false;
+      return;
+    }
+    for (size_t i = 0; i < n; i++)
+      if (hexDigit(v[i]) < 0) {
+        ok = false;
+        return;
+      }
+    if (apply)
+      for (size_t i = 0; i < size; i++)
+        ((uint8_t *)p)[i] = (uint8_t)(hexDigit(v[2 * i]) << 4 | hexDigit(v[2 * i + 1]));
+  }
+  void str(const char *k, char *s, size_t cap) {
+    size_t n;
+    const char *v = find(k, n);
+    if (!v) return;
+    if (n >= cap) {
+      ok = false;
+      return;
+    }
+    for (size_t i = 0; i < n; i++)
+      if ((unsigned char)v[i] < 0x20) {
+        ok = false;
+        return;
+      }
+    if (apply) {
+      memcpy(s, v, n);
+      s[n] = 0;
+    }
+  }
+};
+
+bool isSaveCopy(const char *text) {
+  const size_t hl = sizeof(SAVE_HEADER) - 1;
+  return text && strncmp(text, SAVE_HEADER, hl) == 0 && (text[hl] == '\n' || text[hl] == '\r');
+}
+
+}  // namespace
+
+size_t Pet::exportSave(char *out, size_t cap) {
+  if (!out || cap == 0) return 0;
+  SaveWriter w(out, cap);
+  w.put("%s\n", SAVE_HEADER);
+  saveFields(w);
+  if (!w.ok) {
+    out[0] = 0;
+    return 0;
+  }
+  return w.len;
+}
+
+bool Pet::importSave(const char *text) {
+  if (!isSaveCopy(text)) return false;
+  size_t n;
+  SaveReader check(text, false);
+  if (!check.find("dexn", n) || !check.find("age", n)) return false;
+  saveFields(check);
+  if (!check.ok) return false;
+  check.apply = true;  // the checks passed: now the values go in
+  saveFields(check);
+  if (speciesId < -1 || speciesId == 0 || speciesId > 151) speciesId = -1;
+  if (nature >= NAT_COUNT) nature = NAT_CALM;
+  // whatever was on screen belonged to the pet being replaced
+  ceremony = CER_NONE;
+  ceremonyUntil = eatUntil = heartUntil = evolveUntil = 0;
+  medalUntil = milestoneUntil = 0;
+  newMedal = 0;
+  prevSpeciesId = -1;
+  neglectTicks = 0;
+  goodTicks = 0;
+  mistakeCooldown = 0;
+  evoDeclinedLv = 0;
+  farDeclinedAge = 0;
+  weatherFeel = WF_NONE;
+  prefs.putBool("init", true);
+  if (speciesId >= 1) registerSpecies(speciesId);
+  save();
+  return true;
+}
+
+bool Pet::peekSave(const char *text, int16_t &dex, uint16_t &lv, char *nickOut, size_t cap) {
+  if (!isSaveCopy(text)) return false;
+  SaveReader r(text, true);
+  int16_t d = -2;
+  uint32_t age = 0;
+  char nk[12] = "";
+  r.num("dexn", d);
+  r.num("age", age);
+  r.str("nick", nk, sizeof(nk));
+  if (!r.ok || d == -2) return false;
+  dex = d;
+  const uint32_t l = 1 + age / MINUTES_PER_LEVEL;
+  lv = l > 999 ? 999 : (uint16_t)l;
+  if (nickOut && cap) {
+    strncpy(nickOut, nk, cap - 1);
+    nickOut[cap - 1] = 0;
+  }
+  return true;
 }

@@ -54,4 +54,7 @@ uint16_t skyBackdrop(int16_t y);
 int skyForcedMinute();
 // Biome fixed by SKYBIOME, or -1 for the pet's own.
 int skyForcedBiome();
+// Whether SKY, SKYDATE or SKYBIOME has fixed anything: what is shown is a test,
+// not the pet's real day.
+bool skyForced();
 #endif
