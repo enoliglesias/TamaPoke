@@ -22,9 +22,9 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   a menu: a **race** round the edge of the screen against a rival, run by
   spinning the knob (spin too hard and it runs out of breath; tap to jump the
   rocks); **Diglett** popping out of a ring of holes, to tap before they hide
-  (leave Voltorb alone, a golden one is worth three); and **berries** to catch,
+  (leave Voltorb alone, a golden one is worth three); and **fruit** to catch,
   moving with the knob or a finger (missing one or catching a rock costs a
-  life). All train SPEED, each keeps its own record, and the berries also feed.
+  life). All train SPEED, each keeps its own record, and the fruit also feeds.
 - **Sparring (P4 Knob).** FIGHT on the card's battle page calls a rival of any
   biome for a battle whenever your Pokémon has the energy. Each win in a row
   brings a stronger one; the streak shows at the end.
@@ -52,6 +52,15 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   or year) and change it with − / + (or the knob on the P4 Knob). Correcting a
   wrong date keeps the streak and does not age the pet. Laid out and tested on
   the P4 Knob; the other boards share the screen.
+
+### Changed
+
+- **Fruit instead of three look-alike berries.** The red, blue and green berries
+  are now cherries, a banana and a slice of watermelon, each with its own
+  shape, and the candy is a pink swirl lollipop. Cherries are the feed button's
+  icon. The names follow on the card, the diary and the medal in every
+  language; a pet's favourite stays in the same place (red is cherries, blue
+  the banana, green the watermelon), so saves keep it.
 
 ### Fixed
 

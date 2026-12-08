@@ -2914,8 +2914,8 @@ bool render() {
       int fx = 104 + UI_DX + knobSel * 66;  // the knob's highlight, one 66 px cell per item
       if (knobSel >= 0) drawKnobFocus(fx, 291, 60, 58, 10, true);
       drawMap(SPR_ICON_FOOD, 16, 110 + UI_DX, 296, 3, false);
-      drawMap(SPR_ICON_BERRY_B, 16, 176 + UI_DX, 296, 3, false);
-      drawMap(SPR_ICON_BERRY_G, 16, 242 + UI_DX, 296, 3, false);
+      drawMap(SPR_ICON_BANANA, 16, 176 + UI_DX, 296, 3, false);
+      drawMap(SPR_ICON_MELON, 16, 242 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_CANDY, 16, 308 + UI_DX, 296, 3, false);
       if (knobSel >= 0) drawKnobFocus(fx, 291, 60, 58, 10, false);
     }
@@ -4387,8 +4387,8 @@ static void renderCatch(uint32_t now) {
     const int x = CX + d.x;
     switch (d.kind) {
       case catcher::RED: drawMap(SPR_ICON_FOOD, 16, x - 16, y - 16, 2, false); break;
-      case catcher::BLUE: drawMap(SPR_ICON_BERRY_B, 16, x - 16, y - 16, 2, false); break;
-      case catcher::GREEN: drawMap(SPR_ICON_BERRY_G, 16, x - 16, y - 16, 2, false); break;
+      case catcher::BLUE: drawMap(SPR_ICON_BANANA, 16, x - 16, y - 16, 2, false); break;
+      case catcher::GREEN: drawMap(SPR_ICON_MELON, 16, x - 16, y - 16, 2, false); break;
       case catcher::CANDY: drawMap(SPR_ICON_CANDY, 16, x - 16, y - 16, 2, false); break;
       default:
         gfx->fillCircle(x, y, 13, C565(0x7a, 0x70, 0x68));

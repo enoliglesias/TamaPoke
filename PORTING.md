@@ -293,7 +293,7 @@ also works.
 | `daylife.h` / `daylife.cpp` | **New.** Life in the scene (below): which creatures are out, the special days and the pet's own day, as pure rules in `daylife.h` covered by `test/test_daylife.cpp`; `daylife.cpp` draws the creatures, decorations and fireworks. Only with `HAS_SKY_DETAIL`. |
 | `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
 | `battle.h` | **New.** Battle rules (below): health, damage, type advantages, who strikes first, the wild Pokémon's level, training and species. Pure, covered by `test/test_battle.cpp`. |
-| `minigames.h` | **New.** Rules of the race, Diglett and berry games (below). Pure, covered by `test/test_minigames.cpp`. |
+| `minigames.h` | **New.** Rules of the race, Diglett and fruit games (below). Pure, covered by `test/test_minigames.cpp`. |
 | `shield.h` | **New.** Shield game rules (below): the angle a finger or the knob gives, what blocks, the next rock. Pure, covered by `test/test_shield.cpp`. |
 | `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, and the save as text for the backup (`exportSave` / `importSave` / `peekSave`). Shared by every board; only the P4 sketch calls the battle, shield, weather and backup parts. |
 | `sdmon.h` / `sdmon.cpp` | `backupWrite` / `backupRead`: `/tamapoke/save.txt` and the one before, `save-1.txt`, written through a temporary file. |
@@ -477,11 +477,11 @@ serial as a trial (also with the pet asleep, and with no rewards or records),
   it goes, up to three at once. A tap scores one, two from five in a row; a
   golden one scores three, and tapping a Voltorb takes three away. One that
   hides untouched ends the streak.
-- **Berries.** Berries fall within reach of the pet, never where the last one
-  did, quicker and with more rocks among them as the round goes on. The knob or
-  a finger moves the pet. A berry is a point, a candy three; a berry on the
-  ground or a rock caught costs one of three lives. A point of food for every
-  four berries, up to 15.
+- **Fruit.** Cherries, bananas and watermelon fall within reach of the pet,
+  never where the last one did, quicker and with more rocks among them as the
+  round goes on. The knob or a finger moves the pet. A fruit is a point, a
+  lollipop three; a fruit on the ground or a rock caught costs one of three
+  lives. A point of food for every four fruits, up to 15.
 
 ## Nature and weather
 

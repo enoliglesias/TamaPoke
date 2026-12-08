@@ -69,9 +69,9 @@ While **awake**, per minute:
   Each slip-up **delays evolution by 1 level** and cools the bond.
 
 ### Actions
-- 🍎 **Berry** (3 flavors): +25 FOOD. Each species has a **hidden favorite flavor**
-  → +35 FOOD, +10 JOY, ♥, bond, and it gets revealed.
-- 🍬 **Candy:** +10 FOOD, +12 JOY, but **+12 weight** (fattening).
+- 🍒 **Fruit** (cherries, banana or watermelon): +25 FOOD. Each species has a
+  **hidden favorite** → +35 FOOD, +10 JOY, ♥, bond, and it gets revealed.
+- 🍭 **Lollipop:** +10 FOOD, +12 JOY, but **+12 weight** (fattening).
 - ⚽ **Play / minigame:** +JOY, −ENE; the minigame trains **SPEED** and burns weight.
 - 🥊 **Training bag:** trains **STRENGTH** (~4 hits = 1 pt, cap +18/session), tires it.
 - 🫧 **Bath:** clears poops, HYG → 100.
@@ -122,7 +122,7 @@ After any ending, a **new egg** appears.
   at **3 / 7 / 30 / 100** days; skipping a day breaks it.
 - **Bond** (per pet, resets on hatch): grows with affection (**cap +8/day**), cools on
   neglect. Both streak & bond improve egg/shiny odds.
-- **8 medals** (Lv10/25/50, favorite berry found, 7-day streak, max bond, final form,
+- **8 medals** (Lv10/25/50, favorite fruit found, 7-day streak, max bond, final form,
   "fit" = weight 0 & no slip-ups), per-pet + a global counter.
 - **Pokédex:** raising a species registers it; **151 + shinies** to complete.
 
@@ -287,7 +287,7 @@ libraries can't drive), the IMU and light sleep.
 - Battle: turning highlights attack, guard or run; a tap off the buttons picks it.
 - Play button: a menu of three minigames instead of the ball game. Turning
   highlights one. Race: spinning runs (pace it, or it runs out of breath), a
-  tap jumps. Berries: turning moves your Pokémon. Diglett: touch only.
+  tap jumps. Fruit: turning moves your Pokémon. Diglett: touch only.
 - Shield game: turning swings the shield, 15° a detent.
 
 **Also only on this board:** three minigames on the play button in place of
@@ -349,8 +349,9 @@ on, care for your companion:
 If one bottoms out it counts as a *slip-up*.
 
 **Buttons (bottom arc, icons):**
-- 🍎 **Feed** → food menu: 3 berries (each species has a hidden favourite that
-  gives a bonus) and a candy (+happiness but it fattens; weight makes it sluggish).
+- 🍒 **Feed** → food menu: cherries, banana and watermelon (each species has a
+  hidden favourite that gives a bonus) and a lollipop (+happiness but it fattens;
+  weight makes it sluggish).
 - ⚽ **Play** → the pokeball minigame (trains SPEED).
 - 🌙 **Light** → sleep/wake (recovers energy, dims the screen). While asleep,
   needs decay much slower (rest).
@@ -445,7 +446,7 @@ and burns off with training.
   real day advances the streak; 3/7/30/100 milestones are celebrated; skipping a
   day breaks it. Flame badge on the main screen.
 - **Bond** (the creature's): rises slowly with care and petting, drops with slip-ups.
-- **Medals** for the individual (level, berry, streak, bond, final form, fit) +
+- **Medals** for the individual (level, fruit, streak, bond, final form, fit) +
   a global counter. Medals page of the stat card.
 - **Name**: touch keyboard; the nickname rules the header and the card.
 
