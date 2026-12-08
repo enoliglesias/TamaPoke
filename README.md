@@ -19,6 +19,38 @@ train it and complete them all (shinies included).
 > ports it to the ESP32-P4 knob board: **[build and flash it](#alternative-board-waveshare-esp32-p4-knob-touch-amoled-175-experimental)**.
 > The S3 boards still build from the same code (see [Hardware](#hardware)).
 
+## What this fork adds
+
+**On the P4 Knob only** (details in [`PORTING.md`](PORTING.md#waveshare-esp32-p4-knob-touch-amoled-175-experimental)):
+
+- **The port:** the panel over MIPI-DSI drawn straight at 30 fps, sprites cached in PSRAM, ES8389 sound,
+  microSD on slot 0 and serial through the CH343 bridge.
+- **[Knob and vibration](PORTING.md#knob-and-vibration-motor):** the knob moves through menus, the Pokédex,
+  the clock and the games; the motor clicks, beats and buzzes with what happens.
+- **[Three minigames](PORTING.md#minigames)** on the play button instead of the ball game: a race, Diglett
+  and catching fruit.
+- **[Wild encounters](PORTING.md#wild-encounters):** Pokémon of the biome walk by and can be battled; FIGHT
+  on the card spars with stronger and stronger rivals.
+- **[Shield game](PORTING.md#shield-game)** to train DEF.
+- **A living scene:** a [sky](PORTING.md#sky) that follows the clock with the moon's phase and weather, the
+  pet [reacting to the weather](PORTING.md#nature-and-weather) by its type, [creatures and special
+  days](PORTING.md#life-in-the-scene), [sparkles](PORTING.md#particles) and a [desk clock](PORTING.md#desk-clock)
+  when the screen dims.
+- **[Save backup](PORTING.md#save-backup)** on the SD card once a day, restored from the settings screen or
+  after a wipe.
+- **[Battery](#battery):** the 800 mAh cell charges full, the percentage comes from the PMU's gauge, the
+  screen turns off after 5 minutes untouched on battery, and a line a minute goes to the SD card (`BATLOG`).
+
+**On every board:**
+
+- **Nature:** each pet hatches calm, sleepy, glutton, playful or vain, which changes its needs, its hours
+  and some rewards.
+- **Diary:** the card keeps the last 12 moments with their dates.
+- **[Date](PORTING.md#date)** on the clock screen, not just the time.
+- **Fruit and a lollipop** (cherries, banana, watermelon) instead of three look-alike berries and a candy.
+- The battery gauge on a dark chip, easier taps on the settings and card screens, and `BAUD` over serial
+  for faster sprite uploads.
+
 > **Personal, non-commercial fan project.** Code is CC BY-NC-SA 4.0 (no selling it or devices that run it); the sprites are from
 > PMD SpriteCollab (CC BY-NC, Pokémon © Nintendo/Game Freak), and the 3D case is
 > CC BY-NC-SA. See **[License](#license)** and **Credits**.
@@ -40,8 +72,7 @@ On the P4 knob board, display, touch, PMU, RTC and microSD are tested on
 hardware, and the knob and the vibration motor are used (see its section);
 Wi-Fi/Bluetooth time sync is not supported yet.
 
-Pending: wild encounters / battle (designed, not implemented), 3D case, soak
-test. See **Roadmap**.
+Pending: a trainer rank as the endgame, and a soak test. See **Roadmap**.
 
 ## Game manual (the actual numbers)
 
@@ -290,11 +321,9 @@ libraries can't drive), the IMU and light sleep.
   tap jumps. Fruit: turning moves your Pokémon. Diglett: touch only.
 - Shield game: turning swings the shield, 15° a detent.
 
-**Also only on this board:** three minigames on the play button in place of
-the ball game, wild Pokémon that come by and can be battled, the shield game
-for DEF, the pet's reaction to the weather and a daily copy of the
-save on the SD card, restored from the settings screen ("Backup"). Details in
-[`PORTING.md`](PORTING.md).
+**Also only on this board:** the minigames, battles, shield game, living
+scene, save backup and battery work listed in
+[What this fork adds](#what-this-fork-adds). Details in [`PORTING.md`](PORTING.md).
 
 **Vibration** (strong, medium, light or off: the pill with a phone on the clock
 screen): a click per knob detent, a heartbeat when you pet it, a knock on each
@@ -522,7 +551,9 @@ Details in [`TIMESYNC.md`](TIMESYNC.md).
 A battery icon and percentage sit at the top of the pet screen and on the clock/settings screen (swipe down).
 While charging, the icon shows a bolt and the number stays visible. The figure comes from a typical single-cell
 LiPo discharge curve (`batcurve.h`) over a smoothed
-voltage, and only goes down while discharging; on USB or while charging the PMU's own E-gauge is used. When the
+voltage, and only goes down while discharging; on USB or while charging the PMU's own E-gauge is used. On the
+P4 Knob, which never sleeps, the voltage under load reads too low for the curve, so the gauge is shown on
+battery too (`BAT_PCT_FROM_GAUGE`); it charges its 800 mAh cell at 400 mA down to 50 mA. When the
 smoothed voltage stays under 3.30 V for 30 s the pet is saved and the PMU powers off (not in the first 30 s
 after boot); the PMU itself is set to cut at 3.1 V as a backstop.
 
@@ -562,8 +593,7 @@ To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in
 
 ## Roadmap
 
-- **Wild encounters / battle** — turn-based, on the P4 Knob; trainer rank as
-  endgame still to do.
+- **Trainer rank** as the endgame, on top of the P4 Knob's battles.
 - **Soak test** 24–48 h (instrumentation ready: `HEALTH` command/heartbeat).
 
 *(Done: 3D-printed case [published on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi); repo public with the browser installer + one-click sprite bundle.)*
