@@ -55,6 +55,11 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Changed
 
+- **The battery gauge sits on a dark chip.** The green icon and percentage
+  while charging were hard to read against the sky; the gauge now has a dark
+  rounded background with a light rim, white text on battery and the same
+  orange and red when it runs low.
+
 - **Fruit instead of three look-alike berries.** The red, blue and green berries
   are now cherries, a banana and a slice of watermelon, each with its own
   shape, and the candy is a pink swirl lollipop. Cherries are the feed button's

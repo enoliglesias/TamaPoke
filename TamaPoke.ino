@@ -4742,7 +4742,7 @@ void renderClock() {
 #endif
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
-  drawBattery(UI_INK);
+  drawBattery();
   gfx->setTextColor(UI_INK);
   setSize(3);
   setCur(centerX(T(S_SET_TIME), 3), 44);
@@ -5529,13 +5529,14 @@ void galleryTap(int16_t x, int16_t y) {
 // `ink` is the colour for a healthy, not-charging battery. The pet screen follows
 // the day/night ink; the clock/settings screen always has the light day backdrop
 // and passes UI_INK, otherwise the gauge is almost invisible there at night.
-void drawBattery(uint16_t ink) {
+// On a dark chip with a light rim, so the green while charging (and the ink) read over any sky
+void drawBattery() {
   int pc = batPercent();
   if (pc < 0) return;  // sin bateria conectada
   int w = 24, h = 11, nub = 3, y = 12;
   bool charging = batCharging();
   uint16_t col = charging ? UI_BAR_OK
-                 : (pc >= 40) ? ink
+                 : (pc >= 40) ? UI_WHITE
                  : (pc >= 15) ? UI_BAR_WARN
                               : UI_BAR_BAD;
   uint8_t shown = (uint8_t)(pc > 100 ? 100 : pc);
@@ -5545,6 +5546,9 @@ void drawBattery(uint16_t ink) {
   int tw = textW(label, 2);
   const int gap = 4, iconW = w + nub;
   int x = CX - (iconW + gap + tw) / 2;
+  const int padX = 9, chipY = y - 7, chipH = 25;
+  gfx->fillRoundRect(x - padX, chipY, iconW + gap + tw + 2 * padX, chipH, chipH / 2, C565(0x1b, 0x1b, 0x25));
+  gfx->drawRoundRect(x - padX, chipY, iconW + gap + tw + 2 * padX, chipH, chipH / 2, C565(0xc8, 0xc8, 0xd2));
   gfx->drawRoundRect(x, y, w, h, 2, col);
   gfx->fillRect(x + w, y + 3, nub, 5, col);  // borne
   if (charging) {
@@ -5564,7 +5568,7 @@ void drawBattery(uint16_t ink) {
 }
 
 void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
-  drawBattery(inkColor());
+  drawBattery();
   gfx->setTextColor(nameColor);
   setSize(3);
   setCur(centerX(name, 3), 52);
