@@ -24,6 +24,7 @@ struct PowerCtx {
   bool charging;
   int batPct;         // 0-100, -1 si no hay bateria
   uint8_t userDim;    // nivel de brillo elegido en ajustes: 0 = alto (el de siempre), 1 = medio, 2 = bajo
+  bool autoOff;       // the board turns the screen off on battery instead of the last dim (AUTO_SCREEN_OFF)
 };
 
 // niveles de brillo de ajustes (#34): porcentaje que se aplica a todos los brillos de abajo
@@ -45,6 +46,13 @@ inline uint8_t dimStageFor(uint32_t idleMs) {
 // bateria baja: se ahorra mas (solo si de verdad depende de la bateria)
 inline bool batteryLow(const PowerCtx &c) { return c.batPct >= 0 && c.batPct < 20 && !c.charging && !c.usb; }
 inline bool batteryCritical(const PowerCtx &c) { return c.batPct >= 0 && c.batPct < 10 && !c.charging && !c.usb; }
+
+// Nothing lit and nothing drawn: off with PWR, or on an autoOff board five minutes untouched on
+// battery (where the last dim kept drawing a frame a second at brightness 8). Touch, the knob or
+// a button wake it as they wake the dim; with USB, while charging or in a game it dims as before.
+inline bool screenDark(const PowerCtx &c) {
+  return c.screenOff || (c.autoOff && !c.usb && !c.charging && !c.gameOpen && dimStageFor(c.idleMs) == DIM_OFF);
+}
 
 // Suelo de brillo por placa (0-255). Placas sin boton de encendido ni despertar por tactil
 // (Guition) lo usan para que la pantalla dormida/atenuada siga siendo legible y se encuentre
@@ -74,7 +82,7 @@ inline uint8_t brightnessBase(const PowerCtx &c, uint8_t stage, bool sleeping) {
 // brillo del panel (0-255); apagada sigue siendo 0. El suelo solo sube la pantalla dormida o
 // atenuada, y con tope en el brillo despierto de ese mismo nivel de ajustes y bateria
 inline uint8_t brightnessForFloor(const PowerCtx &c, uint8_t floor) {
-  if (c.screenOff) return 0;
+  if (screenDark(c)) return 0;
   uint8_t stage = dimStageFor(c.idleMs);
   uint8_t t = brightnessBase(c, stage, c.sleeping);
   if (floor > 0 && (c.sleeping || stage != DIM_AWAKE)) {
@@ -103,7 +111,7 @@ inline uint8_t brightnessFor(const PowerCtx &c) { return brightnessForFloor(c, B
 // ms entre frames; 0 = no se dibuja (pantalla apagada). Cada frame cuesta un render
 // completo y el volcado del lienzo por QSPI, y el panel solo cambia si se redibuja.
 inline uint32_t frameIntervalMs(const PowerCtx &c) {
-  if (c.screenOff) return 0;
+  if (screenDark(c)) return 0;
   if (c.gameOpen) return FRAME_MS_GAME;  // el juego manda
   uint32_t ms;
   uint8_t stage = dimStageFor(c.idleMs);
@@ -122,7 +130,7 @@ inline bool amplifierWanted(const PowerCtx &c) {
 }
 
 // pausa del bucle principal en un pase que no dibuja
-inline uint32_t idleDelayMs(const PowerCtx &c) { return c.screenOff ? 20 : 1; }
+inline uint32_t idleDelayMs(const PowerCtx &c) { return screenDark(c) ? 20 : 1; }
 
 // con la pantalla apagada, o casi apagada (5 min sin tocar), y sin USB se duerme la CPU (light
 // sleep) entre frames y sondeos; con USB no: se perderia el puerto serie de la tarjeta SD

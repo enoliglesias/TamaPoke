@@ -76,3 +76,11 @@ void spriteCacheClear();
 // is none or it does not fit.
 bool backupWrite(const char *text, size_t len);
 size_t backupRead(uint8_t gen, char *out, size_t cap);
+
+// A battery log on the card (HAS_BATTERY_LOG): batLogAppend() adds a line to
+// /tamapoke/battery.csv, which starts again past 512 KB keeping the one before
+// as battery-1.csv; batLogPrint() sends both over serial, oldest first, and
+// batLogClear() removes them.
+bool batLogAppend(const char *line);
+void batLogPrint();
+void batLogClear();

@@ -532,6 +532,9 @@ BootButton bootButton;
 PwrButton pwrButton;
 ScreenLock screenLock;
 static bool panelSleeping = false;
+#if AUTO_SCREEN_OFF
+static bool panelAutoOff = false;  // asleep because the screen went dark on battery (power.h)
+#endif
 static bool touchNeedsRelease = false;
 #endif
 static uint8_t panelBrightness = 255;  // ultimo brillo enviado al panel (255 = forzar el primero)
@@ -1070,6 +1073,22 @@ void loop() {
 #endif
   }
 
+#if HAS_BATTERY_LOG
+  // A line a minute on the card: on battery there is no serial to watch it on.
+  // epoch, seconds up, battery mV, the PMU's gauge, the shown percentage,
+  // charging, USB, screen off, dim stage
+  static uint32_t lastBatLog = 0;
+  if (!lastBatLog || now - lastBatLog >= 60000) {
+    if (!lastBatLog) batLogAppend("# boot: epoch,up_s,mv,gauge,shown,chg,usb,off,dim");
+    lastBatLog = now ? now : 1;
+    char bl[80];
+    snprintf(bl, sizeof(bl), "%lu,%lu,%d,%d,%d,%d,%d,%d,%u", (unsigned long)rtcEpoch(), (unsigned long)(now / 1000),
+             batMillivolts(), batGaugePercent(), batPercent(), batCharging() ? 1 : 0, usbPresent() ? 1 : 0,
+             screenDark(powerCtx(now)) ? 1 : 0, dimStage);
+    batLogAppend(bl);
+  }
+#endif
+
   // Ritmo de dibujo (power.h): 10 fps con el bicho en uso, menos cuanto mas rato sin tocar,
   // 85 ms en juego/saco (margen seguro para que el redibujado no pise el envio DMA del frame
   // anterior: a 40-65 ms solapaba y causaba flashes negros).
@@ -1119,6 +1138,7 @@ PowerCtx powerCtx(uint32_t now) {
   c.charging = batCharging();
   c.batPct = batPercent();
   c.userDim = userDim;
+  c.autoOff = AUTO_SCREEN_OFF;
   return c;
 }
 
@@ -1148,6 +1168,21 @@ void updateBrightness(uint32_t now) {
   PowerCtx c = powerCtx(now);
   dimStage = dimStageFor(c.idleMs);
   uint8_t target = brightnessFor(c);
+#if AUTO_SCREEN_OFF
+  // Dark on battery: the panel sleeps as under the lock, once the last frame's DMA is done.
+  // Any wake (touch, knob, button, a visible event) goes through wakeUI() and brings it back.
+  bool dark = screenDark(c) && !c.screenOff;
+  if (dark && !panelAutoOff && now - lastRender >= 100) {
+    panel->setBrightness(0);
+    panelBrightness = 0;
+    panel->displayOff();
+    panelAutoOff = true;
+  } else if (!dark && panelAutoOff) {
+    panel->displayOn();
+    panelAutoOff = false;
+  }
+  if (panelAutoOff) return;
+#endif
   if (target != panelBrightness) {
     panelBrightness = target;
     displaySetBrightness(target);
@@ -1636,6 +1671,19 @@ void handleSerial() {
       if (e) Serial.printf("%lu kind=%u arg=%u\n", (unsigned long)e->when, e->kind, e->arg);
     }
     Serial.println("DONE");
+  } else if (line == "PMU?") {
+    char d[160];
+    batDescribe(d, sizeof(d));
+    Serial.println(d);
+    Serial.println("DONE");
+#if HAS_BATTERY_LOG
+  } else if (line == "BATLOG") {
+    batLogPrint();
+    Serial.println("DONE");
+  } else if (line == "BATLOG CLEAR") {
+    batLogClear();
+    Serial.println("DONE");
+#endif
   } else if (line == "STATS") {
     Serial.printf("spec=%d nv=%u com=%u fel=%u ene=%u lim=%u desc=%u sd=%d mon=%d bat=%d usb=%d rtc=%u\n",
                   pet.speciesId, pet.level(), pet.fullness, pet.joy, pet.energy,

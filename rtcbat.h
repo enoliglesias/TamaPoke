@@ -26,6 +26,10 @@ bool batShouldShutdown();          // descargada hasta el limite seguro (batcurv
 void batPowerOff();                // apagado fisico del PMU
 bool usbPresent();
 bool usbPresentNow();             // sin cache (una lectura I2C): para decidir si se puede dormir
+// Diagnostics: the PMU's own gauge (-1 without one), and a line with the
+// battery, the charger's state and its settings (raw AXP2101 codes).
+int batGaugePercent();
+void batDescribe(char *out, size_t cap);
 
 // boton PWR del AXP2101: pulsacion larga 4s = apagado fisico (RTC sigue vivo);
 // la pulsacion corta la captura el firmware (pantalla on/off)

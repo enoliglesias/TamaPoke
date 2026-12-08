@@ -674,3 +674,45 @@ size_t backupRead(uint8_t gen, char *out, size_t cap) {
   out[got] = 0;
   return got;
 }
+
+// ---------- the battery log ----------
+
+static const char BL_NEW[] = "/tamapoke/battery.csv", BL_OLD[] = "/tamapoke/battery-1.csv";
+static const size_t BL_MAX = 512 * 1024;
+
+bool batLogAppend(const char *line) {
+  if (!sdReady || !line) return false;
+  SpriteFS.mkdir(BK_DIR);
+  File f = SpriteFS.open(BL_NEW, FILE_APPEND);
+  if (!f) return false;
+  const size_t size = f.size();
+  f.close();
+  if (size > BL_MAX) {
+    SpriteFS.remove(BL_OLD);
+    SpriteFS.rename(BL_NEW, BL_OLD);
+  }
+  f = SpriteFS.open(BL_NEW, FILE_APPEND);
+  if (!f) return false;
+  const size_t len = strlen(line);
+  const bool ok = f.write((const uint8_t *)line, len) == len && f.write('\n') == 1;
+  f.close();
+  return ok;
+}
+
+void batLogPrint() {
+  for (const char *path : { BL_OLD, BL_NEW }) {
+    if (!sdReady) break;
+    File f = SpriteFS.open(path, FILE_READ);
+    if (!f) continue;
+    uint8_t buf[256];
+    size_t n;
+    while ((n = f.read(buf, sizeof(buf))) > 0) Serial.write(buf, n);
+    f.close();
+  }
+}
+
+void batLogClear() {
+  if (!sdReady) return;
+  SpriteFS.remove(BL_OLD);
+  SpriteFS.remove(BL_NEW);
+}

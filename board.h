@@ -238,6 +238,15 @@
 #define HAS_SD 1
 #define SD_SPI 0
 #define HAS_LOCK_CONTROLS 1  // BOOT mute + PWR triple-press lock, as on the 1.75C
+// Charging an 800 mAh cell: 400 mA (half its capacity), ending at 50 mA
+#define BAT_CHARGE_CUR XPOWERS_AXP2101_CHG_CUR_400MA
+#define BAT_CHARGE_ITERM XPOWERS_AXP2101_CHG_ITERM_50MA
+// The board never light-sleeps, so the loaded voltage sits ~0.1 V low and the LiPo curve
+// showed 9% with the PMU's gauge (and the recharge) at 58%: show the gauge on battery too
+#define BAT_PCT_FROM_GAUGE 1
+// Nor can it sleep with the screen dimmed: five minutes untouched on battery turn the panel
+// off and stop drawing (power.h), instead of a frame a second at the lowest brightness
+#define AUTO_SCREEN_OFF 1
 // Wi-Fi and BT go through an ESP32 co-processor over SDIO (esp_extconn), which the
 // Arduino WiFi/BLE libraries cannot drive (they expect esp_hosted). Time sync
 // falls back to the PCF85063 and the clock screen.
@@ -269,6 +278,8 @@
 #define HAS_DESK_CLOCK 1
 // Daily copies of the save on the SD card, restored from settings (sdmon.cpp)
 #define HAS_SAVE_BACKUP 1
+// A line a minute about the battery on the SD card, read back with BATLOG (sdmon.cpp)
+#define HAS_BATTERY_LOG 1
 // Wild encounters with short battles (battle.h) and the shield game (shield.h)
 #define HAS_ENCOUNTERS 1
 #define HAS_SHIELD_GAME 1
@@ -325,6 +336,15 @@
 #endif
 #ifndef HAS_SAVE_BACKUP
 #define HAS_SAVE_BACKUP 0
+#endif
+#ifndef HAS_BATTERY_LOG
+#define HAS_BATTERY_LOG 0
+#endif
+#ifndef BAT_PCT_FROM_GAUGE
+#define BAT_PCT_FROM_GAUGE 0
+#endif
+#ifndef AUTO_SCREEN_OFF
+#define AUTO_SCREEN_OFF 0
 #endif
 #ifndef HAS_ENCOUNTERS
 #define HAS_ENCOUNTERS 0

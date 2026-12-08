@@ -55,6 +55,8 @@ inline int ballBatPercentFromRaw(int raw) {
 // baje mientras dura la descarga (el pico de carga justo tras desenchufar, o un bache por carga, no lo
 // suben ni lo hacen bailar) y decide el apagado: la tension suavizada tiene que estar bajo el limite
 // durante BAT_CUTOFF_MS seguidos (y al menos BAT_CUTOFF_READS lecturas), no solo unas lecturas.
+// A board whose load never drops (the P4 cannot light-sleep) reads the voltage too low for the
+// curve, so it passes the PMU's own gauge instead and the curve only decides the shutdown.
 #define BAT_CUTOFF_MS 30000UL
 #define BAT_BOOT_GRACE_MS 30000UL  // tras arrancar no se apaga: la primera tension aun no dice nada
 
@@ -68,7 +70,8 @@ struct BatMonitor {
   // limite superior del porcentaje al empezar la descarga (el que mostraba el PMU)
   void seed(int p) { if (pct < 0 && p >= 0) pct = p; }
   // Una lectura en descarga (sin USB ni carga). Devuelve el porcentaje, -1 si no hubo lectura.
-  int sample(int mv, uint32_t now) {
+  // gauge: the PMU's percentage to show instead of the curve's, -1 to use the curve.
+  int sample(int mv, uint32_t now, int gauge = -1) {
     if (mv <= 0) { lowReads = 0; lowSince = 0; return -1; }
     smoothMv = smoothMv ? smoothMv + (mv - smoothMv) / 4 : mv;
     if (smoothMv < BAT_CUTOFF_MV) {
@@ -78,7 +81,7 @@ struct BatMonitor {
       lowReads = 0;
       lowSince = 0;
     }
-    int c = batPercentFromMv(smoothMv);
+    int c = gauge >= 0 ? (gauge > 100 ? 100 : gauge) : batPercentFromMv(smoothMv);
     if (pct < 0 || c < pct) pct = c;
     return pct;
   }

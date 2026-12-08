@@ -283,7 +283,7 @@ also works.
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
 | `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. |
 | `power.h` | Frame periods as macros (`FRAME_MS_ACTIVE`, `FRAME_MS_CALM`, `FRAME_MS_GAME`) with the old values as defaults; the P4 sets 33/50/33 ms. |
-| `sdmon.cpp` | Sprite cache and read-ahead (below), on when the board sets `SPRITE_CACHE_BYTES`. `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). |
+| `sdmon.cpp` | Sprite cache and read-ahead (below), on when the board sets `SPRITE_CACHE_BYTES`. `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). With `HAS_BATTERY_LOG` the sketch appends a line a minute to `/tamapoke/battery.csv` (epoch, uptime, battery mV, the AXP2101's own gauge, the shown percentage, charging, USB, screen off, dim stage), for the discharge on battery, when there is no serial; `BATLOG` prints it and `PMU?` the charger's settings. |
 | `tools/send_sd.py` | `--baud`: sends `BAUD` (retrying while the board boots, since opening the port resets it) and goes back to 115200 at the end. |
 | `nettime.cpp` / `bttime.cpp` | Behind `HAS_WIFI` / `HAS_BT`, with stubs that answer `ERR` to the serial commands. |
 | `trainingcapture.*` | Gated by `HAS_LOCK_CONTROLS`. |

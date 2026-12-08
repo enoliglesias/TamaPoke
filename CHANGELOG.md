@@ -53,12 +53,24 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   wrong date keeps the streak and does not age the pet. Laid out and tested on
   the P4 Knob; the other boards share the screen.
 
+- **Battery log (P4 Knob).** A line a minute on the SD card with the battery's
+  voltage, the PMU's own gauge, the percentage shown and the screen's state, to
+  see how it really discharges away from the computer. `BATLOG` prints it over
+  serial, and `PMU?` shows the charger's state and settings.
+
 ### Changed
 
 - **The battery gauge sits on a dark chip.** The green icon and percentage
   while charging were hard to read against the sky; the gauge now has a dark
   rounded background with a light rim, white text on battery and the same
   orange and red when it runs low.
+
+- **The screen turns off after 5 minutes on battery (P4 Knob).** It used to
+  stay at brightness 8 drawing a frame a second, and as the board cannot
+  light-sleep it drained about 40 % of the 800 mAh cell an hour doing nothing.
+  Now the panel sleeps and nothing is drawn until a touch, the knob or a button
+  wakes it; with USB, while charging or in a game it still only dims
+  (`AUTO_SCREEN_OFF` in `board.h`, `screenDark()` in `power.h`).
 
 - **Fruit instead of three look-alike berries.** The red, blue and green berries
   are now cherries, a banana and a slice of watermelon, each with its own
@@ -68,6 +80,20 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   the banana, green the watermelon), so saves keep it.
 
 ### Fixed
+
+- **The battery never charged full (P4 Knob).** The PMU kept its defaults: a
+  200 mA charge that ended once the current fell under 125 mA, well short of
+  full for the board's 800 mAh cell, while its gauge already showed 100 %. It
+  now charges at 400 mA and ends at 50 mA (`BAT_CHARGE_CUR`, `BAT_CHARGE_ITERM`
+  in `board.h`).
+
+- **The battery percentage fell far too fast on battery (P4 Knob).** Off USB it
+  came from a LiPo voltage curve, but the board never sleeps, so the voltage
+  under load sat about 0.1 V low: right after unplugging it showed 83 %, and an
+  hour later 9 % while the PMU's gauge (and the recharge that followed) said
+  58 %. The P4 now shows the PMU's gauge on battery too; it still only goes down
+  while discharging, and the voltage still decides the low-battery shutdown
+  (`BAT_PCT_FROM_GAUGE` in `board.h`).
 
 - **Battle health bars jumped back up on every act (P4 Knob).** A bar slid down
   from its last value whenever either fighter acted, so after the first blow

@@ -11,6 +11,34 @@ static PowerCtx ctx(uint32_t idle) {
   return c;
 }
 
+TEST(power, auto_off_darkens_only_on_battery_after_the_last_dim) {
+  PowerCtx c = ctx(400000);
+  CHECK(!screenDark(c));                        // without the board's opt-in: dim as always
+  CHECK_EQ((int)brightnessFor(c), 8);
+  c.autoOff = true;
+  CHECK(screenDark(c));
+  CHECK_EQ((int)brightnessFor(c), 0);
+  CHECK_EQ((int)frameIntervalMs(c), 0);
+  CHECK_EQ((int)idleDelayMs(c), 20);
+  c.idleMs = 300000;                            // still the low dim
+  CHECK(!screenDark(c));
+  c.idleMs = 400000;
+  c.usb = true;                                 // plugged in: it only dims
+  CHECK(!screenDark(c));
+  CHECK_EQ((int)brightnessFor(c), 8);
+  c.usb = false;
+  c.charging = true;
+  CHECK(!screenDark(c));
+  c.charging = false;
+  c.gameOpen = true;                            // a game keeps drawing
+  CHECK(!screenDark(c));
+  CHECK_EQ((int)frameIntervalMs(c), 85);
+  c.gameOpen = false;
+  c.idleMs = 0;                                 // a touch wakes it
+  CHECK(!screenDark(c));
+  CHECK_EQ((int)brightnessFor(c), 145);
+}
+
 TEST(power, idleSince_no_desborda_si_el_toque_es_posterior_al_reloj_leido) {
   CHECK_EQ((int)idleSince(1000, 400), 600);
   CHECK_EQ((int)idleSince(1000, 1000), 0);

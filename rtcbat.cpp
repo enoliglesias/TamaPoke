@@ -106,8 +106,17 @@ bool batBegin() {
   pmuOk = pmu.begin(Wire, AXP2101_SLAVE_ADDRESS, IIC_SDA, IIC_SCL);
   if (!pmuOk) { Serial.println("AXP2101 no detectado"); return false; }
   pmu.enableBattVoltageMeasure();
+  pmu.enableSystemVoltageMeasure();  // for batDescribe()
+  pmu.enableVbusVoltageMeasure();
   pmu.enableBattDetection();  // como el ejemplo de Waveshare: si queda apagada, isBatteryConnect() es falso y no hay icono
   pmu.setSysPowerDownVoltage(BAT_HW_CUTOFF_MV);  // respaldo: el PMU corta solo si el firmware no llega a tiempo
+#ifdef BAT_CHARGE_CUR
+  // The AXP2101's defaults (200 mA, ending at 125 mA) stop a bigger cell well
+  // short of full; the board sets its own for the cell it carries.
+  pmu.setChargerConstantCurr(BAT_CHARGE_CUR);
+  pmu.setChargerTerminationCurr(BAT_CHARGE_ITERM);
+  pmu.enableChargerTerminationLimit();
+#endif
   return true;
 }
 
@@ -152,14 +161,19 @@ static void refreshPower() {
   cachedCharging = pmu.isCharging();
   cachedUsb = pmu.isVbusIn();
   // En descarga el porcentaje sale de la curva de una celda LiPo (batcurve.h); con USB o cargando
-  // la tension sube por la carga y no vale, y se usa la del PMU.
+  // la tension sube por la carga y no vale, y se usa la del PMU. BAT_PCT_FROM_GAUGE boards show
+  // the PMU's gauge on battery too (board.h).
   bool discharging = conn && !cachedUsb && !cachedCharging;
   if (discharging != monDischarging) {
     mon.reset();
     mon.seed(cachedPct);  // al desenchufar el porcentaje no sube (la tension sigue inflada por la carga)
     monDischarging = discharging;
   }
+#if BAT_PCT_FROM_GAUGE
+  if (discharging) cachedPct = mon.sample((int)pmu.getBattVoltage(), now, pmu.getBatteryPercent());
+#else
   if (discharging) cachedPct = mon.sample((int)pmu.getBattVoltage(), now);
+#endif
   else cachedPct = conn ? pmu.getBatteryPercent() : -1;
   if (cachedPct < 0 && conn) cachedPct = pmu.getBatteryPercent();  // sin lectura de tension
 }
@@ -174,6 +188,21 @@ void batPowerOff() {
 int batMillivolts() { return pmuOk ? (int)pmu.getBattVoltage() : 0; }
 bool usbPresent() { refreshPower(); return cachedUsb; }
 bool usbPresentNow() { return pmuOk ? pmu.isVbusIn() : true; }
+int batGaugePercent() { return pmuOk ? pmu.getBatteryPercent() : -1; }
+void batDescribe(char *out, size_t cap) {
+  if (!pmuOk) {
+    snprintf(out, cap, "no PMU");
+    return;
+  }
+  // state: 0 trickle, 1 pre, 2 constant current, 3 constant voltage, 4 done, 5 off;
+  // cc, cv and iterm: the charge current, target voltage and end current codes
+  // and ilim the USB input limit
+  snprintf(out, cap, "vbat=%u vsys=%u vbus=%u gauge=%d shown=%d chg=%d state=%d usb=%d cc=%u cv=%u iterm=%u%s ilim=%u",
+           pmu.getBattVoltage(), pmu.getSystemVoltage(), pmu.getVbusVoltage(), pmu.getBatteryPercent(),
+           cachedPct, pmu.isCharging() ? 1 : 0, (int)pmu.getChargerStatus(), pmu.isVbusIn() ? 1 : 0,
+           pmu.getChargerConstantCurr(), pmu.getChargeTargetVoltage(), (unsigned)pmu.getChargerTerminationCurr(),
+           pmu.isChargerTerminationLimit() ? "" : "(off)", pmu.getVbusCurrentLimit());
+}
 
 void pwrSetup() {
 #if HAS_LOCK_CONTROLS
@@ -253,6 +282,8 @@ bool batShouldShutdown() { return false; }
 void batPowerOff() {}
 bool usbPresent() { return true; }
 bool usbPresentNow() { return true; }
+int batGaugePercent() { return -1; }
+void batDescribe(char *out, size_t cap) { snprintf(out, cap, "no PMU"); }
 void pwrSetup() {}
 bool pwrShortPressed() { return false; }
 #else
@@ -268,6 +299,8 @@ bool batShouldShutdown() { return false; }
 void batPowerOff() {}
 bool usbPresent() { return true; }
 bool usbPresentNow() { return true; }
+int batGaugePercent() { return -1; }
+void batDescribe(char *out, size_t cap) { snprintf(out, cap, "no PMU"); }
 void pwrSetup() {}
 bool pwrShortPressed() { return false; }
 #endif

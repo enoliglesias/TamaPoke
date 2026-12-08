@@ -71,6 +71,21 @@ TEST(batcurve, el_porcentaje_solo_baja_en_descarga) {
   CHECK_EQ(m.sample(3840, 7000) <= a, true);
 }
 
+TEST(batcurve, with_a_gauge_it_shows_the_gauge_and_only_goes_down) {
+  BatMonitor m;
+  m.seed(100);
+  CHECK_EQ(m.sample(4000, 1000, 98), 98);   // the loaded voltage alone would say ~77
+  CHECK_EQ(m.sample(3690, 3000, 58), 58);   // and ~10 here
+  CHECK_EQ(m.sample(3700, 5000, 59), 58);   // a gauge bounce does not raise it
+  CHECK_EQ(m.sample(3700, 7000, 140), 58);  // nor a bad reading
+}
+
+TEST(batcurve, with_a_gauge_the_voltage_still_decides_the_shutdown) {
+  BatMonitor m;
+  for (uint32_t t = 100000; t <= 140000; t += 2000) m.sample(3250, t, 12);
+  CHECK(m.shutdownNeeded(140000));
+}
+
 TEST(batcurve, sin_semilla_arranca_en_la_curva) {
   BatMonitor m;
   CHECK_EQ(m.sample(3840, 1000), 50);
