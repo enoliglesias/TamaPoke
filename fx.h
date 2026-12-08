@@ -14,6 +14,7 @@ enum FxBurst : uint8_t {
   FX_HATCH,         // the shell flying apart, with sparkles
   FX_EVOLVE_GATHER, // motes drawn in towards (x, y); call it again while it lasts
   FX_EVOLVE_BURST,  // the sparkle burst that reveals the new form
+  FX_SLEEP_Z,       // one Z floating up from a sleeping pet; call it again for a stream
 };
 
 #if HAS_PARTICLES

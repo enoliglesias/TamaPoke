@@ -290,6 +290,7 @@ also works.
 | `knob.h` / `knob.cpp` | **New.** Knob decoder: an interrupt per edge and a task that counts a detent once its switch has held low for 2 ms (Waveshare's `knob_service.c`). The loop takes the steps with `knobTakeSteps()`. |
 | `haptic.h` / `haptic.cpp` | **New.** Vibration patterns on an `esp_timer`, levels 0-3 saved as `vib`, and the system-timer guard (below). Empty inline versions when `HAS_HAPTIC` is 0. |
 | `fx.h` / `fx.cpp` | **New.** Particles at the pet's key moments (below). Empty inline versions when `HAS_PARTICLES` is 0. |
+| `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
 | `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
 | `.github/workflows/ci.yml` | `firmware-p4` job: the P4 build on core 3.3.12, separate from the S3 builds pinned to 3.3.10. |
@@ -335,8 +336,39 @@ twinkle, pixel hearts and spinning shell shards. `fxEvents()` in the sketch send
 them out: a stream of hearts while the pet likes something (instead of the fixed
 heart), shards on each tap on the egg and a burst at the hatch, and through an
 evolution sparkles drawn in towards the pet that burst out with the new form.
-Streams only run on the main screen. The serial command `FX <n>` plays one over
-the scene without touching the pet (0 hearts, 1 egg crack, 2 hatch, 3 evolution).
+While the pet sleeps, Zs float up from it and fade into the sky (in place of the
+fixed "Zz" in the corner, which the moon used to cover). Streams only run on the
+main screen. The serial command `FX <n>` plays one over the scene without
+touching the pet (0 hearts, 1 egg crack, 2 hatch, 3 evolution).
+
+## Sky
+
+With `HAS_SKY_DETAIL` the scene's sky follows the clock minute by minute instead
+of switching between four fixed skies: night until 5:00, a pink dawn around 7:00,
+day from 8:30, sunset at 18:30 and night again from 21:30, with the ground lit to
+match. The sun crosses from 6:00 to 20:00 and the moon from 20:00 to 6:00 on a
+low arc that keeps under the name and the status line (the old moon sat on the
+level number). The moon shows its real phase for the board's date, with
+earthshine on its dark side. About fifty stars twinkle and fade in at dusk, and a
+shooting star crosses clear nights every 15 to 45 seconds. While the pet sleeps in
+the daytime the sky is that of late evening, as the old night sky was.
+
+The weather changes every four hours, the same for a given date and slot. Each
+biome has its own odds: the beach is mostly clear, the forest wetter, the volcano
+never wet (its cloud is ash) and the snowfield snows half the time. Rain or snow
+depends on the biome and the month: the mountain snows from November to March,
+the meadow and the forest about half the time in winter. Cloud greys the sky and
+hides the sun or the moon. Rain falls behind the pet with splashes and puddles and
+darkens the ground, snow settles over an hour and a half, and storms flash
+lightning every 6 to 18 seconds. Each change of weather builds up and dies down
+over 20 minutes. The sea catches the sun's or the moon's light, and the volcano's
+embers glow brighter at night.
+
+All of it costs about a millisecond a frame: 13 ms on average to draw the main
+screen, 17 ms at worst in a storm. `SKY <h>[:<mm>] [<weather>] [<moon phase>]`
+over serial fixes the time, the weather (0 clear, 1 cloudy, 2 rain, 3 snow,
+4 storm) and the moon for tests and screenshots, `SKY` alone goes back to the
+clock and `SKY?` prints what is shown.
 
 ## What is not supported yet
 

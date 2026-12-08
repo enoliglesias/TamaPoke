@@ -30,6 +30,7 @@ python3 test/test_tools.py    # solo las herramientas de tools/
 | `test_bootbutton.cpp` | 1.75C BOOT button: debounce, single/double/long press timing and edge cases |
 | `test_trainingtouch.cpp` | 1.75C strength training: tap target, hold-to-exit button, CST9217 report decoding |
 | `test_clockzone.cpp` | timezone: unset = old UTC pass-through, NVS setting and restart, bad strings, phone CTS offset applied once, local midnight, no double-counted ageing on resync |
+| `test_skymath.cpp` | P4 Knob sky: colours through the day without jumps, sun by day and moon by night on their arc, moon phase on known dates, weather odds per biome and season, its build-up and die-down |
 | `test_btpolicy.cpp` | Bluetooth time rules: new bonds only in the pairing window, time only over an encrypted bonded link, unbonded pairing outside the window is dropped |
 | `test_tools.py` | los scripts de `tools/` compilan, los datos de la Pokedex son coherentes y `dex.h` sigue coincidiendo con lo que genera `tools/gen_dex.py` |
 

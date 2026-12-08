@@ -59,6 +59,7 @@
 #include "knob.h"
 #include "haptic.h"
 #include "fx.h"
+#include "sky.h"
 #include <Preferences.h>
 
 // Types used in function signatures go here: the Arduino builder inserts its
@@ -1074,6 +1075,11 @@ void fxEvents(uint32_t now) {
       nextEmit = now + 320;
     }
   }
+  static uint32_t nextZ = 0;
+  if (onScene && !egg && pet.sleeping && (int32_t)(now - nextZ) >= 0) {
+    fxBurst(FX_SLEEP_Z, (int)beh.x + 30, PET_GROUND - 92, now);
+    nextZ = now + 1200;
+  }
 #else
   (void)now;
 #endif
@@ -1175,6 +1181,12 @@ void handleSerial() {
   }
   if (btSerialCommand(line)) return;
   if (uiSerialCommand(line)) return;
+#if HAS_SKY_DETAIL
+  if (skySerialCommand(line)) {
+    wakeUI();
+    return;
+  }
+#endif
 
   if (line == "HATCH") {
     pet.eggTap(); pet.eggTap(); pet.eggTap();
@@ -1774,6 +1786,9 @@ uint16_t lerp565(uint16_t a, uint16_t b, int i, int n) {
 
 // hora del dia 0-23 (de la hora real cacheada cada 30s; 13 si no hay reloj)
 int sceneHour() {
+#if HAS_SKY_DETAIL
+  if (skyForcedMinute() >= 0) return skyForcedMinute() / 60;  // SKY over serial
+#endif
   uint32_t e = pet.lastSeenEpoch;
   struct tm local = {};
   return clockLocalTime(e, local) ? local.tm_hour : 13;  // hora local (sin zona: la de siempre)
@@ -1800,6 +1815,9 @@ void drawClouds(uint32_t now, uint16_t col) {
 }
 
 void drawScene(uint8_t biome, uint32_t now, bool night) {
+#if HAS_SKY_DETAIL
+  const SkyFrame sky = skyDrawBack(biome, now, night, pet.lastSeenEpoch, HORIZON);
+#else
   int h = sceneHour();
   uint16_t top, bot;
   if (night)            { top = C565(0x0c, 0x12, 0x24); bot = C565(0x1e, 0x26, 0x46); }
@@ -1822,16 +1840,29 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
   } else {
     gfx->fillCircle(CX, HORIZON - 6, 34, C565(0xff, 0xf1, 0xc8));  // sol poniente
   }
+#endif
 
   // mar de la playa: una franja de agua sobre la arena
   uint16_t soil = BIOME_SOIL[biome < 6 ? biome : 0];
+#if HAS_SKY_DETAIL
+  soil = skyGround(sky, soil);
+#else
   if (night) soil = lerp565(soil, C565(0x16, 0x1c, 0x30), 9, 16);
+#endif
   if (biome == 1) {
+#if HAS_SKY_DETAIL
+    const uint16_t sea = skyTint(sky, C565(0x4f, 0x96, 0xc4)), fc = skyTint(sky, C565(0xbf, 0xe6, 0xf5));
+    gfx->fillRect(0, HORIZON - 26, LCD_WIDTH, 26, sea);
+    skyDrawGlint(sky, now, HORIZON - 26, HORIZON);
+#else
     uint16_t sea = night ? C565(0x1c, 0x34, 0x52) : C565(0x4f, 0x96, 0xc4);
     gfx->fillRect(0, HORIZON - 26, LCD_WIDTH, 26, sea);
+#endif
     for (int i = 0; i < 3; i++) {
       int wy = HORIZON - 22 + i * 7;
+#if !HAS_SKY_DETAIL
       uint16_t fc = night ? C565(0x3a, 0x58, 0x78) : C565(0xbf, 0xe6, 0xf5);
+#endif
       gfx->fillRect(60 + ((now / 60 + i * 30) % 60), wy, 26, 2, fc);
       gfx->fillRect(300 - ((now / 60 + i * 20) % 60), wy, 26, 2, fc);
     }
@@ -1852,23 +1883,36 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
   } else if (biome == 3) {  // volcan: rocas y brasas
     gfx->fillTriangle(70, HORIZON, 40, HORIZON + 30, 100, HORIZON + 30, dk);
     gfx->fillTriangle(400, HORIZON + 4, 372, HORIZON + 30, 430, HORIZON + 30, dk);
+#if HAS_SKY_DETAIL
+    // embers that glow brighter in the dark and flicker
+    for (int e = 0; e < 4; e++) {
+      const int k = 9 + (int)(4 * sinf(now * 0.004f + e * 2.1f)) + (night ? 3 : 0);
+      gfx->fillRect(120 + e * 70, HORIZON + 8 + (e % 2) * 6, 4, 4, lerp565(soil, C565(0xff, 0x9b, 0x3a), k, 16));
+    }
+#else
     if (!night)
       for (int e = 0; e < 4; e++)
         gfx->fillRect(120 + e * 70, HORIZON + 8 + (e % 2) * 6, 4, 4, C565(0xff, 0x9b, 0x3a));
+#endif
   } else if (biome == 4) {  // montana: cumbres al fondo
     gfx->fillTriangle(140, HORIZON - 50, 60, HORIZON, 220, HORIZON, dk);
     gfx->fillTriangle(330, HORIZON - 38, 250, HORIZON, 410, HORIZON, dk);
+#if !HAS_SKY_DETAIL  // with the sky's weather, the snowfield gets its snow from there
   } else if (biome == 5 && !night) {  // nieve: copos cayendo
     for (int f = 0; f < 10; f++) {
       int fx = (f * 53 + now / 40) % LCD_WIDTH;
       int fy = (f * 90 + now / 18) % HORIZON;
       gfx->fillRect(fx, fy, 3, 3, UI_WHITE);
     }
+#endif
   } else if (biome == 0) {  // pradera: matas de hierba
     for (int gx : { 80, 175, 300, 395 })
       for (int b = -1; b <= 1; b++)
         gfx->fillRect(gx + b * 5, HORIZON + 6, 2, 8 + (b == 0 ? 4 : 0), dk);
   }
+#if HAS_SKY_DETAIL
+  skyDrawWeather(sky, now, HORIZON, PET_GROUND);
+#endif
 }
 
 // primera partida: elige inicial entre Bulbasaur / Charmander / Squirtle
@@ -2188,12 +2232,14 @@ bool render() {
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
   }
 
+#if !HAS_PARTICLES  // with particles, fxEvents() floats Zs up from the pet instead
   if (pet.sleeping) {
     gfx->setTextColor(UI_INK_NIGHT);
     setSize(3);
     setCur(320 + UI_DX, 130);
     printT("Zz");
   }
+#endif
 
   // selector de comida
   if (feedMenuUntil) {

@@ -3,10 +3,11 @@
 #if HAS_PARTICLES
 #include <Arduino.h>
 #include "Arduino_GFX_Library.h"
+#include "sky.h"
 
 extern Arduino_Canvas *gfx;
 
-enum PartKind : uint8_t { PK_SPARK, PK_HEART, PK_CHIP, PK_MOTE };
+enum PartKind : uint8_t { PK_SPARK, PK_HEART, PK_CHIP, PK_MOTE, PK_Z };
 
 struct Particle {
   bool live = false;
@@ -112,6 +113,14 @@ void fxBurst(FxBurst kind, int16_t x, int16_t y, uint32_t now) {
     case FX_EVOLVE_BURST:
       sparkBurst(x, y, now, 40, 160, 460, 1100);
       break;
+    case FX_SLEEP_Z: {
+      Particle *p = spawn(PK_Z, x, y, now, 2600);
+      if (!p) return;
+      p->vy = -24;
+      p->vx = 9;
+      p->color = 0xCEBE;  // (200, 212, 240)
+      break;
+    }
   }
 }
 
@@ -124,6 +133,14 @@ static void pixelHeart(int cx, int cy, int scale, uint16_t color) {
     for (int c = 0; c < 7; c++)
       if (kHeart[r] & (0x40 >> c)) gfx->fillRect(cx + (c - 3) * scale, cy + (r - 3) * scale, scale, scale, color);
   gfx->fillRect(cx - 2 * scale, cy - 2 * scale, scale, scale, kWhite);  // the shine
+}
+
+static const uint8_t kZ[5] = {0x1F, 0x02, 0x04, 0x08, 0x1F};  // 5 wide, MSB at the left
+
+static void pixelZ(int cx, int cy, int scale, uint16_t color) {
+  for (int r = 0; r < 5; r++)
+    for (int c = 0; c < 5; c++)
+      if (kZ[r] & (0x10 >> c)) gfx->fillRect(cx + (c - 2) * scale, cy + (r - 2) * scale, scale, scale, color);
 }
 
 static void star(int x, int y, int arm, uint16_t color) {
@@ -146,6 +163,22 @@ static void drawOne(const Particle &p, float age /* 0..1 */, uint32_t now) {
     case PK_HEART:
       if (age < 0.9f) pixelHeart(x + (int)(10 * sinf(now * 0.006f + p.phase)), y, p.size + 1, p.color);  // sways
       break;
+    case PK_Z: {  // grows as it rises, and fades into the sky behind it at the end
+      uint16_t c = p.color;
+#if HAS_SKY_DETAIL
+      if (age > 0.6f) {
+        const int k = (int)((age - 0.6f) / 0.4f * 8);
+        const uint16_t bg = skyBackdrop(y);
+        const int r = ((c >> 11) * (8 - k) + (bg >> 11) * k) / 8, g = (((c >> 5) & 63) * (8 - k) + ((bg >> 5) & 63) * k) / 8,
+                  b = ((c & 31) * (8 - k) + (bg & 31) * k) / 8;
+        c = (uint16_t)(r << 11 | g << 5 | b);
+      }
+#else
+      if (age > 0.85f) break;
+#endif
+      pixelZ(x + (int)(6 * sinf(now * 0.004f + p.phase)), y, 2 + (int)(age * 2.5f), c);
+      break;
+    }
     case PK_CHIP: {
       if (age > 0.75f && ((now / 60) % 2)) break;  // blinks out at the end
       const float a = now * 0.012f + p.phase, s = p.size;
