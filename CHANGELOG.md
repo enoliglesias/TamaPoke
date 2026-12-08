@@ -55,6 +55,12 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Fixed
 
+- **Battle health bars jumped back up on every act (P4 Knob).** A bar slid down
+  from its last value whenever either fighter acted, so after the first blow
+  both bars flicked back and slid again on each act. Each bar now slides only
+  after a blow to its own fighter. The line under the fighters also says who
+  strikes or guards as each act starts, and each act lasts a little longer.
+
 - **Each Bluetooth session left some free heap unreturned until the next reboot**
   (about 2 KB, reported on the 1.24 merge of #36). One cause found: the time
   service was created with the Arduino `BLEServer::createService()` and

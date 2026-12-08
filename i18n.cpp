@@ -58,7 +58,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u BLOQUEOS", "DEFENSA +%u", "Gira el escudo!", "ENTRENAR",
     "LUCHAR", "Golpe cr\241tico!", "Racha: %u", "%s quiere luchar!",
     "CARRERA", "BAYAS", "Gira la rueda!", "Toca: saltar", "YA!", "VUELTA %u/%u", "Sin aliento!",
-    "Gana %s...", "%u.%u s", "MEJOR %u.%u s", "No toques a %s!", "Coge las bayas!", "VELOCIDAD +%u",
+    "Gana %s...", "%u.%u s", "MEJOR %u.%u s", "No toques a %s!", "Coge las bayas!", "VELOCIDAD +%u", "%s ataca",
   },
   // ---------------- EN ----------------
   {
@@ -109,7 +109,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u BLOCKS", "DEF +%u", "Turn the shield!", "TRAIN",
     "FIGHT", "Critical hit!", "Streak: %u", "%s wants to fight!",
     "RACE", "BERRIES", "Spin the knob!", "Tap: jump", "GO!", "LAP %u/%u", "Out of breath!",
-    "%s wins...", "%u.%u s", "BEST %u.%u s", "Don't hit %s!", "Catch the berries!", "SPEED +%u",
+    "%s wins...", "%u.%u s", "BEST %u.%u s", "Don't hit %s!", "Catch the berries!", "SPEED +%u", "%s attacks",
   },
   // ---------------- FR ----------------
   {
@@ -161,7 +161,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u BLOCAGES", "DEF +%u", "Tourne le bouclier!", "ENTRAINER",
     "COMBAT", "Coup critique!", "S\202rie: %u", "%s veut se battre!",
     "COURSE", "BAIES", "Tourne la molette!", "Touche: sauter", "PARTEZ!", "TOUR %u/%u", "Essouffl\202!",
-    "%s gagne...", "%u.%u s", "MEILLEUR %u.%u s", "Ne touche pas %s!", "Attrape les baies!", "VITESSE +%u",
+    "%s gagne...", "%u.%u s", "MEILLEUR %u.%u s", "Ne touche pas %s!", "Attrape les baies!", "VITESSE +%u", "%s attaque",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -218,7 +218,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u BLOCKS", "VER +%u", "Dreh den Schild!", "TRAINIEREN",
     "KAMPF", "Volltreffer!", "Serie: %u", "%s will k\204mpfen!",
     "RENNEN", "BEEREN", "Dreh am Knopf!", "Tippen: springen", "LOS!", "RUNDE %u/%u", "Ersch\224pft!",
-    "%s gewinnt...", "%u.%u s", "BESTZEIT %u.%u s", "Nicht %s treffen!", "Fang die Beeren!", "TEMPO +%u",
+    "%s gewinnt...", "%u.%u s", "BESTZEIT %u.%u s", "Nicht %s treffen!", "Fang die Beeren!", "TEMPO +%u", "%s greift an",
   },
   // ---------------- IT ----------------
   {
@@ -270,7 +270,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u PARATE", "DIF +%u", "Gira lo scudo!", "ALLENA",
     "LOTTA", "Colpo critico!", "Serie: %u", "%s vuole lottare!",
     "CORSA", "BACCHE", "Gira la manopola!", "Tocca: salta", "VIA!", "GIRO %u/%u", "Senza fiato!",
-    "Vince %s...", "%u.%u s", "MIGLIORE %u.%u s", "Non toccare %s!", "Prendi le bacche!", "VELOCITA +%u",
+    "Vince %s...", "%u.%u s", "MIGLIORE %u.%u s", "Non toccare %s!", "Prendi le bacche!", "VELOCITA +%u", "%s attacca",
   },
   // ---------------- PT ----------------
   {
@@ -322,7 +322,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u DEFESAS", "DEF +%u", "Gire o escudo!", "TREINAR",
     "LUTAR", "Golpe cr\241tico!", "Sequ\210ncia: %u", "%s quer lutar!",
     "CORRIDA", "BAGAS", "Gira o seletor!", "Toca: saltar", "J\240!", "VOLTA %u/%u", "Sem f\223lego!",
-    "%s vence...", "%u.%u s", "MELHOR %u.%u s", "Evita o %s!", "Apanha as bagas!", "VELOCIDADE +%u",
+    "%s vence...", "%u.%u s", "MELHOR %u.%u s", "Evita o %s!", "Apanha as bagas!", "VELOCIDADE +%u", "%s ataca",
   },
   // ---------------- JA ----------------
   {
@@ -393,7 +393,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u ブロック", "ぼうぎょ +%u", "たてをまわせ！", "トレーニング",
     "バトル", "きゅうしょにあたった！", "%uれんしょう", "%sがしょうぶをしかけてきた！",
     "かけっこ", "きのみ", "ノブをまわせ！", "タッチ: ジャンプ", "よーい ドン！", "%u/%u しゅうめ", "いきぎれ！",
-    "%sのかち...", "%u.%u びょう", "ベスト %u.%u びょう", "%sにさわるな！", "きのみをキャッチ！", "すばやさ +%u",
+    "%sのかち...", "%u.%u びょう", "ベスト %u.%u びょう", "%sにさわるな！", "きのみをキャッチ！", "すばやさ +%u", "%sのこうげき！",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -445,7 +445,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u 막기", "방어 +%u", "방패를 돌려요!", "훈련",
     "배틀", "급소에 맞았다!", "%u연승", "%s이(가) 승부를 걸어왔다!",
     "달리기", "열매", "노브를 돌려요!", "터치: 점프", "출발!", "%u/%u 바퀴", "숨이 차요!",
-    "%s 승리...", "%u.%u초", "최고 %u.%u초", "%s는 건드리지 마요!", "열매를 받아요!", "스피드 +%u",
+    "%s 승리...", "%u.%u초", "최고 %u.%u초", "%s는 건드리지 마요!", "열매를 받아요!", "스피드 +%u", "%s의 공격!",
   },
   // ---------------- NL ----------------
   {
@@ -497,7 +497,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%u BLOKKEN", "DEF +%u", "Draai het schild!", "TRAINEN",
     "VECHT", "Voltreffer!", "Reeks: %u", "%s wil vechten!",
     "RACE", "BESSEN", "Draai aan de knop!", "Tik: springen", "START!", "RONDE %u/%u", "Buiten adem!",
-    "%s wint...", "%u.%u s", "BESTE %u.%u s", "Raak %s niet!", "Vang de bessen!", "SNELHEID +%u",
+    "%s wint...", "%u.%u s", "BESTE %u.%u s", "Raak %s niet!", "Vang de bessen!", "SNELHEID +%u", "%s valt aan",
   },
 };
 

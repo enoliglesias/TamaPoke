@@ -88,6 +88,8 @@ enum StrId : uint8_t {
   // the game menu and its minigames (HAS_GAME_MENU)
   S_GM_RACE, S_GM_BERRY, S_RACE_SPIN, S_RACE_JUMP, S_RACE_GO, S_LAP_FMT, S_RACE_TIRED,
   S_RACE_LOST_FMT, S_TIME_FMT, S_BEST_TIME_FMT, S_MOLE_HINT_FMT, S_CATCH_HINT, S_SPE_GAIN_FMT,
+  // battle narration (HAS_ENCOUNTERS)
+  S_BT_ATTACKS_FMT,
   STR_COUNT
 };
 

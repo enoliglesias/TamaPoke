@@ -220,6 +220,7 @@ class TestBuffersDeTexto(unittest.TestCase):
         'S_RACE_LOST_FMT': ('nombre',),
         'S_MOLE_HINT_FMT': ('nombre',),
         'S_BT_GUARDS_FMT': ('nombre_o_apodo',),
+        'S_BT_ATTACKS_FMT': ('nombre_o_apodo',),
     }
     CIFRAS = {'u': 5, 'd': 5, 'lu': 10}
     ESPEC = re.compile(r'%0?\d*(lu|u|d|s)')

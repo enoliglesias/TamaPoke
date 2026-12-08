@@ -81,6 +81,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_BEST_TIME_FMT,   "%u,%u" },
   { S_MOLE_HINT_FMT,   "%s" },
   { S_SPE_GAIN_FMT,    "%u" },
+  { S_BT_ATTACKS_FMT,  "%s" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

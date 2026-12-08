@@ -309,6 +309,7 @@ struct {
   bool meGuard = false, foeGuard = false;           // this turn
   bool meCharged = false, foeCharged = false;       // guarded last turn: the next blow is stronger
   uint16_t meFrom = 0, foeFrom = 0;                 // hp before the last blow, for the bar to slide
+  uint32_t meHitAt = 0, foeHitAt = 0;               // and when it landed
   uint16_t lastDmg = 0;
   uint8_t lastQuarters = 4;
   int8_t result = 0;            // 1 won, -1 lost, 2 got away
@@ -3536,7 +3537,8 @@ void renderShield() {
 #define BT_PET_GROUND 318
 #define BT_BTN_Y 352
 #define BT_BTN_H 44
-#define BT_ACT_MS 1000
+#define BT_ACT_MS 1300    // an act: the lunge, the blow halfway (450 ms), the bar sliding, a pause
+#define BT_SLIDE_MS 500   // a health bar sliding down after a blow
 
 static bool sceneLooked() {
   return !screenOff && dimStage == DIM_AWAKE && !pet.awaitingStarter() && !galleryOpen && !gameOpen && !sackOpen &&
@@ -3657,6 +3659,7 @@ void battleStart(uint32_t now) {
   bt.meGuard = bt.foeGuard = bt.meCharged = bt.foeCharged = false;
   bt.meFrom = bt.me.hp;
   bt.foeFrom = bt.foe.hp;
+  bt.meHitAt = bt.foeHitAt = 0;
   bt.result = 0;
   bt.spar = bt.lastCrit = false;
   bt.hits = bt.guards = bt.firsts = bt.gain = 0;
@@ -3692,6 +3695,12 @@ static void battleFinish(int8_t result, uint32_t now) {
   hapticPlay(result > 0 ? HFX_HEART : HFX_TAP);
 }
 
+// The line under the fighters as an act starts: who strikes, or who guards.
+static void btActLine() {
+  const BattleAct &a = bt.acts[bt.cur];
+  snprintf(btLine, sizeof(btLine), T(a.guard ? S_BT_GUARDS_FMT : S_BT_ATTACKS_FMT), fighterName(a.byPet));
+}
+
 // The player picks a move: the guards go first, then the blows, the quicker
 // fighter before the other.
 static void battleChoose(uint8_t move, uint32_t now) {
@@ -3714,10 +3723,11 @@ static void battleChoose(uint8_t move, uint32_t now) {
   bt.t0 = now;
   bt.hitDone = false;
   bt.lastDmg = 0;
-  btLine[0] = 0;
+  btActLine();
 }
 
-// Runs the act on show: a guard is a word and a shimmer; a blow lands halfway.
+// Runs the act on show: a guard is a shimmer; a blow lands halfway, and a
+// critical or type-effective one says so.
 static void stepBattle(uint32_t now) {
   if (bt.phase == BP_INTRO && now - bt.t0 > 1400) {
     bt.phase = BP_CHOOSE;
@@ -3737,14 +3747,13 @@ static void stepBattle(uint32_t now) {
   const uint32_t t = now - bt.t0;
   if (t >= 450 && !bt.hitDone) {
     bt.hitDone = true;
-    if (a.guard) {
-      snprintf(btLine, sizeof(btLine), T(S_BT_GUARDS_FMT), fighterName(a.byPet));
-    } else {
+    if (!a.guard) {
       battle::Fighter &att = a.byPet ? bt.me : bt.foe, &def = a.byPet ? bt.foe : bt.me;
       const bool guarded = a.byPet ? bt.foeGuard : bt.meGuard, charged = a.byPet ? bt.meCharged : bt.foeCharged;
       bt.lastCrit = battle::critical((uint32_t)random(0x7FFFFFFF));
       const uint16_t dmg = battle::damage(att, def, guarded, charged, (uint8_t)random(16), bt.lastCrit);
       (a.byPet ? bt.foeFrom : bt.meFrom) = def.hp;
+      (a.byPet ? bt.foeHitAt : bt.meHitAt) = now;
       def.hp = dmg >= def.hp ? 0 : def.hp - dmg;
       bt.lastDmg = dmg;
       bt.lastQuarters = battle::typeQuarters(att.type, def.type);
@@ -3754,7 +3763,6 @@ static void stepBattle(uint32_t now) {
       if (bt.lastCrit) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_CRIT));
       else if (bt.lastQuarters >= 8) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_SUPER));
       else if (bt.lastQuarters <= 2) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_WEAK));
-      else btLine[0] = 0;
       sfxPlay(SFX_PLAY);
       hapticPlay(guarded ? HFX_TICK : bt.lastCrit ? HFX_HATCH : HFX_TAP);
     }
@@ -3768,15 +3776,18 @@ static void stepBattle(uint32_t now) {
     bt.t0 = now;
     bt.hitDone = false;
     bt.lastDmg = 0;
+    btActLine();
     return;
   }
   bt.meCharged = bt.meGuard;  // a guard makes the next blow stronger
   bt.foeCharged = bt.foeGuard;
   bt.meGuard = bt.foeGuard = false;
   bt.phase = BP_CHOOSE;
+  btLine[0] = 0;
 }
 
-// a fighter's name, level and health, sliding down for 400 ms after a blow
+// a fighter's name, level and health, sliding down after a blow to it (timed
+// from that blow, so the other fighter's act never moves it)
 static void drawFighterBox(int x, int y, bool isPet, uint32_t now) {
   const battle::Fighter &f = isPet ? bt.me : bt.foe;
   gfx->fillRoundRect(x, y, 172, 48, 10, UI_WHITE);
@@ -3789,9 +3800,8 @@ static void drawFighterBox(int x, int y, bool isPet, uint32_t now) {
   printT(n);
   uint32_t hp = f.hp;
   const uint16_t from = isPet ? bt.meFrom : bt.foeFrom;
-  const uint32_t since = bt.phase == BP_ACT ? now - bt.t0 : 1000;
-  if (from > f.hp && since >= 450 && since < 850) hp = from - (from - f.hp) * (since - 450) / 400;
-  else if (from > f.hp && since < 450) hp = from;
+  const uint32_t since = now - (isPet ? bt.meHitAt : bt.foeHitAt);
+  if (from > f.hp && since < BT_SLIDE_MS) hp = from - (from - f.hp) * since / BT_SLIDE_MS;
   const int bw = 156, fw = (int)(bw * hp / (f.maxHp ? f.maxHp : 1));
   const uint16_t col = hp * 2 > f.maxHp ? UI_BAR_OK : hp * 5 > f.maxHp ? UI_BAR_WARN : UI_BAR_BAD;
   gfx->fillRoundRect(x + 8, y + 30, bw, 10, 4, UI_TRACK);
