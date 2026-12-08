@@ -12,6 +12,8 @@ extern Arduino_Canvas *gfx;
 static int forcedMinute_ = -1;
 static int forcedWeather_ = -1;
 static float forcedPhase_ = -1;
+static int forcedMonth_ = 0, forcedDay_ = 0;
+static int forcedBiome_ = -1;
 
 static uint32_t lastTop_ = 0x0C1224, lastBottom_ = 0x1E2646;
 static int16_t lastHorizon_ = LCD_HEIGHT / 2;
@@ -19,6 +21,7 @@ static int16_t lastHorizon_ = LCD_HEIGHT / 2;
 // What SKY? reports
 static float shownMinute_ = 0, shownPhase_ = 0;
 static WeatherNow shownWeather_ = {W_CLEAR, 1, 0};
+static int shownMonth_ = 0, shownDay_ = 0;
 
 // The arc the sun and the moon follow: from the left edge low over the hills to
 // the right one, peaking under the status line.
@@ -37,6 +40,7 @@ static uint32_t skyAt(int y) {
 uint16_t skyBackdrop(int16_t y) { return to565(skyAt(y < lastHorizon_ ? y : lastHorizon_)); }
 
 int skyForcedMinute() { return forcedMinute_; }
+int skyForcedBiome() { return forcedBiome_; }
 
 // --- Stars -------------------------------------------------------------------------
 
@@ -205,7 +209,11 @@ static uint32_t boltAt_ = 0, boltNext_ = 0, boltSeed_ = 0;
 
 SkyFrame skyDrawBack(uint8_t biome, uint32_t now, bool night, uint32_t epoch, int16_t horizon) {
   struct tm t = {};
-  const bool clock = clockLocalTime(epoch, t);
+  bool clock = clockLocalTime(epoch, t);
+  if (clock && forcedMonth_) {  // SKYDATE: the same time on another day of the year
+    epoch = clockCivilEpoch(t.tm_year + 1900, forcedMonth_, forcedDay_, t.tm_hour, t.tm_min, t.tm_sec);
+    clock = clockLocalTime(epoch, t);
+  }
   const float clockMinute = forcedMinute_ >= 0 ? forcedMinute_
                             : clock ? t.tm_hour * 60 + t.tm_min + t.tm_sec / 60.0f : 13 * 60;
   float minute = clockMinute;
@@ -215,6 +223,9 @@ SkyFrame skyDrawBack(uint8_t biome, uint32_t now, bool night, uint32_t epoch, in
 
   SkyFrame f;
   f.light = lightAt(minute);
+  f.minute = (int16_t)minute;
+  f.month = clock ? t.tm_mon + 1 : 0;
+  f.day = clock ? t.tm_mday : 0;
   if (clock) {  // the weather goes by the real time, lights out or not
     const uint32_t local = clockLocalDay(epoch) * 1440 + (uint32_t)clockMinute;
     f.weather = weatherAt(local, biome, t.tm_mon + 1);
@@ -246,6 +257,8 @@ SkyFrame skyDrawBack(uint8_t biome, uint32_t now, bool night, uint32_t epoch, in
   lastHorizon_ = horizon;
   shownMinute_ = minute;
   shownWeather_ = f.weather;
+  shownMonth_ = f.month;
+  shownDay_ = f.day;
 
   for (int y = 0; y < horizon; y += 4)
     gfx->fillRect(0, y, LCD_WIDTH, min(4, horizon - y), to565(skyAt(y + 2)));
@@ -422,9 +435,32 @@ void skyDrawWeather(const SkyFrame &f, uint32_t now, int16_t horizon, int16_t gr
 bool skySerialCommand(const String &line) {
   if (line == "SKY?") {
     static const char *const kNames[W_COUNT] = {"clear", "cloudy", "rain", "snow", "storm"};
-    Serial.printf("SKY %02d:%02d %s %.2f moon=%.3f%s\n", (int)shownMinute_ / 60, (int)shownMinute_ % 60,
-                  kNames[shownWeather_.kind], shownWeather_.amount, shownPhase_,
-                  forcedMinute_ >= 0 || forcedWeather_ >= 0 || forcedPhase_ >= 0 ? " (fixed)" : "");
+    Serial.printf("SKY %02d:%02d %s %.2f moon=%.3f date=%02d-%02d%s\n", (int)shownMinute_ / 60,
+                  (int)shownMinute_ % 60, kNames[shownWeather_.kind], shownWeather_.amount, shownPhase_,
+                  shownMonth_, shownDay_,
+                  forcedMinute_ >= 0 || forcedWeather_ >= 0 || forcedPhase_ >= 0 || forcedMonth_ ? " (fixed)" : "");
+    return true;
+  }
+  if (line == "SKYBIOME" || line.startsWith("SKYBIOME ")) {
+    const int b = line.length() > 9 ? line.substring(9).toInt() : -1;
+    if (b > 5) {
+      Serial.println("ERR");
+      return true;
+    }
+    forcedBiome_ = b;
+    Serial.println("DONE");
+    return true;
+  }
+  if (line == "SKYDATE" || line.startsWith("SKYDATE ")) {
+    int m = 0, d = 0;
+    if (line.length() > 8 && (sscanf(line.c_str() + 8, "%d %d", &m, &d) != 2 || m < 1 || m > 12 || d < 1 ||
+                              d > clockDaysInMonth(2028, m))) {
+      Serial.println("ERR");
+      return true;
+    }
+    forcedMonth_ = m;
+    forcedDay_ = d;
+    Serial.println("DONE");
     return true;
   }
   if (line != "SKY" && !line.startsWith("SKY ")) return false;

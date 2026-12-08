@@ -15,6 +15,7 @@ enum FxBurst : uint8_t {
   FX_EVOLVE_GATHER, // motes drawn in towards (x, y); call it again while it lasts
   FX_EVOLVE_BURST,  // the sparkle burst that reveals the new form
   FX_SLEEP_Z,       // one Z floating up from a sleeping pet; call it again for a stream
+  FX_WAKE,          // a little sparkle as the pet gets up in the morning
 };
 
 #if HAS_PARTICLES

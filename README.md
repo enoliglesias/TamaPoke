@@ -467,8 +467,8 @@ beach, forest, volcano, mountain, snow). Sleeping forces night.
 
 ### Optional: network time and timezone
 
-Out of the box nothing changes: you set the clock by hand on the clock screen
-and no radio is switched on. If you want, the clock can also set itself, over
+Out of the box nothing changes: you set the date and time by hand on the clock
+screen (tap a field, then − / + or the knob) and no radio is switched on. If you want, the clock can also set itself, over
 the USB serial console (115200):
 
 - **Wi-Fi NTP:** `WIFISSID <name>` and `WIFIPASS <password>` (kept in the
@@ -538,7 +538,7 @@ runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio tes
 `TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
 `LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot) ·
 `SHOT` (the screen as raw RGB565; `tools/shot.py --port <port> out.png` saves a PNG) · `TAP <x> <y>` /
-`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them).
+`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them) · `SKYDATE <month> <day>` / `SKYDATE` (P4: show another date's scene: season, moon, special days) · `SKYBIOME <0-5>` / `SKYBIOME` (P4: draw another biome's landscape) · `DESK 1` / `DESK 0` (P4: show the desk clock now, back to normal).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 

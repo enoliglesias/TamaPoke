@@ -22,6 +22,8 @@ struct SkyFrame {
   bool orbUp;                   // sun or moon above the horizon and not hidden by cloud
   int16_t orbX;
   uint32_t orbColor;
+  int16_t minute;               // of the day, as shown (lights out in the daytime: late evening)
+  uint8_t month, day;           // the date shown, 1-based; 0 with no clock
 };
 
 #if HAS_SKY_DETAIL
@@ -30,6 +32,9 @@ struct SkyFrame {
 // SKY [<h>[:<mm>] [<weather 0-4>] [<moon phase 0-1>]] fixes the scene's time,
 // weather (0 clear, 1 cloudy, 2 rain, 3 snow, 4 storm) and moon for tests and
 // screenshots; SKY alone goes back to the clock; SKY? prints what is shown.
+// SKYDATE <month> <day> shows another date (the season, the moon, the special
+// days) and SKYDATE alone goes back to the clock's. The clock itself is untouched.
+// SKYBIOME <0-5> draws another biome's landscape, and SKYBIOME alone the pet's.
 bool skySerialCommand(const String &line);
 #endif
 // `night` is the game's night (the pet asleep or the hours of darkness): in the
@@ -47,4 +52,6 @@ void skyDrawWeather(const SkyFrame &sky, uint32_t now, int16_t horizon, int16_t 
 uint16_t skyBackdrop(int16_t y);
 // Minute of the day fixed by SKY, or -1 to follow the clock.
 int skyForcedMinute();
+// Biome fixed by SKYBIOME, or -1 for the pet's own.
+int skyForcedBiome();
 #endif

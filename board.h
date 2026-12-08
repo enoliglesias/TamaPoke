@@ -265,6 +265,8 @@
 #define HAS_PARTICLES 1
 // Sky that follows the clock, with the moon's phase and weather (sky.cpp)
 #define HAS_SKY_DETAIL 1
+// Desk clock on the dimmed screen (TamaPoke.ino)
+#define HAS_DESK_CLOCK 1
 #define BOARD_NAME "ESP32-P4-Knob-Touch-AMOLED-1.75"
 #endif
 
@@ -310,4 +312,7 @@
 #endif
 #ifndef HAS_SKY_DETAIL
 #define HAS_SKY_DETAIL 0
+#endif
+#ifndef HAS_DESK_CLOCK
+#define HAS_DESK_CLOCK 0
 #endif

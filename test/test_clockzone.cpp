@@ -112,30 +112,63 @@ TEST(ClockZone, TimeWindowRejectsPastAndFarFuture) {
   CHECK(!clockEpochInWindow(0xFFFFFFFFu, floor));  // year 2106: would age the pet at the catch-up cap
   CHECK(!clockEpochInWindow(0, floor));
 }
-TEST(ClockZone, ClockEditWithoutAnyTimeStillSetsTheHour) {
+TEST(ClockZone, ClockEditWithoutAnyTimeStartsOnARealDate) {
   unsetZone();
-  // A board with no RTC and nothing saved yet has no base time: OK must still work,
-  // exactly as on main (day 0 + the picked time).
-  CHECK_EQ(clockEditEpoch(0, 14, 30), 14u * 3600u + 30u * 60u);
-  int h = 0, m = 0;
-  clockEditFields(0, h, m);
-  CHECK_EQ(h, 0); CHECK_EQ(m, 0);
-  clockEditFields(14u * 3600u + 30u * 60u, h, m);
-  CHECK_EQ(h, 14); CHECK_EQ(m, 30);
+  // A board with no RTC and nothing saved yet has no base time: OK must still work.
+  ClockFields f = { 0, 0, 0, 0, 0 };
+  clockEditFields(0, f);
+  CHECK_EQ(f.year, kClockFirstYear); CHECK_EQ(f.mon, 1); CHECK_EQ(f.day, 1);
+  CHECK_EQ(f.hour, 0); CHECK_EQ(f.min, 0);
+  f.hour = 14; f.min = 30;
+  CHECK_EQ(clockEditEpoch(f), clockCivilEpoch(kClockFirstYear, 1, 1, 14, 30, 0));
+  // a time from before the first year offered (a clock that started at 1970)
+  clockEditFields(14u * 3600u + 30u * 60u, f);
+  CHECK_EQ(f.year, kClockFirstYear); CHECK_EQ(f.hour, 14); CHECK_EQ(f.min, 30);
 }
-TEST(ClockZone, ClockEditKeepsTheLocalDay) {
+TEST(ClockZone, ClockEditRoundTripsTheLocalDateAndTime) {
   unsetZone();
   const uint32_t base = clockCivilEpoch(2026, 11, 10, 12, 36, 7);
-  // No zone: identical to the old arithmetic.
-  CHECK_EQ(clockEditEpoch(base, 8, 5), (base / 86400) * 86400 + 8 * 3600 + 5 * 60);
-  // With JST the picked hour is local, and the result is UTC.
+  ClockFields f = {};
+  clockEditFields(base, f);
+  CHECK_EQ(f.year, 2026); CHECK_EQ(f.mon, 11); CHECK_EQ(f.day, 10);
+  CHECK_EQ(f.hour, 12); CHECK_EQ(f.min, 36);
+  f.hour = 8; f.min = 5;
+  CHECK_EQ(clockEditEpoch(f), clockCivilEpoch(2026, 11, 10, 8, 5, 0));
+  f.year = 2027; f.mon = 2; f.day = 3;
+  CHECK_EQ(clockEditEpoch(f), clockCivilEpoch(2027, 2, 3, 8, 5, 0));
+  // With JST the fields are local, and the result is UTC.
   CHECK(clockZoneSet("JST-9"));
-  const uint32_t picked = clockEditEpoch(base, 8, 5);  // base is 21:36 JST on 2026-11-10
-  struct tm t = {};
-  CHECK(clockLocalTime(picked, t));
-  CHECK_EQ(t.tm_mday, 10); CHECK_EQ(t.tm_hour, 8); CHECK_EQ(t.tm_min, 5);
-  int h = 0, m = 0;
-  clockEditFields(base, h, m);
-  CHECK_EQ(h, 21); CHECK_EQ(m, 36);
+  clockEditFields(base, f);  // 21:36 JST on 2026-11-10
+  CHECK_EQ(f.day, 10); CHECK_EQ(f.hour, 21); CHECK_EQ(f.min, 36);
+  f.day = 11; f.hour = 8; f.min = 5;
+  CHECK_EQ(clockEditEpoch(f), clockCivilEpoch(2026, 11, 10, 23, 5, 0));
   unsetZone();
+}
+TEST(ClockZone, ClockFieldsWrapAndKeepTheDayInItsMonth) {
+  ClockFields f = { 2026, 1, 31, 23, 59 };
+  clockStepField(f, CF_MIN, 1);
+  CHECK_EQ(f.min, 0); CHECK_EQ(f.hour, 23);  // each field turns on its own
+  clockStepField(f, CF_HOUR, 1);
+  CHECK_EQ(f.hour, 0);
+  clockStepField(f, CF_HOUR, -1);
+  CHECK_EQ(f.hour, 23);
+  clockStepField(f, CF_DAY, 1);
+  CHECK_EQ(f.day, 1); CHECK_EQ(f.mon, 1);
+  clockStepField(f, CF_DAY, -1);
+  CHECK_EQ(f.day, 31);
+  clockStepField(f, CF_MON, 1);  // 31 January -> February: the 28th
+  CHECK_EQ(f.mon, 2); CHECK_EQ(f.day, 28);
+  clockStepField(f, CF_MON, -2);
+  CHECK_EQ(f.mon, 12); CHECK_EQ(f.year, 2026);  // the month wraps without moving the year
+  f = { 2028, 2, 29, 0, 0 };
+  clockStepField(f, CF_YEAR, 1);  // out of a leap year
+  CHECK_EQ(f.year, 2029); CHECK_EQ(f.day, 28);
+  clockStepField(f, CF_YEAR, -100);
+  CHECK_EQ(f.year, kClockFirstYear);
+  clockStepField(f, CF_YEAR, 1000);
+  CHECK_EQ(f.year, kClockLastYear);
+  CHECK_EQ(clockDaysInMonth(2000, 2), 29);
+  CHECK_EQ(clockDaysInMonth(2100, 2), 28);
+  CHECK_EQ(clockDaysInMonth(2026, 4), 30);
+  CHECK_EQ(clockDaysInMonth(2026, 12), 31);
 }

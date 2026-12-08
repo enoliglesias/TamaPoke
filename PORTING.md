@@ -279,7 +279,7 @@ also works.
 | `board.h` | `BOARD_P4_KNOB_175` block (pins, capabilities, frame periods, sprite cache budget). New capability macros with defaults that keep the other boards as they were: `HAS_LOCK_CONTROLS` (= `BOARD_AMOLED_175C` unless a board sets it), `HAS_WIFI`, `HAS_BT`, `HAS_LIGHT_SLEEP` (all 1). |
 | `pin_config.h` | The S3 Waveshare block also skips `BOARD_P4_KNOB_175`. |
 | `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with three frame buffers, CO5300 init, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. `P4Canvas`: the full-frame canvas, drawing straight into those buffers. |
-| `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration pill and the haptic events (`hapticEvents`). Bigger hit areas on the settings and card screens: a tap goes to the nearest target of its row, gaps included; on the card the sides turn the page (it used to close on any tap) and a short buzz confirms each tap. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
+| `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration pill and the haptic events (`hapticEvents`). The desk clock (`HAS_DESK_CLOCK`, below) and the pet's evening and morning (`petRoutine`). Bigger hit areas on the settings and card screens: a tap goes to the nearest target of its row, gaps included; on the card the sides turn the page (it used to close on any tap) and a short buzz confirms each tap. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
 | `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. |
 | `power.h` | Frame periods as macros (`FRAME_MS_ACTIVE`, `FRAME_MS_CALM`, `FRAME_MS_GAME`) with the old values as defaults; the P4 sets 33/50/33 ms. |
@@ -290,6 +290,7 @@ also works.
 | `knob.h` / `knob.cpp` | **New.** Knob decoder: an interrupt per edge and a task that counts a detent once its switch has held low for 2 ms (Waveshare's `knob_service.c`). The loop takes the steps with `knobTakeSteps()`. |
 | `haptic.h` / `haptic.cpp` | **New.** Vibration patterns on an `esp_timer`, levels 0-3 saved as `vib`, and the system-timer guard (below). Empty inline versions when `HAS_HAPTIC` is 0. |
 | `fx.h` / `fx.cpp` | **New.** Particles at the pet's key moments (below). Empty inline versions when `HAS_PARTICLES` is 0. |
+| `daylife.h` / `daylife.cpp` | **New.** Life in the scene (below): which creatures are out, the special days and the pet's own day, as pure rules in `daylife.h` covered by `test/test_daylife.cpp`; `daylife.cpp` draws the creatures, decorations and fireworks. Only with `HAS_SKY_DETAIL`. |
 | `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
 | `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
@@ -368,7 +369,45 @@ All of it costs about a millisecond a frame: 13 ms on average to draw the main
 screen, 17 ms at worst in a storm. `SKY <h>[:<mm>] [<weather>] [<moon phase>]`
 over serial fixes the time, the weather (0 clear, 1 cloudy, 2 rain, 3 snow,
 4 storm) and the moon for tests and screenshots, `SKY` alone goes back to the
-clock and `SKY?` prints what is shown.
+clock and `SKY?` prints what is shown. `SKYDATE <month> <day>` shows another
+date (its season, moon and special day) and `SKYBIOME <0-5>` another biome's
+landscape, without touching the clock or the pet.
+
+## Life in the scene
+
+With `HAS_SKY_DETAIL` the scene also has its creatures, out by biome, hour and
+weather: butterflies by day and fireflies at night over the meadow and the forest,
+a flight of birds every half minute or so (gulls at the beach), a fish leaping out
+of the sea, sparks rising from the volcano and bats at night in the mountains.
+Dawn and dusk are quiet, and rain or snow sends everything with wings to shelter.
+
+Special days decorate it: a fir with a star and twinkling lights from the 1st of
+December to the 6th of January, jack-o'-lanterns (lit after dark) and bats in the
+last week of October, hearts drifting up on Valentine's Day, and fireworks from
+20:00 on New Year's Eve until 2:00.
+
+The pet keeps a day of its own. From 20:00 a pet still up nods off now and then
+and the status line says it is sleepy. One put to bed at night gets up by itself
+the next morning, stretching, with a little sparkle and a good morning, when
+someone looks at it between 7:00 and 11:00 with its energy at 60 or more. A nap
+taken in the daytime is left alone, and the light button still decides. This
+goes by the real clock, never the one `SKY` fixes.
+
+## Desk clock
+
+With `HAS_DESK_CLOCK`, once the scene dims (90 s without a touch) the screen
+turns black with the time large, the date and the pet small, asleep or idle. On
+the AMOLED black is light off, so it can stay on a desk. The face moves a few
+pixels every minute so no pixel stays lit in place for hours. The first touch or
+turn of the knob brings the scene back, as before. `DESK 1` over serial shows
+it at once and `DESK 0` goes back.
+
+## Date
+
+The clock screen sets the date as well as the time: a tap picks a field (hour,
+minute, day, month or year), and the − and + buttons or the knob change it.
+Putting a wrong date right moves the pet's care calendar with it, so the streak
+is not broken, and the pet does not age.
 
 ## What is not supported yet
 

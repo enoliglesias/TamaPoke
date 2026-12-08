@@ -635,6 +635,22 @@ TEST(streak, el_primer_cuidado_del_dia_suma) {
   CHECK_EQ(p.streak, (uint16_t)2);
 }
 
+TEST(streak, corregir_la_fecha_a_mano_no_la_rompe) {
+  Pet p;
+  makePet(p, 4);
+  p.setClock(100u * 86400);
+  p.caress();
+  CHECK_EQ(p.streak, (uint16_t)1);
+  // the date was wrong by 340 days: putting it right moves the care calendar too
+  p.shiftCalendar(340);
+  p.setClock(440u * 86400);
+  p.caress();
+  CHECK_MSG(p.streak == 1, "the same day, already counted");
+  p.setClock(441u * 86400);
+  p.caress();
+  CHECK_EQ(p.streak, (uint16_t)2);
+}
+
 TEST(streak, un_dia_perdido_reinicia) {
   Pet p;
   makePet(p, 4);

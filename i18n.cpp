@@ -18,7 +18,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Soltar a %s?", "SI", "NO",
     "%u GOLPES", "FUERZA +%u", "NUEVO RECORD!", "RECORD: %u", "APORREA RAPIDO!",
     "PUNTOS: %u", "Qu\202 felicidad!", "+felicidad",
-    "AJUSTAR HORA", "HORA", "MIN", "desliza arriba: cancelar", "Idioma",
+    "FECHA Y HORA", "HORA", "MIN", "DIA", "MES", "A\245O", "desliza arriba: cancelar", "Idioma",
     "MEDALLA!", "GENIAL!", "RACHA %u DIAS!",
     "RACHA %u  rec %u", "VIN", "BAYA ???", "BAYA ROJA", "BAYA AZUL", "BAYA VERDE",
     "%s   EDAD %lud", "toca el nombre: renombrar",
@@ -36,6 +36,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Elige tu inicial",
     "Sin sprites", "C\240rgalos en la SD",
     "Mant\202n: salir",
+    "Tiene sue\244o...",
+    "Buenos d\241as!",
+    "DOM LUN MAR MIE JUE VIE SAB",
+    "ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC",
+    "w d m",
   },
   // ---------------- EN ----------------
   {
@@ -48,7 +53,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Release %s?", "YES", "NO",
     "%u HITS", "STR +%u", "NEW RECORD!", "BEST: %u", "HIT FAST!",
     "SCORE: %u", "So much fun!", "+happiness",
-    "SET TIME", "HOUR", "MIN", "swipe up: cancel", "Lang",
+    "DATE & TIME", "HOUR", "MIN", "DAY", "MONTH", "YEAR", "swipe up: cancel", "Lang",
     "MEDAL!", "AWESOME!", "%u DAY STREAK!",
     "STREAK %u  best %u", "BOND", "BERRY ???", "RED BERRY", "BLUE BERRY", "GREEN BERRY",
     "%s   AGE %lud", "tap name: rename",
@@ -66,6 +71,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Choose your starter",
     "No sprites", "Load them onto the SD",
     "Hold to exit",
+    "Getting sleepy...",
+    "Good morning!",
+    "SUN MON TUE WED THU FRI SAT",
+    "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC",
+    "w m d",
   },
   // ---------------- FR ----------------
   {
@@ -78,7 +88,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Rel\203cher %s?", "OUI", "NON",
     "%u COUPS", "FORCE +%u", "NOUVEAU RECORD!", "RECORD: %u", "FRAPPE VITE!",
     "SCORE: %u", "Trop bien!", "+bonheur",
-    "R\220GLER L'HEURE", "HEURE", "MIN", "glisse haut: annuler", "Langue",
+    "DATE ET HEURE", "HEURE", "MIN", "JOUR", "MOIS", "ANN\220E", "glisse haut: annuler", "Langue",
     "M\220DAILLE!", "SUPER!", "S\220RIE %u JOURS!",
     "S\220RIE %u  rec %u", "LIEN", "BAIE ???", "BAIE ROUGE", "BAIE BLEUE", "BAIE VERTE",
     "%s   AGE %lud", "touche le nom: renommer",
@@ -96,6 +106,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Choisis ton starter",
     "Pas de sprites", "Charge-les sur la SD",
     "Tenir: sortir",
+    "Il a sommeil...",
+    "Bonjour!",
+    "DIM LUN MAR MER JEU VEN SAM",
+    "JANV F\220VR MARS AVR MAI JUIN JUIL AOUT SEPT OCT NOV D\220C",
+    "w d m",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -113,7 +128,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%s freilassen?", "JA", "NEIN",
     "%u TREFFER", "KRAFT +%u", "NEUER REKORD!", "REKORD: %u", "SCHNELL HAUEN!",
     "PUNKTE: %u", "Wie sch\224n!", "+Freude",
-    "ZEIT STELLEN", "STD", "MIN", "hoch wischen: Abbruch", "Sprache",
+    "DATUM & ZEIT", "STD", "MIN", "TAG", "MONAT", "JAHR", "hoch wischen: Abbruch", "Sprache",
     "MEDAILLE!", "TOLL!", "%u TAGE SERIE!",
     "SERIE %u  rek %u", "BND", "BEERE ???", "ROTE BEERE", "BLAUE BEERE", "GR\232NE BEERE",
     "%s   ALTER %lud", "Name tippen: umbenennen",
@@ -131,6 +146,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "W\204hle deinen Starter",
     "Keine Sprites", "Auf die SD laden",
     "Halten: Ende",
+    "Wird m\201de...",
+    "Guten Morgen!",
+    "SO MO DI MI DO FR SA",
+    "JAN FEB M\216R APR MAI JUN JUL AUG SEP OKT NOV DEZ",
+    "w d. m",
   },
   // ---------------- IT ----------------
   {
@@ -143,7 +163,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Liberare %s?", "SI", "NO",
     "%u COLPI", "FORZA +%u", "NUOVO RECORD!", "RECORD: %u", "COLPISCI VELOCE!",
     "PUNTI: %u", "Che gioia!", "+felicit\205",
-    "IMPOSTA ORA", "ORA", "MIN", "scorri su: annulla", "Lingua",
+    "DATA E ORA", "ORA", "MIN", "GIORNO", "MESE", "ANNO", "scorri su: annulla", "Lingua",
     "MEDAGLIA!", "GRANDE!", "SERIE %u GIORNI!",
     "SERIE %u  rec %u", "LEG", "BACCA ???", "BACCA ROSSA", "BACCA BLU", "BACCA VERDE",
     "%s   ETA %lud", "tocca il nome: rinomina",
@@ -161,6 +181,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Scegli l'iniziale",
     "Senza sprite", "Caricali sulla SD",
     "Tieni: esci",
+    "Ha sonno...",
+    "Buongiorno!",
+    "DOM LUN MAR MER GIO VEN SAB",
+    "GEN FEB MAR APR MAG GIU LUG AGO SET OTT NOV DIC",
+    "w d m",
   },
   // ---------------- PT ----------------
   {
@@ -173,7 +198,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Soltar %s?", "SIM", "NAO",
     "%u GOLPES", "FOR\200A +%u", "NOVO RECORDE!", "RECORDE: %u", "BATA RAPIDO!",
     "PONTOS: %u", "Que alegria!", "+alegria",
-    "AJUSTAR HORA", "HORA", "MIN", "deslize cima: cancelar", "Idioma",
+    "DATA E HORA", "HORA", "MIN", "DIA", "MES", "ANO", "deslize cima: cancelar", "Idioma",
     "MEDALHA!", "OTIMO!", "%u DIAS SEGUIDOS!",
     "SEQ %u  rec %u", "LA\200O", "BAGA ???", "BAGA VERMELHA", "BAGA AZUL", "BAGA VERDE",
     "%s   IDADE %lud", "toque no nome: renomear",
@@ -191,6 +216,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Escolhe o inicial",
     "Sem sprites", "Carrega-os no SD",
     "Segure: sair",
+    "Est\240 com sono...",
+    "Bom dia!",
+    "DOM SEG TER QUA QUI SEX SAB",
+    "JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ",
+    "w d m",
   },
   // ---------------- JA ----------------
   {
@@ -210,7 +240,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
 
     "スコア: %u", "たのしい！", "+ごきげん",
 
-    "じかんせってい", "じ", "ふん", "うえスワイプ: もどる", "ことば",
+    "ひづけとじかん", "じ", "ふん", "にち", "がつ", "ねん", "うえスワイプ: もどる", "ことば",
 
     "メダル！", "すごい！", "%u にちれんぞく！",
 
@@ -244,6 +274,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
 
     "スプライトなし", "SDにいれてください",
     "長押しで終了",
+    "ねむそう...",
+    "おはよう!",
+    "にち げつ か すい もく きん ど",
+    "1 2 3 4 5 6 7 8 9 10 11 12",
+    "mがつdにち (w)",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -261,7 +296,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%s 놓아줄까요?", "예", "아니오",
     "%u회 명중", "힘 +%u", "신기록!", "최고: %u", "빠르게!",
     "점수: %u", "정말 즐거워요!", "+행복",
-    "시간 설정", "시", "분", "위로 스와이프: 취소", "언어",
+    "날짜와 시간", "시", "분", "일", "월", "년", "위로 스와이프: 취소", "언어",
     "메달!", "최고예요!", "%u일 연속!",
     "연속 %u  최고 %u", "유대감", "열매 ???", "빨간 열매", "파란 열매", "초록 열매",
     "%s   나이 %lud", "이름 탭: 이름변경",
@@ -279,6 +314,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "스타터를 선택하세요",
     "스프라이트 없음", "SD 카드에 넣어주세요",
     "길게 눌러 종료",
+    "졸려요...",
+    "좋은 아침!",
+    "일 월 화 수 목 금 토",
+    "1 2 3 4 5 6 7 8 9 10 11 12",
+    "m월 d일 (w)",
   },
   // ---------------- NL ----------------
   {
@@ -291,7 +331,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%s vrijlaten?", "JA", "NEE",
     "%u TREFFERS", "KRACHT +%u", "NIEUW RECORD!", "RECORD: %u", "SLA SNEL!",
     "SCORE: %u", "Zo leuk!", "+geluk",
-    "TIJD INSTELLEN", "UUR", "MIN", "veeg omhoog: annuleer", "Taal",
+    "DATUM & TIJD", "UUR", "MIN", "DAG", "MAAND", "JAAR", "veeg omhoog: annuleer", "Taal",
     "MEDAILLE!", "GEWELDIG!", "%u DAGEN OP RIJ!",
     "REEKS %u  best %u", "BAND", "BES ???", "RODE BES", "BLAUWE BES", "GROENE BES",
     "%s   LEEFTIJD %lud", "tik naam: hernoem",
@@ -309,6 +349,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Kies je starter",
     "Geen sprites", "Zet ze op de SD",
     "Houd: stop",
+    "Wordt slaperig...",
+    "Goedemorgen!",
+    "ZO MA DI WO DO VR ZA",
+    "JAN FEB MRT APR MEI JUN JUL AUG SEP OKT NOV DEC",
+    "w d m",
   },
 };
 
@@ -360,6 +405,40 @@ const char *T(StrId id) { return STRINGS[gLang][id]; }
 const char *medalName(int i)  { return MED_NAME[gLang][i]; }
 const char *medalLabel(int i) { return MED_LBL[gLang][i]; }
 const char *medalDesc(int i)  { return MED_DSC[gLang][i]; }
+
+bool listItem(StrId id, int n, char *out, size_t cap) {
+  if (!cap) return false;
+  out[0] = 0;
+  const char *s = T(id);
+  for (int i = 0; i < n && *s; i++) {  // skip n words
+    while (*s && *s != ' ') s++;
+    while (*s == ' ') s++;
+  }
+  size_t len = 0;
+  while (s[len] && s[len] != ' ') len++;
+  if (!len || len >= cap) return false;
+  memcpy(out, s, len);
+  out[len] = 0;
+  return true;
+}
+
+void dateLabel(char *out, size_t cap, int wday, int mon, int day) {
+  if (!cap) return;
+  size_t o = 0;
+  for (const char *f = T(S_DATE_FMT); *f && o + 1 < cap; f++) {
+    char part[16];
+    if (*f == 'w' && listItem(S_WEEKDAYS, wday, part, sizeof(part))) {
+    } else if (*f == 'm' && listItem(S_MONTHS, mon - 1, part, sizeof(part))) {
+    } else if (*f == 'd') {
+      snprintf(part, sizeof(part), "%d", day);
+    } else {
+      part[0] = *f;
+      part[1] = 0;
+    }
+    for (const char *p = part; *p && o + 1 < cap; p++) out[o++] = *p;
+  }
+  out[o] = 0;
+}
 
 void loadLang() {
   Preferences p;

@@ -106,6 +106,9 @@ public:
   void release();  // soltar (pulsacion larga + confirmar)
   void syncClock(uint32_t nowEpoch);  // aplica el tiempo transcurrido apagado
   void setClock(uint32_t nowEpoch);   // fija la hora sin aplicar progresion
+  // The date was corrected by hand by `days`: the care calendar moves with it,
+  // so the streak is not broken by a wrong date being put right.
+  void shiftCalendar(int32_t days);
   void startFarewell();  // tambien usable desde la consola serie (BYE)
   void startRunaway();   // tambien usable desde la consola serie (RUN)
 

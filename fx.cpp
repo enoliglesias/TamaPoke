@@ -113,6 +113,9 @@ void fxBurst(FxBurst kind, int16_t x, int16_t y, uint32_t now) {
     case FX_EVOLVE_BURST:
       sparkBurst(x, y, now, 40, 160, 460, 1100);
       break;
+    case FX_WAKE:
+      sparkBurst(x, y, now, 14, 90, 220, 800);
+      break;
     case FX_SLEEP_Z: {
       Particle *p = spawn(PK_Z, x, y, now, 2600);
       if (!p) return;

@@ -32,7 +32,7 @@ enum StrId : uint8_t {
   S_HITS_FMT, S_STR_GAIN_FMT, S_NEW_RECORD, S_RECORD_FMT, S_HIT_FAST,
   S_SCORE_FMT, S_GREAT_JOY, S_PLUS_JOY,
   // reloj / ajustes
-  S_SET_TIME, S_HOUR, S_MIN, S_CLOCK_CANCEL, S_LANG_LABEL,
+  S_SET_TIME, S_HOUR, S_MIN, S_DAY, S_MONTH, S_YEAR, S_CLOCK_CANCEL, S_LANG_LABEL,
   // celebracion
   S_MEDAL_BANNER, S_GREAT, S_STREAK_DAYS_FMT,
   // ficha: perfil
@@ -61,6 +61,10 @@ enum StrId : uint8_t {
   S_CHOOSE_STARTER,  // titulo de la eleccion del inicial (primera vez)
   S_NO_SPRITES, S_LOAD_SPRITES,  // aviso cuando falta el sprite en la SD
   S_HOLD_EXIT,  // 1.75C strength training: deliberate one-second exit
+  S_SLEEPY, S_GOOD_MORNING,  // the pet's evening and morning (P4 Knob)
+  S_WEEKDAYS,  // seven short names from Sunday, separated by spaces
+  S_MONTHS,    // twelve, the same way
+  S_DATE_FMT,  // how dateLabel() orders them: w weekday, d day, m month; anything else as it is
   STR_COUNT
 };
 
@@ -68,6 +72,12 @@ const char *T(StrId id);       // texto en el idioma activo
 const char *medalName(int i);  // banner de medalla (MED_COUNT)
 const char *medalLabel(int i); // etiqueta corta de medalla
 const char *medalDesc(int i);  // descripcion larga de medalla
+// Word `n` (from 0) of a space-separated list string such as S_WEEKDAYS, copied
+// into `out`; false (and "") if the list is shorter or the word does not fit.
+bool listItem(StrId id, int n, char *out, size_t cap);
+// A short date in the active language, e.g. "MAR 8 DIC" or "TUE DEC 8".
+// `wday` 0..6 from Sunday, `mon` 1..12. Cut short if `cap` is too small.
+void dateLabel(char *out, size_t cap, int wday, int mon, int day);
 
 void loadLang();             // lee el idioma de NVS (llamar en setup)
 void setLang(Lang l);        // cambia y persiste el idioma

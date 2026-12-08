@@ -57,6 +57,13 @@ void Pet::setClock(uint32_t nowEpoch) {
   if (nowEpoch) save();  // persiste ya: un corte de luz no pierde la referencia
 }
 
+void Pet::shiftCalendar(int32_t days) {
+  if (!lastCareDay || !days) return;
+  const int64_t d = (int64_t)lastCareDay + days;
+  lastCareDay = d > 0 ? (uint32_t)d : 0;
+  save();
+}
+
 void Pet::syncClock(uint32_t nowEpoch) {
   uint32_t seen = syncAnchorReady ? syncAnchorEpoch : prefs.getUInt("seen", 0);
   uint32_t liveMs = syncAnchorReady ? millis() - syncAnchorMs : 0;

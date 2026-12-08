@@ -213,6 +213,43 @@ TEST(i18n, un_idioma_invalido_en_la_nvs_no_rompe_nada) {
   gLang = LANG_DEFAULT;
 }
 
+TEST(i18n, weekdays_and_months_are_complete_in_every_language) {
+  for (int lang = 0; lang < LANG_COUNT; lang++) {
+    gLang = (Lang)lang;
+    char w[16], where[64];
+    snprintf(where, sizeof(where), "[%s]", LANG_NAME[lang]);
+    for (int i = 0; i < 7; i++) CHECK_MSG(listItem(S_WEEKDAYS, i, w, sizeof(w)), where);
+    CHECK_MSG(!listItem(S_WEEKDAYS, 7, w, sizeof(w)), where);
+    for (int i = 0; i < 12; i++) CHECK_MSG(listItem(S_MONTHS, i, w, sizeof(w)), where);
+    CHECK_MSG(!listItem(S_MONTHS, 12, w, sizeof(w)), where);
+    char d[48];
+    dateLabel(d, sizeof(d), 2, 12, 8);
+    CHECK_MSG(strlen(d) > 4 && !strchr(T(S_DATE_FMT), '%'), where);
+  }
+  gLang = LANG_DEFAULT;
+}
+
+TEST(i18n, dateLabel_follows_each_languages_order) {
+  char d[48];
+  gLang = LANG_ES;
+  dateLabel(d, sizeof(d), 2, 12, 8);
+  CHECK_EQ(std::string(d), std::string("MAR 8 DIC"));
+  gLang = LANG_EN;
+  dateLabel(d, sizeof(d), 2, 12, 8);
+  CHECK_EQ(std::string(d), std::string("TUE DEC 8"));
+  gLang = LANG_DE;
+  dateLabel(d, sizeof(d), 0, 1, 31);
+  CHECK_EQ(std::string(d), std::string("SO 31. JAN"));
+  gLang = LANG_JA;
+  dateLabel(d, sizeof(d), 2, 12, 8);
+  CHECK_EQ(std::string(d), std::string("12\xE3\x81\x8C\xE3\x81\xA4" "8\xE3\x81\xAB\xE3\x81\xA1 (\xE3\x81\x8B)"));
+  // a short buffer cuts it, never overflows
+  gLang = LANG_EN;
+  dateLabel(d, 5, 2, 12, 8);
+  CHECK_EQ(std::string(d), std::string("TUE "));
+  gLang = LANG_DEFAULT;
+}
+
 TEST(i18n, setLang_rechaza_valores_fuera_de_rango) {
   mockNvsReset();
   setLang(LANG_FR);

@@ -69,23 +69,62 @@ constexpr bool clockEpochInWindow(uint32_t e, uint32_t floor) {
   return e >= floor && e - floor <= kClockMaxAheadSec;
 }
 
-// Clock screen: fields <-> epoch. `base` is the current epoch, or 0 when none is
-// known yet (boards without an RTC before their first sync). With no usable date
-// this falls back to plain UTC arithmetic, which is what the clock screen did
-// before timezones existed, so OK always sets the hour and can always close.
-inline void clockEditFields(uint32_t e, int &hour, int &min) {
-  struct tm local = {};
-  if (clockLocalTime(e, local)) { hour = local.tm_hour; min = local.tm_min; }
-  else { hour = (int)((e / 3600) % 24); min = (int)((e / 60) % 60); }
+// Clock screen: the local date and time it edits, field by field.
+enum ClockField : uint8_t { CF_HOUR, CF_MIN, CF_DAY, CF_MON, CF_YEAR, CF_COUNT };
+struct ClockFields {
+  int year, mon, day, hour, min;  // mon and day from 1
+};
+// Years the screen offers: the firmware is newer than the first, and the 32-bit
+// epoch ends in 2106.
+constexpr int kClockFirstYear = 2025, kClockLastYear = 2099;
+
+constexpr bool clockLeapYear(int y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
+constexpr int clockDaysInMonth(int year, int mon) {
+  return mon == 2 ? (clockLeapYear(year) ? 29 : 28) : (mon == 4 || mon == 6 || mon == 9 || mon == 11) ? 30 : 31;
 }
-inline uint32_t clockEditEpoch(uint32_t base, int hour, int min) {
-  struct tm local = {};
-  if (clockLocalTime(base, local)) {
-    local.tm_hour = hour; local.tm_min = min; local.tm_sec = 0; local.tm_isdst = -1;
-    time_t converted = mktime(&local);
-    if (converted > 0 && (uint64_t)converted <= 0xFFFFFFFFULL) return (uint32_t)converted;
+
+// Turns one field by `steps`. The time and the day and month wrap round; the
+// year stops at its ends; a day past the end of the month (31 into April, the
+// 29th of February out of a leap year) drops to the month's last.
+inline void clockStepField(ClockFields &f, uint8_t field, int steps) {
+  auto wrap = [](int v, int lo, int n) { return ((v - lo) % n + n) % n + lo; };
+  switch (field) {
+    case CF_HOUR: f.hour = wrap(f.hour + steps, 0, 24); break;
+    case CF_MIN: f.min = wrap(f.min + steps, 0, 60); break;
+    case CF_DAY: f.day = wrap(f.day + steps, 1, clockDaysInMonth(f.year, f.mon)); break;
+    case CF_MON: f.mon = wrap(f.mon + steps, 1, 12); break;
+    case CF_YEAR: {
+      const int y = f.year + steps;
+      f.year = y < kClockFirstYear ? kClockFirstYear : y > kClockLastYear ? kClockLastYear : y;
+      break;
+    }
   }
-  return (base / 86400) * 86400 + (uint32_t)hour * 3600 + (uint32_t)min * 60;
+  const int last = clockDaysInMonth(f.year, f.mon);
+  if (f.day > last) f.day = last;
+}
+
+// Fields <-> epoch. `e` is the current epoch, or 0 when none is known yet (boards
+// without an RTC before their first sync): the screen then starts on the first
+// day it offers, so OK always sets a real date and can always close.
+inline void clockEditFields(uint32_t e, ClockFields &f) {
+  struct tm local = {};
+  if (!clockLocalTime(e, local)) {
+    f = { kClockFirstYear, 1, 1, 0, 0 };
+    return;
+  }
+  f = { local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min };
+  if (f.year < kClockFirstYear || f.year > kClockLastYear) {
+    f.year = f.year < kClockFirstYear ? kClockFirstYear : kClockLastYear;
+    clockStepField(f, CF_YEAR, 0);  // the 29th of February of a year that has none
+  }
+}
+inline uint32_t clockEditEpoch(const ClockFields &f) {
+  struct tm local = {};
+  local.tm_year = f.year - 1900; local.tm_mon = f.mon - 1; local.tm_mday = f.day;
+  local.tm_hour = f.hour; local.tm_min = f.min; local.tm_isdst = -1;
+  time_t converted = mktime(&local);
+  if (converted > 0 && (uint64_t)converted <= 0xFFFFFFFFULL) return (uint32_t)converted;
+  return clockCivilEpoch(f.year, f.mon, f.day, f.hour, f.min, 0);
 }
 
 // Runtime check of libc's TZ/localtime/mktime in the actual ESP32 build.

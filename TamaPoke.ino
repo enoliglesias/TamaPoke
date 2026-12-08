@@ -60,6 +60,7 @@
 #include "haptic.h"
 #include "fx.h"
 #include "sky.h"
+#include "daylife.h"
 #include <Preferences.h>
 
 // Types used in function signatures go here: the Arduino builder inserts its
@@ -220,7 +221,7 @@ char nameBuf[12] = "";
 uint8_t nameLen = 0;
 uint8_t cardPage = 0;         // 0 perfil, 1 stats+medallas
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
-int clockH = 12, clockM = 0;  // hora en edicion
+ClockFields clockF = { kClockFirstYear, 1, 1, 12, 0 };  // fecha y hora en edicion
 
 // escena de bano: espuma sobre el bicho y limpieza al reventar
 uint32_t bathUntil = 0;
@@ -251,9 +252,12 @@ bool sackNewHi = false;
 // -1 until the knob is first used there, so touch-only play looks as before:
 // food 0-3, starter row 0-2, Pokedex number 1-151 (0 and up = shown).
 int16_t knobSel = -1;
-uint8_t clockField = 0;  // clock screen: the knob changes 0 the hours, 1 the minutes
+uint8_t clockField = CF_HOUR;  // clock screen: the field that the knob and the -/+ buttons change
 bool gameKnob = false;   // minigame: the knob moved the pet, so it stops chasing the ball
 int knobInjected = 0;    // detents from the KNOB serial command (tests without hands)
+#if HAS_DESK_CLOCK
+bool deskForced = false;  // DESK 1: the desk clock shown now (tests)
+#endif
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -810,6 +814,9 @@ void loop() {
   wasRunReady = runReady;
   hapticEvents(now);
   fxEvents(now);
+#if HAS_SKY_DETAIL
+  petRoutine(now);
+#endif
 
 #if HAS_LOCK_CONTROLS
   pollPwrButton();  // lock input before handling touch/BOOT in this pass
@@ -1085,6 +1092,60 @@ void fxEvents(uint32_t now) {
 #endif
 }
 
+#if HAS_SKY_DETAIL
+// Local hour of the real clock, never the one SKY fixes for screenshots: a test
+// sky must not put the pet to bed or get it up. -1 with no clock.
+static int clockHour() {
+  struct tm local = {};
+  return clockLocalTime(pet.lastSeenEpoch, local) ? local.tm_hour : -1;
+}
+
+// The pet's own day (daylife.h). From 20:00 a pet still up nods off now and
+// then; one put to bed at night gets up by itself in the morning, stretching,
+// when someone looks at it. The light button still rules: it can go back to
+// bed, and a nap in the daytime is left alone.
+uint32_t goodMorningUntil = 0;
+void petRoutine(uint32_t now) {
+  static bool sleptAtNight = false;
+  static uint32_t nextNod = 0;
+  const int h = clockHour();
+  if (pet.isEgg() || pet.ceremony || pet.evolving() || h < 0) return;
+  if (!pet.sleeping) sleptAtNight = false;
+  else if (daylife::drowsyHour(h)) sleptAtNight = true;
+  const bool looking = !screenOff && dimStage == DIM_AWAKE && !pet.awaitingStarter() && !galleryOpen &&
+                       !gameOpen && !sackOpen && !kbOpen && !clockOpen && !cardOpen;
+  if (pet.sleeping) {
+    if (looking && daylife::wakesUp(h, sleptAtNight, pet.energy)) {
+      sleptAtNight = false;
+      pet.toggleLight();
+      goodMorningUntil = now + 5000;
+      fxBurst(FX_WAKE, (int)beh.x, PET_GROUND - 110, now);
+      if (pmd.has(PMD_POSE)) {  // a stretch
+        beh.mode = 2;
+        beh.act = PMD_POSE;
+        beh.t0 = now;
+        beh.until = now + pmdActTotalMs(pmd.acts[PMD_POSE]) * 2;
+      }
+    }
+    return;
+  }
+  if (!looking || !daylife::drowsyHour(h) || pet.mood() != MOOD_HAPPY || beh.mode == 2) {
+    nextNod = 0;
+    return;
+  }
+  if (!nextNod) nextNod = now + 8000 + random(12000);
+  if ((int32_t)(now - nextNod) < 0) return;
+  nextNod = now + 25000 + random(20000);
+  if (pmd.has(PMD_NOD)) {
+    beh.mode = 2;
+    beh.act = PMD_NOD;
+    beh.t0 = now;
+    beh.until = now + pmdActTotalMs(pmd.acts[PMD_NOD]);
+  }
+  fxBurst(FX_SLEEP_Z, (int)beh.x + 30, PET_GROUND - 92, now);
+}
+#endif
+
 void onTap(int16_t x, int16_t y);
 void onSwipe(int dir);
 void onSwipeV(int dir);
@@ -1123,11 +1184,16 @@ static bool uiSerialCommand(const String &line) {
   } else if (line.startsWith("VIB ")) {
     hapticSetLevel(line.substring(4).toInt());
     Serial.printf("vib=%u\n", hapticLevel());
+#if HAS_DESK_CLOCK
+  } else if (line.startsWith("DESK ")) {
+    deskForced = line.substring(5).toInt() != 0;
+    wakeUI();
+#endif
   } else if (line.startsWith("BUZZ ")) {
     hapticPlay((HapticFx)line.substring(5).toInt());
   } else if (line.startsWith("FX ")) {
     // plays a particle effect over the scene, without touching the pet:
-    // 0 hearts, 1 egg crack, 2 hatch, 3 evolution
+    // 0 hearts, 1 egg crack, 2 hatch, 3 evolution, 4 good morning
     uint32_t now = millis();
     int fx = line.substring(3).toInt();
     wakeUI();
@@ -1140,6 +1206,8 @@ static bool uiSerialCommand(const String &line) {
     } else if (fx == 3) {
       for (int i = 0; i < 16; i++) fxBurst(FX_EVOLVE_GATHER, CX, PET_GROUND - 96, now + i * 100);
       fxBurst(FX_EVOLVE_BURST, CX, PET_GROUND - 96, now + 1700);
+    } else if (fx == 4) {
+      fxBurst(FX_WAKE, CX, PET_GROUND - 110, now);
     } else {
       Serial.println("ERR");
       return true;
@@ -1407,7 +1475,7 @@ void handleKnob() {
   if (ctx != lastCtx) {  // a new screen starts with no highlight
     lastCtx = ctx;
     knobSel = -1;
-    clockField = 0;
+    clockField = CF_HOUR;
     gameKnob = false;
   }
   // the knob task clicks each detent at once, on the screens where it moves something
@@ -1455,9 +1523,7 @@ void handleKnob() {
       }
       break;
     case KC_CLOCK:
-      if (clockField == 0) clockH = ((clockH + steps) % 24 + 24) % 24;
-      else clockM = ((clockM + steps) % 60 + 60) % 60;
-      if (knobSel < 0) knobSel = 0;  // show which field turns
+      clockStepField(clockF, clockField, steps);
       break;
     case KC_GAME:
       gameKnob = true;
@@ -1932,6 +1998,7 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
         gfx->fillRect(gx + b * 5, HORIZON + 6, 2, 8 + (b == 0 ? 4 : 0), dk);
   }
 #if HAS_SKY_DETAIL
+  lifeDraw(sky, biome, now, HORIZON, soil);
   skyDrawWeather(sky, now, HORIZON, PET_GROUND);
 #endif
 }
@@ -2123,7 +2190,7 @@ static uint32_t screenKey() {
     h = mixKey(h, nameLen);
     for (int i = 0; i < nameLen; i++) h = mixKey(h, (uint8_t)nameBuf[i]);
   } else if (clockOpen) {
-    h = mixKey(h, clockH * 60 + clockM);
+    h = mixKey(h, clockEditEpoch(clockF));
     h = mixKey(h, clockField);
     h = mixKey(h, hapticLevel());
     h = mixKey(h, audioEnabled());
@@ -2145,6 +2212,61 @@ static uint32_t screenKey() {
 }
 bool screenKeyValid = false;  // (el renderer del host lo invalida entre escenas)
 uint32_t lastScreenKey = 0;
+
+#if HAS_DESK_CLOCK
+// Desk clock: once the scene dims, the screen turns black (on an AMOLED that is
+// light off) with the time large, the date, and the pet small, asleep or idle.
+// The whole face moves a few pixels each minute so no pixel stays lit in place
+// for hours. DESK 1 shows it now (tests), DESK 0 goes back.
+static bool deskClockShown() {
+  if (deskForced) return true;
+  return dimStage != DIM_AWAKE && !pet.ceremony && !pet.evolving() && !feedMenuUntil && !confirmUntil &&
+         !choiceKind;
+}
+
+static const uint16_t DESK_INK = C565(0xE0, 0xDC, 0xD0), DESK_DIM = C565(0x86, 0x84, 0x90);
+
+// The pet, small, standing on the face at (cx, groundY): asleep, with a quiet Z,
+// or idle.
+static void deskPet(int cx, int groundY, uint32_t now) {
+  if (pet.isEgg()) {
+    drawMap(SPR_EGG, SPRITE_H, cx - 32, groundY - 64, 2, false);
+    return;
+  }
+  if (!pmd.loaded) return;
+  uint8_t act = pet.sleeping && pmd.has(PMD_SLEEP) ? PMD_SLEEP : PMD_IDLE;
+  drawPmdAct(act, cx, groundY, now, true, false, 2);
+  if (pet.sleeping) {
+    gfx->setTextColor(DESK_DIM);
+    setSize(2);
+    setCur(cx + 40, groundY - 70 - (int)((now / 1000) % 3) * 6);
+    printT("z");
+  }
+}
+
+void renderDeskClock() {
+  const uint32_t now = millis();
+  gfx->fillScreen(RGB565_BLACK);
+  struct tm t = {};
+  if (!clockLocalTime(rtcEpoch(), t)) t.tm_hour = 12;
+  const int m = t.tm_hour * 60 + t.tm_min;
+  const int dx = (m * 7) % 13 - 6, dy = (m * 5) % 9 - 4;  // the minute's small shift
+  char s[48];
+  snprintf(s, sizeof(s), "%02d:%02d", t.tm_hour, t.tm_min);
+  gfx->setTextColor(DESK_INK);
+  setSize(12);
+  setCur(CX - 177 + dx, 112 + dy);
+  printT(s);
+  dateLabel(s, sizeof(s), t.tm_wday, t.tm_mon + 1, t.tm_mday);
+  gfx->setTextColor(DESK_DIM);
+  setSize(3);
+  setCur(centerX(s, 3) + dx, 226 + dy);
+  printT(s);
+  gfx->drawFastHLine(CX - 90 + dx, 381 + dy, 180, C565(0x26, 0x26, 0x2C));
+  deskPet(CX + dx, 380 + dy, now);
+  flushUI();
+}
+#endif
 
 // Dibuja un frame y devuelve true si lo ha volcado al panel.
 bool render() {
@@ -2192,11 +2314,21 @@ bool render() {
     renderCard();
     return true;
   }
+#if HAS_DESK_CLOCK
+  if (deskClockShown()) {
+    renderDeskClock();
+    return true;
+  }
+#endif
   int h = sceneHour();
   gNight = pet.sleeping || h < 6 || h >= 20;
   // drawScene cubre la pantalla completa (LCD_WIDTH x LCD_HEIGHT): sin fillScreen(NEGRO) previo para
   // que un flush DMA solapado nunca capture negro a medias (anti-parpadeo)
-  drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
+  uint8_t biome = pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome;
+#if HAS_SKY_DETAIL
+  if (skyForcedBiome() >= 0) biome = (uint8_t)skyForcedBiome();  // SKYBIOME over serial
+#endif
+  drawScene(biome, millis(), gNight);
 
   if (pet.ceremony) {
     const DexEntry &d = DEX_TBL[pet.speciesId];
@@ -2739,31 +2871,55 @@ void drawCardStat(int y, const char *label, uint16_t val, uint16_t maxBar, uint1
   if (fw > 2) gfx->fillRoundRect(bx, y + 2, fw, 11, 3, color);
 }
 
-// ---------- ajuste de hora en pantalla (deslizar abajo) ----------
-// El usuario pone su hora LOCAL. Sin zona horaria (lo normal) se usa tal cual,
-// como siempre; con una zona puesta (TZ) se convierte a UTC con mktime.
-// Preserva el dia local (no rompe racha/edad) y no aplica envejecimiento.
+// ---------- ajuste de fecha y hora en pantalla (deslizar abajo) ----------
+// El usuario pone su fecha y hora LOCALES. Sin zona horaria (lo normal) se usan
+// tal cual, como siempre; con una zona puesta (TZ) se convierten a UTC con mktime.
+// No aplica envejecimiento, y si cambia el dia el calendario de cuidados se mueve
+// con el, para que corregir una fecha equivocada no rompa la racha.
 
 void openClock() {
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
-  clockEditFields(e, clockH, clockM);
+  clockEditFields(e, clockF);
   clockOpen = true;
 }
 
 void applyClock() {
   uint32_t base = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
-  uint32_t e = clockEditEpoch(base, clockH, clockM);  // always yields a time, even with no RTC yet
+  uint32_t e = clockEditEpoch(clockF);
+  uint32_t was = clockLocalDay(base), now = clockLocalDay(e);
+  if (was && now) pet.shiftCalendar((int32_t)(now - was));
   rtcSetEpoch(e);
   pet.setClock(e);
   clockOpen = false;
 }
 
+// The clock screen's layout. The selected field has a highlight behind it, and
+// the two big buttons under the date change it; the knob turns it too.
+#define CLOCK_TIME_Y 100   // HH:MM, size 7
+#define CLOCK_DATE_Y 178   // DD/MM/YYYY, size 4
+#define CLOCK_BTN_Y 220    // - and +
+#define CLOCK_BTN_W 96
+#define CLOCK_BTN_H 58
+
+// Where each field's digits are: x, y, w, h of its highlight.
+static void clockFieldBox(uint8_t f, int &x, int &y, int &w, int &h) {
+  switch (f) {
+    case CF_HOUR: x = CX - 113; y = CLOCK_TIME_Y - 8; w = 100; h = 72; break;
+    case CF_MIN: x = CX + 13; y = CLOCK_TIME_Y - 8; w = 100; h = 72; break;
+    case CF_DAY: x = CX - 128; y = CLOCK_DATE_Y - 8; w = 64; h = 44; break;
+    case CF_MON: x = CX - 56; y = CLOCK_DATE_Y - 8; w = 64; h = 44; break;
+    default: x = CX + 16; y = CLOCK_DATE_Y - 8; w = 112; h = 44; break;
+  }
+}
+
+static const StrId CLOCK_FIELD_NAME[CF_COUNT] = { S_HOUR, S_MIN, S_DAY, S_MONTH, S_YEAR };
+
 void drawClockBtn(int x, int y, const char *l) {
-  gfx->fillRoundRect(x, y, 58, 58, 12, UI_WHITE);
-  gfx->drawRoundRect(x, y, 58, 58, 12, UI_INK);
+  gfx->fillRoundRect(x, y, CLOCK_BTN_W, CLOCK_BTN_H, 14, UI_WHITE);
+  gfx->drawRoundRect(x, y, CLOCK_BTN_W, CLOCK_BTN_H, 14, UI_INK);
   gfx->setTextColor(UI_INK);
   setSize(4);
-  setCur(x + 17, y + 15);
+  setCur(x + (CLOCK_BTN_W - 24) / 2, y + 15);
   printT(l);
 }
 
@@ -2810,27 +2966,29 @@ void renderClock() {
   setCur(centerX(T(S_SET_TIME), 3), 44);
   printT(T(S_SET_TIME));
 
-  // the knob turns the highlighted field; a tap on the digits picks the field
-  int fx = clockField == 0 ? CX - 113 : CX + 13;
-  if (knobSel >= 0) drawKnobFocus(fx, 100, 100, 72, 12, true);
-  char t[8];
-  snprintf(t, sizeof(t), "%02d:%02d", clockH, clockM);
+  // a tap on the digits picks the field; the buttons and the knob change it
+  int bx, by, bw, bh;
+  clockFieldBox(clockField, bx, by, bw, bh);
+  drawKnobFocus(bx, by, bw, bh, 12, true);
+  char t[12];
+  snprintf(t, sizeof(t), "%02d:%02d", clockF.hour, clockF.min);
   gfx->setTextColor(UI_INK);
   setSize(7);
-  setCur(CX - 105, 108);
+  setCur(CX - 105, CLOCK_TIME_Y + 8);
   printT(t);
-  if (knobSel >= 0) drawKnobFocus(fx, 100, 100, 72, 12, false);
+  snprintf(t, sizeof(t), "%02d/%02d/%04d", clockF.day, clockF.mon, clockF.year);
+  setSize(4);
+  setCur(CX - 120, CLOCK_DATE_Y);
+  printT(t);
+  drawKnobFocus(bx, by, bw, bh, 12, false);
 
-  drawClockBtn(104 + UI_DX, 190, "-");  // hora -
-  drawClockBtn(170 + UI_DX, 190, "+");  // hora +
-  drawClockBtn(252 + UI_DX, 190, "-");  // min -
-  drawClockBtn(318 + UI_DX, 190, "+");  // min +
+  drawClockBtn(CX - 54 - CLOCK_BTN_W, CLOCK_BTN_Y, "-");
+  drawClockBtn(CX + 54, CLOCK_BTN_Y, "+");
+  const char *fname = T(CLOCK_FIELD_NAME[clockField]);
   setSize(2);
-  gfx->setTextColor(UI_TRACK);
-  setCur(120 + UI_DX, 256);
-  printT(T(S_HOUR));
-  setCur(276 + UI_DX, 256);
-  printT(T(S_MIN));
+  gfx->setTextColor(UI_INK);
+  setCur(centerX(fname, 2), CLOCK_BTN_Y + 22);
+  printT(fname);
 
   // sonido: un altavoz y tres barras con el volumen, o una X si esta apagado
   {
@@ -2942,24 +3100,19 @@ static void settingsPillTap(uint8_t i) {
 // a row by its whole band, gaps and labels included, and within the row to the
 // nearest target, so a finger a little off still lands.
 void clockTap(int16_t x, int16_t y) {
-#if HAS_KNOB
-  if (y >= 92 && y < 182 && x >= CX - 130 && x <= CX + 130) {  // las cifras: campo de la rueda
-    clockField = x < CX ? 0 : 1;
-    if (knobSel < 0) knobSel = 0;
+  if (y >= 84 && y < 214 && x >= CX - 150 && x <= CX + 150) {  // the digits pick the field
+    if (y < CLOCK_DATE_Y - 8) clockField = x < CX ? CF_HOUR : CF_MIN;
+    else clockField = x < CX - 60 ? CF_DAY : x < CX + 12 ? CF_MON : CF_YEAR;
     hapticPlay(HFX_TICK);
     return;
   }
-#endif
-  if (y >= 182 && y < 270) {  // +/- buttons and the HOUR/MIN labels under them
-    if (x < 80 + UI_DX || x > 400 + UI_DX) return;
-    if (x < 166 + UI_DX) clockH = (clockH + 23) % 24;
-    else if (x < 240 + UI_DX) clockH = (clockH + 1) % 24;
-    else if (x < 314 + UI_DX) clockM = (clockM + 59) % 60;
-    else clockM = (clockM + 1) % 60;
+  if (y >= 214 && y < 284) {  // - and + change it; the field's name between them is a gap
+    if (x < CX - 200 || x > CX + 200 || abs(x - CX) < 30) return;
+    clockStepField(clockF, clockField, x < CX ? -1 : 1);
     hapticPlay(HFX_TICK);
     return;
   }
-  if (y >= 270 && y < 334) {  // the pills
+  if (y >= 284 && y < 334) {  // the pills
     int best = -1, bestD = 0;
     for (uint8_t i = 0; i < PILL_COUNT; i++) {
       const PillRect p = settingsPill(i);
@@ -4013,6 +4166,9 @@ const char *eggMsg() {
 
 const char *statusMsg() {
   if (pet.evolving()) return T(S_EVOLVING);
+#if HAS_SKY_DETAIL
+  if (timeLeft(goodMorningUntil)) return T(S_GOOD_MORNING);
+#endif
   if (bathUntil) return "Splish splash!";  // onomatopeya universal
   if (pet.sleeping) return "Zzz...";
   if (pet.eating()) return T(S_EATING);
@@ -4021,6 +4177,9 @@ const char *statusMsg() {
   if (pet.hygiene < 25) return T(S_NEEDS_BATH);
   if (pet.energy < 25) return T(S_EXHAUSTED);
   if (pet.joy < 25) return T(S_SAD);
+#if HAS_SKY_DETAIL
+  if (daylife::drowsyHour(clockHour())) return T(S_SLEEPY);
+#endif
   if (pet.weight > 60) return T(S_CHUBBY);
   if (pet.shiny && pet.ageMinutes < 15) return T(S_IS_SHINY);
   return T(S_HAPPY);

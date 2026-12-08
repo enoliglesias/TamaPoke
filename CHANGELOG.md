@@ -8,6 +8,13 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Added
+
+- **The clock screen sets the date too.** Tap a field (hour, minute, day, month
+  or year) and change it with − / + (or the knob on the P4 Knob). Correcting a
+  wrong date keeps the streak and does not age the pet. Laid out and tested on
+  the P4 Knob; the other boards share the screen.
+
 ### Fixed
 
 - **Each Bluetooth session left some free heap unreturned until the next reboot**
