@@ -1581,7 +1581,8 @@ void handleTouch() {
     if (!holdFired && !swallowGesture) {
       if (abs(dx) > 80 && abs(dy) < 70 && dt < 800) onSwipe(dx > 0 ? 1 : -1);
       else if (abs(dy) > 80 && abs(dx) < 70 && dt < 800) onSwipeV(dy > 0 ? 1 : -1);
-      else if (dt < 1500 && abs(dx) < 40 && abs(dy) < 40) onTap(tX0, tY0);
+      // a finger rolls a few pixels while it presses; swipes start at 80
+      else if (dt < 1500 && abs(dx) < 56 && abs(dy) < 56) onTap(tX0, tY0);
     }
   }
   wasPressed = pressed;
@@ -1643,6 +1644,32 @@ void onSwipe(int dir) {
   }
 }
 
+// The card. Its targets are small for a finger on the round panel, so the hit
+// areas reach past what is drawn: the name (or the hint under it) renames, the
+// training button opens the bag, a tap on either side turns the page, and one
+// in the middle, on "tap: back" or past the first or last page closes the card.
+void cardTap(int16_t x, int16_t y) {
+  if (cardPage == 0 && (y < 100 || (y >= 318 && y <= 352))) {
+    hapticPlay(HFX_TICK);
+    openKeyboard();
+    return;
+  }
+  if (cardPage == 1 && y >= 286 && y <= 354 && x >= 80 + UI_DX && x <= 386 + UI_DX) {
+    cardOpen = false;
+    startSack();
+    return;
+  }
+  if (y < 388) {
+    const int p = x < CX - 80 ? cardPage - 1 : x > CX + 80 ? cardPage + 1 : -1;
+    if (p >= 0 && p <= 3) {
+      cardPage = p;
+      hapticPlay(HFX_TICK);
+      return;
+    }
+  }
+  cardOpen = false;
+}
+
 void onTap(int16_t x, int16_t y) {
   // Serial.printf("TOUCH %d %d\n", x, y);  // diagnostico (silenciado: satura el log)
   if (pet.awaitingStarter()) {  // primera partida: elegir inicial
@@ -1672,13 +1699,7 @@ void onTap(int16_t x, int16_t y) {
   }
   if (pet.ceremony) return;  // durante la despedida no hay botones
   if (cardOpen) {
-    if (cardPage == 0 && y < 84) openKeyboard();  // tocar el nombre = renombrar
-    else if (cardPage == 1 && y >= 300 && y <= 340 && x >= 96 + UI_DX && x <= 370 + UI_DX) {
-      cardOpen = false;            // boton ENTRENAR FUERZA
-      startSack();
-    } else {
-      cardOpen = false;
-    }
+    cardTap(x, y);
     return;
   }
   if (gameOpen) {
@@ -2756,9 +2777,6 @@ static PillRect settingsPill(uint8_t i) {
   return R[i];
 #endif
 }
-static bool inPill(const PillRect &p, int16_t x, int16_t y) {
-  return p.w && x >= p.x && x < p.x + p.w && y >= p.y && y <= p.y + PILL_H;
-}
 static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "NL" };
 
 // tres barras crecientes (brillo, volumen); las `lit` primeras van rellenas
@@ -2888,22 +2906,9 @@ void renderClock() {
   flushUI();
 }
 
-void clockTap(int16_t x, int16_t y) {
-#if HAS_KNOB
-  if (y >= 100 && y <= 172 && x >= CX - 113 && x <= CX + 113) {  // las cifras: campo de la rueda
-    clockField = x < CX ? 0 : 1;
-    if (knobSel < 0) knobSel = 0;
-    return;
-  }
-#endif
-  if (y >= 190 && y <= 248) {  // fila de botones +/-
-    if (x >= 104 + UI_DX && x < 162 + UI_DX) clockH = (clockH + 23) % 24;
-    else if (x >= 170 + UI_DX && x < 228 + UI_DX) clockH = (clockH + 1) % 24;
-    else if (x >= 252 + UI_DX && x < 310 + UI_DX) clockM = (clockM + 59) % 60;
-    else if (x >= 318 + UI_DX && x < 376 + UI_DX) clockM = (clockM + 1) % 60;
-    return;
-  }
-  if (inPill(settingsPill(PILL_SND), x, y)) {  // cicla sonido: alto, medio, bajo, apagado
+// What each settings pill does when tapped.
+static void settingsPillTap(uint8_t i) {
+  if (i == PILL_SND) {  // cicla sonido: alto, medio, bajo, apagado
     if (!audioEnabled()) {
       audioSetVolume(0);
       audioSetEnabled(true);
@@ -2913,30 +2918,65 @@ void clockTap(int16_t x, int16_t y) {
       audioSetEnabled(false);
     }
     if (audioEnabled()) sfxPlay(SFX_TAP);    // se oye el nivel nuevo
-    return;
-  }
-  if (inPill(settingsPill(PILL_VIB), x, y)) {  // cicla vibracion: fuerte, media, suave, apagada
+  } else if (i == PILL_VIB) {  // cicla vibracion: fuerte, media, suave, apagada
     uint8_t lv = hapticLevel();
     hapticSetLevel(lv == 0 ? HAPTIC_LEVELS - 1 : lv - 1);
     hapticPlay(HFX_HEART);                   // se nota la fuerza nueva
-    return;
-  }
-  if (inPill(settingsPill(PILL_BRI), x, y)) {  // cicla brillo: alto, medio, bajo
+  } else if (i == PILL_BRI) {  // cicla brillo: alto, medio, bajo
     userDim = (userDim + 1) % BRIGHT_LEVELS;
     Preferences p;
     p.begin("tamapoke", false);
     p.putUChar("bri", userDim);
     p.end();
     sfxPlay(SFX_TAP);
-    return;
-  }
-  if (inPill(settingsPill(PILL_LANG), x, y)) {  // cicla idioma
+    hapticPlay(HFX_TICK);
+  } else if (i == PILL_LANG) {  // cicla idioma
     setLang((Lang)((gLang + 1) % LANG_COUNT));
     applyLangFont();  // la fuente cambia con el idioma
     sfxPlay(SFX_TAP);
+    hapticPlay(HFX_TICK);
+  }
+}
+
+// The settings screen is a stack of rows of small targets. A tap is matched to
+// a row by its whole band, gaps and labels included, and within the row to the
+// nearest target, so a finger a little off still lands.
+void clockTap(int16_t x, int16_t y) {
+#if HAS_KNOB
+  if (y >= 92 && y < 182 && x >= CX - 130 && x <= CX + 130) {  // las cifras: campo de la rueda
+    clockField = x < CX ? 0 : 1;
+    if (knobSel < 0) knobSel = 0;
+    hapticPlay(HFX_TICK);
     return;
   }
-  if (y >= 340 && y <= 388 && x >= 133 + UI_DX && x <= 333 + UI_DX) { applyClock(); return; }
+#endif
+  if (y >= 182 && y < 270) {  // +/- buttons and the HOUR/MIN labels under them
+    if (x < 80 + UI_DX || x > 400 + UI_DX) return;
+    if (x < 166 + UI_DX) clockH = (clockH + 23) % 24;
+    else if (x < 240 + UI_DX) clockH = (clockH + 1) % 24;
+    else if (x < 314 + UI_DX) clockM = (clockM + 59) % 60;
+    else clockM = (clockM + 1) % 60;
+    hapticPlay(HFX_TICK);
+    return;
+  }
+  if (y >= 270 && y < 334) {  // the pills
+    int best = -1, bestD = 0;
+    for (uint8_t i = 0; i < PILL_COUNT; i++) {
+      const PillRect p = settingsPill(i);
+      if (!p.w) continue;
+      const int d = abs(x - (p.x + p.w / 2));
+      if (d <= p.w / 2 + 16 && (best < 0 || d < bestD)) {
+        best = i;
+        bestD = d;
+      }
+    }
+    if (best >= 0) settingsPillTap((uint8_t)best);
+    return;
+  }
+  if (y >= 334 && y <= 402 && x >= 110 + UI_DX && x <= 356 + UI_DX) {
+    hapticPlay(HFX_TICK);
+    applyClock();
+  }
 }
 
 // llama + numero de racha arriba a la izquierda
@@ -3169,6 +3209,18 @@ void renderCard() {
   else if (cardPage == 1) renderCardStats();
   else if (cardPage == 2) renderCardMedals();
   else renderCardProgress();
+
+  // a tap on either side turns the page: chevrons by the dots where there is one to go to
+  gfx->setTextColor(UI_TRACK);
+  setSize(2);
+  if (cardPage > 0) {
+    setCur(160 + UI_DX, 367);
+    printT("<");
+  }
+  if (cardPage < 3) {
+    setCur(294 + UI_DX, 367);
+    printT(">");
+  }
 
   // indicador de 4 paginas + ayuda
   for (int i = 0; i < 4; i++) {
