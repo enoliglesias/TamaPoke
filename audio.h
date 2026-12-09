@@ -30,3 +30,6 @@ inline int16_t sfxAmp(uint8_t level) { return level == 1 ? 2000 : level >= 2 ? 7
 void audioSetSleeping(bool sleeping);  // dormida: amplificador apagado
 bool audioBusy();                      // un efecto pedido en reposo aun puede estar sonando: no dormir la CPU
 void audioSetIdle(bool idle);          // sin uso reciente: amplificador apagado (un efecto lo enciende 4 s)
+void audioPause();                     // stop the I2S stream before a light sleep...
+void audioResume();                    // ...and start it again after
+void audioCheckCodec();                // set the codec up again if it lost its settings

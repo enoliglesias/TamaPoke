@@ -66,11 +66,18 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   orange and red when it runs low.
 
 - **The screen turns off after 5 minutes on battery (P4 Knob).** It used to
-  stay at brightness 8 drawing a frame a second, and as the board cannot
-  light-sleep it drained about 40 % of the 800 mAh cell an hour doing nothing.
-  Now the panel sleeps and nothing is drawn until a touch, the knob or a button
-  wakes it; with USB, while charging or in a game it still only dims
+  stay at brightness 8 drawing a frame a second, and as the board never slept
+  it drained about 40 % of the 800 mAh cell an hour doing nothing. Now the
+  panel sleeps and nothing is drawn until a touch, the knob or a button wakes
+  it; with USB, while charging or in a game it still only dims
   (`AUTO_SCREEN_OFF` in `board.h`, `screenDark()` in `power.h`).
+- **Light sleep on the P4 Knob while the screen is off.** Turning the panel
+  off alone saved almost nothing: the chip kept running and streaming frames
+  to it. With the screen off or the pocket lock on, the DSI stream now stops
+  (its buffers freed and the link powered down) and the chip light-sleeps as
+  the S3 boards do, woken by a touch, the knob, BOOT or PWR; the screen is back
+  in about 0.3 s. Sleeping with the stream running reset the chip, so it never
+  sleeps while the screen shows anything, a vibration plays or sound is on.
 
 - **Fruit instead of three look-alike berries.** The red, blue and green berries
   are now cherries, a banana and a slice of watermelon, each with its own
@@ -81,6 +88,11 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Fixed
 
+- **Sound lost until a restart (P4 Knob).** Now and then the ES8389 codec drops
+  its analog settings and stays silent while the game keeps sending it sound.
+  The loop checks one of its registers every 3 s and sets the codec up again
+  when it changed. The I2S stream also stops before each light sleep and starts
+  again after it: sleeping with it running left every write timing out.
 - **The battery never charged full (P4 Knob).** The PMU kept its defaults: a
   200 mA charge that ended once the current fell under 125 mA, well short of
   full for the board's 800 mAh cell, while its gauge already showed 100 %. It

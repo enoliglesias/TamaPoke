@@ -538,6 +538,44 @@ static bool panelAutoOff = false;  // asleep because the screen went dark on bat
 static bool touchNeedsRelease = false;
 #endif
 static uint8_t panelBrightness = 255;  // ultimo brillo enviado al panel (255 = forzar el primero)
+
+#if HAS_LOCK_CONTROLS
+// Panel sleep for the pocket lock and the dark screen. On the P4 the DSI stream stops too
+// (p4display.h), so the chip can light-sleep; on waking the canvas takes one of the new buffers.
+static void panelSleep() {
+  panelBrightness = 0;
+#if defined(BOARD_P4_KNOB_175)
+  panel->suspend();
+  static_cast<P4Canvas *>(gfx)->rebind();
+#else
+  panel->setBrightness(0);
+  panel->displayOff();  // CO5300 DISPOFF (0x28), SLPIN (0x10); NOT shared DCDC1
+#endif
+}
+
+static void panelWake() {
+#if defined(BOARD_P4_KNOB_175)
+  if (!panel->resume()) {  // no buffers to draw in: start over rather than draw into nothing
+    Serial.println("DSI: resume failed, restarting");
+    pet.flushSave();
+    ESP.restart();
+  }
+  static_cast<P4Canvas *>(gfx)->rebind();
+#else
+  panel->displayOn();  // CO5300 DISPON + SLPOUT, library's 120 ms delays
+#endif
+}
+#endif
+
+// Nothing streams to the panel (P4 with the screen dark or locked): no frame can be drawn,
+// and only then may the chip light-sleep
+static bool panelStreamOff() {
+#if defined(BOARD_P4_KNOB_175)
+  return panel->suspended();
+#else
+  return false;
+#endif
+}
 #if HAS_LOCK_CONTROLS
 static char controlToast[48] = "";
 static uint32_t controlToastUntil = 0;
@@ -638,7 +676,7 @@ void pollPwrButton() {
     Serial.println("PWR triple: Locked");
   } else {
     if (panelSleeping) {
-      panel->displayOn();  // CO5300 DISPON + SLPOUT, library's 120 ms delays
+      panelWake();
       panelSleeping = false;
     }
     screenOff = false;
@@ -667,9 +705,7 @@ void updateScreenLock(uint32_t now) {
 #if HAS_LOCK_CONTROLS
   // Leave time for the preceding canvas QSPI DMA to finish before sending commands.
   if (screenLock.blank(now) && !panelSleeping && now - lastRender >= 100) {
-    panel->setBrightness(0);
-    panelBrightness = 0;
-    panel->displayOff();  // CO5300 DISPOFF (0x28), SLPIN (0x10); NOT shared DCDC1
+    panelSleep();
     panelSleeping = true;
     Serial.println("Screen lock: CO5300 off/asleep; touch and BOOT ignored");
   }
@@ -974,6 +1010,11 @@ void loop() {
   // Aqui cubre todas las vias: el boton de luz, el sueno nocturno y el que llega
   // aplicado desde la progresion offline.
   audioSetSleeping(pet.sleeping);
+  static uint32_t lastCodecCheck = 0;
+  if (now - lastCodecCheck >= 3000) {
+    lastCodecCheck = now;
+    audioCheckCodec();
+  }
 
   // avisa con un sonido cuando el bicho pasa a estar listo para evolucionar
   // (incluye el caso de cumplir al despertar). canEvolveNow es false durmiendo.
@@ -1102,7 +1143,7 @@ void loop() {
   batSetPollMs(powerCacheMs(pc));
   uint32_t interval = frameIntervalMs(pc);
   bool drewFrame = false;
-  if (interval && now - lastRender >= interval) {
+  if (interval && now - lastRender >= interval && !panelStreamOff()) {
     lastRender = now;
     drewFrame = render();
 #if HAS_LOCK_CONTROLS
@@ -1173,12 +1214,10 @@ void updateBrightness(uint32_t now) {
   // Any wake (touch, knob, button, a visible event) goes through wakeUI() and brings it back.
   bool dark = screenDark(c) && !c.screenOff;
   if (dark && !panelAutoOff && now - lastRender >= 100) {
-    panel->setBrightness(0);
-    panelBrightness = 0;
-    panel->displayOff();
+    panelSleep();
     panelAutoOff = true;
   } else if (!dark && panelAutoOff) {
-    panel->displayOn();
+    panelWake();
     panelAutoOff = false;
   }
   if (panelAutoOff) return;
@@ -1206,7 +1245,13 @@ void idleWait(PowerCtx c) {
   controlsBusy = pwrButton.active() || (!locked && bootButton.active());
 #endif
   bool syncBusy = manualSyncState != SYNC_IDLE || btTimeBusy();
-  if (!controlsBusy && !syncBusy && lightSleepAllowed(c) && millis() - lastRender >= 100 && !audioBusy()) {
+#if defined(BOARD_P4_KNOB_175)
+  bool panelIdle = panelStreamOff();  // sleeping with the DSI stream running resets the chip
+#else
+  bool panelIdle = true;
+#endif
+  if (!controlsBusy && !syncBusy && panelIdle && lightSleepAllowed(c) && millis() - lastRender >= 100 &&
+      !audioBusy() && !hapticBusy()) {
     c.usb = usbPresentNow();
     if (!lightSleepAllowed(c)) { delay(idleDelayMs(c)); return; }
     if (touchWake && digitalRead(TP_INT) == LOW) { gTouchIrq = true; delay(1); return; }
@@ -1226,11 +1271,38 @@ void idleWait(PowerCtx c) {
     gpio_wakeup_enable((gpio_num_t)PWR_SENSE_PIN, GPIO_INTR_HIGH_LEVEL);
     if (!locked) gpio_wakeup_enable((gpio_num_t)BOOT_BUTTON_PIN, GPIO_INTR_LOW_LEVEL);
 #endif
+#if HAS_KNOB
+    // a detent pulls its switch low; its edge interrupt is off meanwhile, or the low level
+    // would fire it over and over on waking
+    const gpio_num_t knobPins[] = {(gpio_num_t)KNOB_CW_PIN, (gpio_num_t)KNOB_CCW_PIN};
+    if (!locked) {
+      for (gpio_num_t p : knobPins) {
+        gpio_intr_disable(p);
+        gpio_wakeup_enable(p, GPIO_INTR_LOW_LEVEL);
+      }
+    }
+#endif
     esp_sleep_enable_gpio_wakeup();
+    audioPause();
     esp_light_sleep_start();
+    audioResume();
 #if HAS_LOCK_CONTROLS
     gpio_wakeup_disable((gpio_num_t)PWR_SENSE_PIN);
     if (!locked) gpio_wakeup_disable((gpio_num_t)BOOT_BUTTON_PIN);
+#endif
+#if HAS_KNOB
+    if (!locked) {
+      for (gpio_num_t p : knobPins) {
+        gpio_wakeup_disable(p);
+        gpio_set_intr_type(p, GPIO_INTR_ANYEDGE);
+        gpio_intr_enable(p);
+      }
+    }
+#endif
+#if AUTO_SCREEN_OFF
+    // a touch, a detent or a button woke it: wake the screen even if the pulse already ended
+    // (a detent lasts ~5 ms); as from the dim, that first touch or turn does nothing else
+    if (!locked && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO) wakeUI();
 #endif
     if (touchWake) {
       gpio_wakeup_disable((gpio_num_t)TP_INT);

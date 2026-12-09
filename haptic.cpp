@@ -232,6 +232,10 @@ void hapticBegin() {
   Serial.printf("haptic: motor on GPIO%d/GPIO%d, level %u\n", HAPTIC_IN1_PIN, HAPTIC_IN2_PIN, level_);
 }
 
+// The steps and the guard run on esp_timer, which a light sleep would hold up
+// with the motor on and the guard stopped
+bool hapticBusy() { return timer_ && esp_timer_is_active(timer_); }
+
 void hapticPlay(HapticFx fx) {
   if (!timer_ || level_ == 0) return;
   switch (fx) {

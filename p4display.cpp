@@ -51,9 +51,7 @@ bool IRAM_ATTR P4Co5300Dsi::frameDone(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_
   return false;
 }
 
-bool P4Co5300Dsi::begin(int32_t) {
-  if (dpi_) return true;
-
+bool P4Co5300Dsi::startLink() {
   esp_ldo_channel_config_t ldo = {};
   ldo.chan_id = DSI_PHY_LDO_CHANNEL;
   ldo.voltage_mv = DSI_PHY_LDO_MV;
@@ -102,6 +100,12 @@ bool P4Co5300Dsi::begin(int32_t) {
     dpi_ = nullptr;
     return false;
   }
+  return true;
+}
+
+bool P4Co5300Dsi::begin(int32_t) {
+  if (dpi_) return true;
+  if (!startLink()) return false;
 
   // Hardware reset, active low (timings from the CO5300 driver)
   gpio_reset_pin((gpio_num_t)LCD_RESET);
@@ -120,7 +124,10 @@ bool P4Co5300Dsi::begin(int32_t) {
     }
     if (c.delayMs) delay(c.delayMs);
   }
+  return startStream();
+}
 
+bool P4Co5300Dsi::startStream() {
   esp_lcd_dpi_panel_event_callbacks_t cbs = {};
   cbs.on_frame_buf_complete = frameDone;
   if (esp_lcd_dpi_panel_register_event_callbacks(dpi_, &cbs, this) != ESP_OK ||
@@ -205,6 +212,30 @@ void P4Co5300Dsi::displayOff() {
   delay(kSleepSettleMs);
   command(0x10, nullptr, 0);
   delay(kSleepSettleMs);
+}
+
+void P4Co5300Dsi::suspend() {
+  if (suspended_ || !dpi_) return;
+  setBrightness(0);
+  displayOff();
+  esp_lcd_panel_del(dpi_);  // stops the stream and frees the buffers
+  dpi_ = nullptr;
+  for (uint8_t i = 0; i < kBuffers; i++) fbs_[i] = nullptr;
+  esp_lcd_panel_io_del(io_);
+  io_ = nullptr;
+  esp_lcd_del_dsi_bus(bus_);
+  bus_ = nullptr;
+  esp_ldo_release_channel(phyLdo_);
+  phyLdo_ = nullptr;
+  suspended_ = true;
+}
+
+bool P4Co5300Dsi::resume() {
+  if (!suspended_) return true;
+  if (!startLink() || !startStream()) return false;
+  suspended_ = false;
+  displayOn();
+  return true;
 }
 
 P4Canvas::P4Canvas(int16_t w, int16_t h, P4Co5300Dsi *panel) : Arduino_Canvas(w, h, panel), panel_(panel) {}

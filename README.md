@@ -39,7 +39,8 @@ train it and complete them all (shinies included).
 - **[Save backup](PORTING.md#save-backup)** on the SD card once a day, restored from the settings screen or
   after a wipe.
 - **[Battery](#battery):** the 800 mAh cell charges full, the percentage comes from the PMU's gauge, the
-  screen turns off after 5 minutes untouched on battery, and a line a minute goes to the SD card (`BATLOG`).
+  screen turns off after 5 minutes untouched on battery and the chip then light-sleeps, and a line a minute
+  goes to the SD card (`BATLOG`).
 
 **On every board:**
 
@@ -303,7 +304,8 @@ Serial (flashing, sprites over USB, commands) goes through the board's CH343
 USB-UART bridge at 115200. Controls are
 those of the 1.75C: triple-PWR pocket lock, BOOT mute. Not supported yet: Wi-Fi
 and Bluetooth time sync (the radios sit on an ESP32 co-processor the Arduino
-libraries can't drive), the IMU and light sleep.
+libraries can't drive) and the IMU. Light sleep only while the screen is off or
+locked, when the DSI stream is stopped.
 
 **Knob.** It has no push switch, so a tap confirms what it highlights:
 - Food menu, starter choice and Pokédex grid: turning moves a highlight (the
@@ -568,9 +570,10 @@ What the firmware does to save power (the policy is in `power.h`, covered by `te
 - **Light sleep when nobody is looking.** With the screen off, or almost off (5 min), and on battery, the CPU
   sleeps until the next frame or 200 ms; a touch wakes it at once. With USB connected it never sleeps (the
   serial port for the SD card stays available), and USB is checked right before each sleep.
-- **P4 Knob: the screen turns off at 5 min on battery.** That board cannot light-sleep (it would stop the
-  DSI stream), so instead of the almost-off dim the panel goes to sleep and nothing is drawn until a touch,
-  the knob or a button wakes it. With USB, while charging or in a game it dims as on the other boards.
+- **P4 Knob: the screen turns off at 5 min on battery.** Instead of the almost-off dim the panel goes to
+  sleep and its DSI stream stops, and only then does the chip light-sleep (with the stream running it resets).
+  A touch, the knob or a button wakes it; the screen is back in about 0.3 s. The pocket lock does the same.
+  With USB, while charging or in a game it dims as on the other boards.
 - **Speaker amplifier only when it can be used.** It is off while the pet sleeps and while the screen is dimmed
   or off; a sound requested meanwhile (e.g. "ready to evolve") switches it on for 4 s, and sounds wait 50 ms
   after a power-up so the start is not cut.

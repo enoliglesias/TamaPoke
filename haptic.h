@@ -28,10 +28,12 @@ void hapticPlay(HapticFx fx);      // nothing at level 0
 void hapticPulse(uint16_t onMs);   // one kick of onMs (scaled by level), for ramps
 uint8_t hapticLevel();
 void hapticSetLevel(uint8_t level);  // 0..HAPTIC_LEVELS-1, saved in NVS
+bool hapticBusy();                 // a pattern or its guard tail is running: no light sleep
 #else
 inline void hapticBegin() {}
 inline void hapticPlay(HapticFx) {}
 inline void hapticPulse(uint16_t) {}
 inline uint8_t hapticLevel() { return 0; }
 inline void hapticSetLevel(uint8_t) {}
+inline bool hapticBusy() { return false; }
 #endif

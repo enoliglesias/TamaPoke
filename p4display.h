@@ -48,8 +48,19 @@ public:
   void displayOn();                        // DISPON + SLPOUT, 240 ms of panel delays
   void displayOff();                       // DISPOFF + SLPIN, 240 ms of panel delays
 
+  // Puts the panel to sleep and stops the video stream, freeing its buffers and
+  // powering the DSI link down: the chip can then light-sleep, which it cannot
+  // while the stream runs. resume() brings the link back and wakes the panel
+  // (no reset: it kept its settings asleep); the buffers are new and black, so
+  // the caller takes a fresh one with freeBuffer(). False if the link failed.
+  void suspend();
+  bool resume();
+  bool suspended() const { return suspended_; }
+
 private:
   bool command(uint8_t cmd, const uint8_t *data, size_t len);
+  bool startLink();  // LDO, bus, command channel and video panel
+  bool startStream();  // callbacks, stream start and buffers (black)
   static bool frameDone(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *edata, void *ctx);
 
   esp_ldo_channel_handle_t phyLdo_ = nullptr;
@@ -63,6 +74,7 @@ private:
   volatile uint32_t refreshes_ = 0;    // frames fully sent to the panel (ISR counter)
   uint32_t switchedAt_ = 0;            // refreshes_ when shown_ was presented
   uint32_t prevSwitchedAt_ = 0;        // refreshes_ when prev_ was presented
+  bool suspended_ = false;
 };
 
 // Full-frame canvas for this panel: it draws into a free panel buffer and its
@@ -76,6 +88,8 @@ public:
   ~P4Canvas();
   bool begin(int32_t speed = GFX_NOT_DEFINED) override;
   void flush(bool force_flush = false) override;
+  // After the panel's resume(): its buffers changed, take a free one
+  void rebind() { _framebuffer = panel_->freeBuffer(); }
 
 private:
   P4Co5300Dsi *panel_;

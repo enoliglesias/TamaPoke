@@ -241,19 +241,20 @@
 // Charging an 800 mAh cell: 400 mA (half its capacity), ending at 50 mA
 #define BAT_CHARGE_CUR XPOWERS_AXP2101_CHG_CUR_400MA
 #define BAT_CHARGE_ITERM XPOWERS_AXP2101_CHG_ITERM_50MA
-// The board never light-sleeps, so the loaded voltage sits ~0.1 V low and the LiPo curve
-// showed 9% with the PMU's gauge (and the recharge) at 58%: show the gauge on battery too
+// The board is awake whenever the screen is on, so the loaded voltage sits ~0.1 V low and the
+// LiPo curve showed 9% with the PMU's gauge (and the recharge) at 58%: show the gauge on battery too
 #define BAT_PCT_FROM_GAUGE 1
-// Nor can it sleep with the screen dimmed: five minutes untouched on battery turn the panel
-// off and stop drawing (power.h), instead of a frame a second at the lowest brightness
+// Five minutes untouched on battery turn the screen off (power.h) instead of a frame a second
+// at the lowest brightness, and stop the DSI stream so the chip can light-sleep
 #define AUTO_SCREEN_OFF 1
 // Wi-Fi and BT go through an ESP32 co-processor over SDIO (esp_extconn), which the
 // Arduino WiFi/BLE libraries cannot drive (they expect esp_hosted). Time sync
 // falls back to the PCF85063 and the clock screen.
 #define HAS_WIFI 0
 #define HAS_BT 0
-// Light sleep would stop the DSI video stream that refreshes the panel.
-#define HAS_LIGHT_SLEEP 0
+// Light sleep only while the DSI stream is stopped (screen dark or locked, p4display.h):
+// sleeping with the stream running resets the chip (HP watchdog)
+#define HAS_LIGHT_SLEEP 1
 // A frame takes ~12 ms to draw here and none to show (p4display.h), so the
 // screen runs at 30 fps in use instead of 10 (power.h).
 #define FRAME_MS_ACTIVE 33

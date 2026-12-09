@@ -278,10 +278,10 @@ also works.
 |---|---|
 | `board.h` | `BOARD_P4_KNOB_175` block (pins, capabilities, frame periods, sprite cache budget). New capability macros with defaults that keep the other boards as they were: `HAS_LOCK_CONTROLS` (= `BOARD_AMOLED_175C` unless a board sets it), `HAS_WIFI`, `HAS_BT`, `HAS_LIGHT_SLEEP` (all 1). |
 | `pin_config.h` | The S3 Waveshare block also skips `BOARD_P4_KNOB_175`. |
-| `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with three frame buffers, CO5300 init, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. `P4Canvas`: the full-frame canvas, drawing straight into those buffers. |
+| `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with three frame buffers, CO5300 init, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. `suspend()`/`resume()` stop and restart the stream for light sleep. `P4Canvas`: the full-frame canvas, drawing straight into those buffers. |
 | `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration pill and the haptic events (`hapticEvents`). The desk clock (`HAS_DESK_CLOCK`, below) and the pet's evening and morning (`petRoutine`). Bigger hit areas on the settings and card screens: a tap goes to the nearest target of its row, gaps included; on the card the sides turn the page (it used to close on any tap) and a short buzz confirms each tap. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
-| `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. |
+| `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. `audioPause()`/`audioResume()` stop the I2S channels around a light sleep, and `audioCheckCodec()` sets the ES8389 up again when its bias register (0x64) is back at its default. |
 | `power.h` | Frame periods as macros (`FRAME_MS_ACTIVE`, `FRAME_MS_CALM`, `FRAME_MS_GAME`) with the old values as defaults; the P4 sets 33/50/33 ms. |
 | `sdmon.cpp` | Sprite cache and read-ahead (below), on when the board sets `SPRITE_CACHE_BYTES`. `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). With `HAS_BATTERY_LOG` the sketch appends a line a minute to `/tamapoke/battery.csv` (epoch, uptime, battery mV, the AXP2101's own gauge, the shown percentage, charging, USB, screen off, dim stage), for the discharge on battery, when there is no serial; `BATLOG` prints it and `PMU?` the charger's settings. |
 | `tools/send_sd.py` | `--baud`: sends `BAUD` (retrying while the board boots, since opening the port resets it) and goes back to 115200 at the end. |
@@ -517,7 +517,14 @@ copy sat on the card.
   driven by `esp_extconn`; Arduino's `WiFi`/`BLE` libraries expect `esp_hosted`
   and are compiled out. Waveshare's `KnobWireless` archive only exposes a scan
   and an A2DP sink. The clock comes from the PCF85063 and the clock screen.
-- **Light sleep.** It would stop the DSI video stream; the loop just waits.
+- **Light sleep with the screen on.** It would stop the DSI video stream, and
+  sleeping while the stream runs resets the chip (HP watchdog). With the screen
+  off (5 minutes on battery) or locked, `P4Co5300Dsi::suspend()` puts the panel
+  to sleep, deletes the DPI panel (which frees its buffers), the command channel
+  and the DSI bus, and releases the PHY's LDO; the loop then light-sleeps as on
+  the S3, also woken by the knob's two switches. `resume()` builds the link
+  again and sends SLPOUT/DISPON without a reset (the CO5300 keeps its settings
+  asleep), in about 270 ms; the canvas then takes one of the new buffers.
 - The IMU is not used.
 
 ## Knob and vibration motor

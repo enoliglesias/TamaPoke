@@ -288,6 +288,33 @@ void audioSetIdle(bool idle) {
   updateAmplifierPower();  // tambien cuando vence el mantenimiento de un aviso
 }
 
+// A light sleep with the I2S stream running leaves it stuck on the P4: every write
+// then times out and nothing sounds until a restart. The channels stop first.
+void audioPause() {
+  if (!gReady) return;
+  if (i2s.txChan()) i2s_channel_disable(i2s.txChan());
+  if (i2s.rxChan()) i2s_channel_disable(i2s.rxChan());
+}
+
+void audioResume() {
+  if (!gReady) return;
+  if (i2s.txChan()) i2s_channel_enable(i2s.txChan());
+  if (i2s.rxChan()) i2s_channel_enable(i2s.rxChan());
+}
+
+#if AUDIO_CODEC_ES8389
+// Now and then the ES8389 drops its analog settings (the bias in 0x64 and the
+// registers next to it go back to their defaults) and stays silent while the I2S
+// stream runs on, until a restart. The bias register tells: set it up again.
+void audioCheckCodec() {
+  if (!gReady || esR(0x64) == 0x8F) return;
+  Serial.println("ES8389: lost its settings, setting it up again");
+  if (!codecInit()) Serial.println("ES8389: no reply");
+}
+#else
+void audioCheckCodec() {}
+#endif
+
 #else
 // placa sin codec ES8311 (Guition 4848S040): sin altavoz; los efectos se
 // ignoran pero el ajuste de audio sigue pudiendo activarse/desactivarse
@@ -302,4 +329,7 @@ uint8_t audioVolume() { return gVol; }
 void audioSetSleeping(bool) {}
 bool audioBusy() { return false; }
 void audioSetIdle(bool) {}
+void audioPause() {}
+void audioResume() {}
+void audioCheckCodec() {}
 #endif
