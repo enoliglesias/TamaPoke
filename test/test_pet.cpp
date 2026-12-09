@@ -877,6 +877,113 @@ TEST(ceremony, un_huevo_no_se_despide_ni_se_suelta) {
   CHECK_EQ(p.ceremony, (uint8_t)CER_NONE);
 }
 
+// ---------------------------------------------------------------- adopt
+static void hatchNow(Pet &p) {
+  p.eggTap(); p.eggTap(); p.eggTap();
+}
+
+static void markRaised(Pet &p, int16_t dex) {
+  p.dexReg[(dex - 1) >> 3] |= (uint8_t)(1 << ((dex - 1) & 7));
+}
+
+TEST(adopt, a_raised_species_comes_back_after_the_release) {
+  Pet p;
+  makePet(p, 4);
+  markRaised(p, 1);
+  CHECK(p.canAdopt(1));
+  CHECK(p.adopt(1));
+  CHECK_EQ(p.ceremony, (uint8_t)CER_RELEASE);
+  CHECK_EQ(p.speciesId, (int16_t)4);  // it stays for the goodbye
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  CHECK(p.isEgg());
+  CHECK(!p.awaitingStarter());
+  hatchNow(p);
+  CHECK_EQ(p.speciesId, (int16_t)1);
+  CHECK_EQ(p.level(), (uint16_t)1);
+  CHECK(!p.shiny);
+}
+
+TEST(adopt, a_species_met_in_the_wild_can_be_adopted) {
+  Pet p;
+  makePet(p, 4);
+  p.markSeen(25);
+  CHECK(p.adopt(25));
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  hatchNow(p);
+  CHECK_EQ(p.speciesId, (int16_t)25);
+}
+
+TEST(adopt, one_raised_shiny_comes_back_shiny) {
+  Pet p;
+  makePet(p, 4);
+  markRaised(p, 7);
+  p.dexShinyReg[0] |= (uint8_t)(1 << 6);
+  CHECK(p.adopt(7));
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  hatchNow(p);
+  CHECK_EQ(p.speciesId, (int16_t)7);
+  CHECK(p.shiny);
+}
+
+TEST(adopt, only_the_next_egg_is_chosen) {
+  Pet p;
+  makePet(p, 4);
+  markRaised(p, 1);
+  CHECK(p.adopt(1));
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  hatchNow(p);
+  // the release after it draws the egg as usual: over many draws it is not always 1
+  bool other = false;
+  for (int i = 0; i < 40 && !other; i++) {
+    p.release();
+    mockAdvanceMillis(CEREMONY_MS + 1);
+    p.update(millis());
+    hatchNow(p);
+    other = p.speciesId != 1;
+  }
+  CHECK(other);
+}
+
+TEST(adopt, an_egg_is_swapped_without_a_ceremony) {
+  mockNvsReset();
+  mockSetMillis(0);
+  Pet p;
+  p.begin();
+  p.chooseStarter(4);
+  markRaised(p, 1);
+  CHECK(p.isEgg());
+  CHECK(p.adopt(1));
+  CHECK_EQ(p.ceremony, (uint8_t)CER_NONE);
+  hatchNow(p);
+  CHECK_EQ(p.speciesId, (int16_t)1);
+}
+
+TEST(adopt, refuses_what_it_cannot_do_and_changes_nothing) {
+  Pet p;
+  makePet(p, 4);
+  CHECK_MSG(!p.adopt(150), "never raised nor met");
+  CHECK_MSG(!p.adopt(4), "the species being raised");
+  CHECK_MSG(!p.adopt(0), "out of range");
+  CHECK_MSG(!p.adopt(152), "out of range");
+  CHECK_EQ(p.ceremony, (uint8_t)CER_NONE);
+  markRaised(p, 1);
+  p.release();
+  CHECK_MSG(!p.canAdopt(1), "during a ceremony");
+  CHECK(!p.adopt(1));
+
+  mockNvsReset();
+  Pet q;
+  q.begin();
+  CHECK(q.awaitingStarter());
+  markRaised(q, 1);
+  CHECK_MSG(!q.adopt(1), "the first starter is picked on its own screen");
+  CHECK(q.awaitingStarter());
+}
+
 // ---------------------------------------------------------------- offline
 TEST(offline, aplica_el_tiempo_apagado_con_suelo_de_15) {
   Pet p;

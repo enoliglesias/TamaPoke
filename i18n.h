@@ -90,6 +90,8 @@ enum StrId : uint8_t {
   S_RACE_LOST_FMT, S_TIME_FMT, S_BEST_TIME_FMT, S_MOLE_HINT_FMT, S_CATCH_HINT, S_SPE_GAIN_FMT,
   // battle narration (HAS_ENCOUNTERS)
   S_BT_ATTACKS_FMT,
+  // bringing a Pokemon back from the Pokedex: the button, the question, who leaves
+  S_ADOPT, S_ADOPT_FMT, S_ADOPT_NOTE_FMT,
   STR_COUNT
 };
 

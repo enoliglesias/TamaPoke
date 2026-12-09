@@ -211,6 +211,7 @@ bool galleryOpen = false;
 bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
+bool galleryAsk = false;    // detail view: the "raise this one?" dialog is open
 // Reads the numbers next to a gallery detail ahead, for the knob to show at once
 static void prefetchAround(int dex) {
   if (dex < 151) spritePrefetch(dex + 1, pet.isShinyRegistered(dex + 1));
@@ -1931,6 +1932,7 @@ void handleKnob() {
         d = d < 1 ? 1 : (d > 151 ? 151 : d);
         if (d != galleryDetail) {
           galleryDetail = d;
+          galleryAsk = false;
           galleryPmd.load(d, pet.isShinyRegistered(d));
           prefetchAround(d);
         }
@@ -5522,6 +5524,68 @@ void drawThumb(const uint8_t *b, int x, int y, int s, bool sil) {
   }
 }
 
+// The detail view's button that brings the Pokemon shown back to be raised, and
+// the dialog that asks first (who would leave for it, if a pet is being raised).
+#define ADOPT_DLG_Y 152
+#define ADOPT_DLG_BTN_Y 262
+#define ADOPT_DLG_BTN_W 100
+#define ADOPT_DLG_BTN_H 52
+#define ADOPT_YES_X (118 + UI_DX)
+#define ADOPT_NO_X (248 + UI_DX)
+#define ADOPT_BTN_Y 328
+#define ADOPT_BTN_W 220
+#define ADOPT_BTN_H 56
+
+// A little past what is drawn, as the round panel's targets are small for a finger.
+static bool adoptButtonHit(int16_t x, int16_t y) {
+  return y >= ADOPT_BTN_Y - 6 && y <= ADOPT_BTN_Y + ADOPT_BTN_H + 6 && abs(x - CX) <= ADOPT_BTN_W / 2 + 6;
+}
+
+static void drawHeart(int cx, int cy, int r, uint16_t col) {
+  gfx->fillCircle(cx - r, cy - r / 2, r, col);
+  gfx->fillCircle(cx + r, cy - r / 2, r, col);
+  gfx->fillTriangle(cx - 2 * r, cy - r / 3, cx + 2 * r, cy - r / 3, cx, cy + 2 * r, col);
+}
+
+void drawAdoptButton() {
+  const char *t = T(S_ADOPT);
+  const int x0 = CX - ADOPT_BTN_W / 2;
+  gfx->fillRoundRect(x0, ADOPT_BTN_Y, ADOPT_BTN_W, ADOPT_BTN_H, 16, UI_BAR_OK);
+  gfx->drawRoundRect(x0, ADOPT_BTN_Y, ADOPT_BTN_W, ADOPT_BTN_H, 16, UI_WHITE);
+  drawHeart(x0 + 40, ADOPT_BTN_Y + 26, 6, UI_WHITE);
+  gfx->setTextColor(UI_WHITE);
+  setSize(2);
+  setCur(CX + 14 - textW(t, 2) / 2, ADOPT_BTN_Y + 20);
+  printT(t);
+}
+
+void drawAdoptDialog() {
+  const bool leaves = !pet.isEgg();
+  const int h = leaves ? 184 : 160, y0 = leaves ? ADOPT_DLG_Y : ADOPT_DLG_Y + 24;
+  gfx->fillRoundRect(73 + UI_DX, y0, 320, h, 16, UI_WHITE);
+  gfx->drawRoundRect(73 + UI_DX, y0, 320, h, 16, UI_INK);
+  char q[48];
+  snprintf(q, sizeof(q), T(S_ADOPT_FMT), dexName(galleryDetail));
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(q, 2), leaves ? 176 : 206);
+  printT(q);
+  if (leaves) {
+    char n[48];
+    snprintf(n, sizeof(n), T(S_ADOPT_NOTE_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
+    gfx->setTextColor(UI_BAR_BAD);
+    setCur(centerX(n, 2), 214);
+    printT(n);
+  }
+  gfx->fillRoundRect(ADOPT_YES_X, ADOPT_DLG_BTN_Y, ADOPT_DLG_BTN_W, ADOPT_DLG_BTN_H, 12, UI_BAR_OK);
+  gfx->setTextColor(UI_WHITE);
+  setCur(ADOPT_YES_X + (ADOPT_DLG_BTN_W - textW(T(S_YES), 2)) / 2, ADOPT_DLG_BTN_Y + 18);
+  printT(T(S_YES));
+  gfx->fillRoundRect(ADOPT_NO_X, ADOPT_DLG_BTN_Y, ADOPT_DLG_BTN_W, ADOPT_DLG_BTN_H, 12, UI_BAR_BAD);
+  setCur(ADOPT_NO_X + (ADOPT_DLG_BTN_W - textW(T(S_NO), 2)) / 2, ADOPT_DLG_BTN_Y + 18);
+  printT(T(S_NO));
+}
+
 void renderGallery() {
   if (galleryDetail) {  // vista detalle: se redibuja siempre (animada)
     gfx->fillScreen(RGB565_BLACK);
@@ -5550,10 +5614,13 @@ void renderGallery() {
       const uint8_t *t = thumbs.get(galleryDetail);
       if (t) drawThumb(t, CX - GAL_CELL, 135, 4, !reg);
     }
+    const bool canAdopt = pet.canAdopt(galleryDetail);
+    if (canAdopt) drawAdoptButton();
     gfx->setTextColor(UI_INK);
     setSize(2);
     setCur(centerX(T(S_DETAIL_BACK), 2), 408);
     printT(T(S_DETAIL_BACK));
+    if (galleryAsk && canAdopt) drawAdoptDialog();
     flushUI();
     return;
   }
@@ -5621,6 +5688,22 @@ void renderGallery() {
 }
 
 void galleryTap(int16_t x, int16_t y) {
+  if (galleryDetail && galleryAsk) {  // "raise this one?": yes / no
+    galleryAsk = false;
+    if (x >= ADOPT_YES_X && x <= ADOPT_YES_X + ADOPT_DLG_BTN_W && y >= ADOPT_DLG_BTN_Y &&
+        y <= ADOPT_DLG_BTN_Y + ADOPT_DLG_BTN_H && pet.adopt(galleryDetail)) {
+      sfxPlay(SFX_TAP);
+      galleryOpen = false;  // back to the scene, for the goodbye (or the new egg)
+      galleryDetail = 0;
+      galleryPmd.unload();
+    }
+    return;
+  }
+  if (galleryDetail && pet.canAdopt(galleryDetail) && adoptButtonHit(x, y)) {
+    hapticPlay(HFX_TICK);
+    galleryAsk = true;
+    return;
+  }
   if (galleryDetail) {  // volver a la rejilla
     galleryDetail = 0;
     galleryPmd.unload();
@@ -5642,6 +5725,7 @@ void galleryTap(int16_t x, int16_t y) {
   if (dex < 1 || dex > 151) return;
   if (knobSel >= 1) knobSel = dex;  // back on the grid, the highlight is where you were
   galleryDetail = dex;
+  galleryAsk = false;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));
   prefetchAround(dex);
 }

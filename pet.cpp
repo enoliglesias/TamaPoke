@@ -26,12 +26,19 @@ void Pet::newEgg() {
   weight = 0;
   speciesId = -1;
   prevSpeciesId = -1;
-  eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
-  starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
-  // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
-  int shinyBase = (lastEnd == CER_FAREWELL ? 24 : 48) - careBonus();
-  if (shinyBase < 8) shinyBase = 8;
-  eggShiny = (random(shinyBase) == 0);
+  if (adoptDex) {  // chosen in the Pokedex
+    eggTarget = adoptDex;
+    eggShiny = isShinyRegistered(adoptDex);
+    starterPick = false;
+    adoptDex = 0;
+  } else {
+    eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
+    starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
+    // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
+    int shinyBase = (lastEnd == CER_FAREWELL ? 24 : 48) - careBonus();
+    if (shinyBase < 8) shinyBase = 8;
+    eggShiny = (random(shinyBase) == 0);
+  }
   eggTaps = 0;
   fullness = 80;
   joy = 80;
@@ -422,6 +429,25 @@ void Pet::release() {
   heartUntil = ceremonyUntil;
   sfxPlay(SFX_BYE);
   save();
+}
+
+bool Pet::canAdopt(int16_t dex) const {
+  if (dex < 1 || dex > 151 || ceremony != CER_NONE || starterPick) return false;
+  if (!isRegistered(dex) && !isSeen(dex)) return false;
+  return isEgg() || dex != speciesId;  // an egg's own species is hidden: swapping to it is harmless
+}
+
+bool Pet::adopt(int16_t dex) {
+  if (!canAdopt(dex)) return false;
+  if (isEgg()) {
+    eggTarget = dex;
+    eggShiny = isShinyRegistered(dex);
+    save();
+    return true;
+  }
+  release();
+  adoptDex = dex;
+  return true;
 }
 
 void Pet::hatch() {
@@ -1043,6 +1069,7 @@ bool Pet::importSave(const char *text) {
   if (nature >= NAT_COUNT) nature = NAT_CALM;
   // whatever was on screen belonged to the pet being replaced
   ceremony = CER_NONE;
+  adoptDex = 0;
   ceremonyUntil = eatUntil = heartUntil = evolveUntil = 0;
   medalUntil = milestoneUntil = 0;
   newMedal = 0;

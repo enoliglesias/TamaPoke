@@ -156,7 +156,11 @@ After any ending, a **new egg** appears.
   neglect. Both streak & bond improve egg/shiny odds.
 - **8 medals** (Lv10/25/50, favorite fruit found, 7-day streak, max bond, final form,
   "fit" = weight 0 & no slip-ups), per-pet + a global counter.
-- **Pokédex:** raising a species registers it; **151 + shinies** to complete.
+- **Pokédex:** raising a species registers it; **151 + shinies** to complete. On a
+  species you raised or met in the wild, **RAISE** in its detail view brings a new
+  one back: after a confirmation the pet being raised leaves with the release
+  ceremony (an egg just changes species) and an egg of the chosen species comes
+  next, at level 1, shiny if you raised one shiny.
 
 ### Battle stats
 ATK / DEF / SPD = real **Gen-1 base** × genes + level + training (STRENGTH ← bag,

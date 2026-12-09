@@ -159,6 +159,14 @@ public:
   void eggTap();  // tocar el huevo: 3 toques y eclosiona
   void newEgg();   // empezar de cero con un inicial aleatorio
   void release();  // soltar (pulsacion larga + confirmar)
+  // Brings back a Pokemon from the Pokedex, one raised or met in the wild: the
+  // pet being raised goes with the release ceremony and an egg of `dex` comes
+  // after it (an egg is swapped at once), shiny if one was raised shiny. It is a
+  // new one, at level 1: the Pokedex keeps species, not the pets. False, with
+  // nothing changed, for a species neither raised nor met, the one being raised,
+  // during a ceremony or before the first starter is picked.
+  bool canAdopt(int16_t dex) const;
+  bool adopt(int16_t dex);
   void syncClock(uint32_t nowEpoch);  // aplica el tiempo transcurrido apagado
   void setClock(uint32_t nowEpoch);   // fija la hora sin aplicar progresion
   // The date was corrected by hand by `days`: the care calendar moves with it,
@@ -252,6 +260,9 @@ private:
   uint32_t evolveUntil = 0;
   int16_t eggTarget = 1;       // dex oculto que saldra del huevo
   bool eggShiny = false;       // sorpresa sorteada al crear el huevo
+  // The species adopt() asked for, laid by the next newEgg() (0: drawn as usual).
+  // Not saved: a restart during the ceremony keeps the pet, so it forgets this too.
+  int16_t adoptDex = 0;
   uint8_t eggTaps = 0;
   uint8_t mistakeCooldown = 0;
   uint8_t ticksSinceSave = 0;

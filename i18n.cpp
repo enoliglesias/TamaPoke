@@ -59,6 +59,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "LUCHAR", "Golpe cr\241tico!", "Racha: %u", "%s quiere luchar!",
     "CARRERA", "FRUTAS", "Gira la rueda!", "Toca: saltar", "YA!", "VUELTA %u/%u", "Sin aliento!",
     "Gana %s...", "%u.%u s", "MEJOR %u.%u s", "No toques a %s!", "Coge la fruta!", "VELOCIDAD +%u", "%s ataca",
+    "CUIDAR", "Criar a %s?", "%s se despedir\240",
   },
   // ---------------- EN ----------------
   {
@@ -110,6 +111,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "FIGHT", "Critical hit!", "Streak: %u", "%s wants to fight!",
     "RACE", "FRUIT", "Spin the knob!", "Tap: jump", "GO!", "LAP %u/%u", "Out of breath!",
     "%s wins...", "%u.%u s", "BEST %u.%u s", "Don't hit %s!", "Catch the fruit!", "SPEED +%u", "%s attacks",
+    "RAISE", "Raise %s?", "%s will say goodbye",
   },
   // ---------------- FR ----------------
   {
@@ -162,6 +164,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "COMBAT", "Coup critique!", "S\202rie: %u", "%s veut se battre!",
     "COURSE", "FRUITS", "Tourne la molette!", "Touche: sauter", "PARTEZ!", "TOUR %u/%u", "Essouffl\202!",
     "%s gagne...", "%u.%u s", "MEILLEUR %u.%u s", "Ne touche pas %s!", "Attrape les fruits!", "VITESSE +%u", "%s attaque",
+    "\220LEVER", "\220lever %s?", "%s dira au revoir",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -219,6 +222,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "KAMPF", "Volltreffer!", "Serie: %u", "%s will k\204mpfen!",
     "RENNEN", "OBST", "Dreh am Knopf!", "Tippen: springen", "LOS!", "RUNDE %u/%u", "Ersch\224pft!",
     "%s gewinnt...", "%u.%u s", "BESTZEIT %u.%u s", "Nicht %s treffen!", "Fang das Obst!", "TEMPO +%u", "%s greift an",
+    "AUFZIEHEN", "%s aufziehen?", "%s sagt Lebewohl",
   },
   // ---------------- IT ----------------
   {
@@ -271,6 +275,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "LOTTA", "Colpo critico!", "Serie: %u", "%s vuole lottare!",
     "CORSA", "FRUTTA", "Gira la manopola!", "Tocca: salta", "VIA!", "GIRO %u/%u", "Senza fiato!",
     "Vince %s...", "%u.%u s", "MIGLIORE %u.%u s", "Non toccare %s!", "Prendi la frutta!", "VELOCITA +%u", "%s attacca",
+    "ALLEVA", "Allevare %s?", "%s ti saluter\205",
   },
   // ---------------- PT ----------------
   {
@@ -323,6 +328,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "LUTAR", "Golpe cr\241tico!", "Sequ\210ncia: %u", "%s quer lutar!",
     "CORRIDA", "FRUTA", "Gira o seletor!", "Toca: saltar", "J\240!", "VOLTA %u/%u", "Sem f\223lego!",
     "%s vence...", "%u.%u s", "MELHOR %u.%u s", "Evita o %s!", "Apanha a fruta!", "VELOCIDADE +%u", "%s ataca",
+    "CRIAR", "Criar %s?", "%s vai despedir-se",
   },
   // ---------------- JA ----------------
   {
@@ -394,6 +400,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "バトル", "きゅうしょにあたった！", "%uれんしょう", "%sがしょうぶをしかけてきた！",
     "かけっこ", "くだもの", "ノブをまわせ！", "タッチ: ジャンプ", "よーい ドン！", "%u/%u しゅうめ", "いきぎれ！",
     "%sのかち...", "%u.%u びょう", "ベスト %u.%u びょう", "%sにさわるな！", "くだものをキャッチ！", "すばやさ +%u", "%sのこうげき！",
+    "そだてる", "%sを そだてる？", "%sとは おわかれ",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -446,6 +453,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "배틀", "급소에 맞았다!", "%u연승", "%s이(가) 승부를 걸어왔다!",
     "달리기", "과일", "노브를 돌려요!", "터치: 점프", "출발!", "%u/%u 바퀴", "숨이 차요!",
     "%s 승리...", "%u.%u초", "최고 %u.%u초", "%s는 건드리지 마요!", "과일을 받아요!", "스피드 +%u", "%s의 공격!",
+    "키우기", "%s 키울까요?", "%s와 작별해요",
   },
   // ---------------- NL ----------------
   {
@@ -498,6 +506,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "VECHT", "Voltreffer!", "Reeks: %u", "%s wil vechten!",
     "RACE", "FRUIT", "Draai aan de knop!", "Tik: springen", "START!", "RONDE %u/%u", "Buiten adem!",
     "%s wint...", "%u.%u s", "BESTE %u.%u s", "Raak %s niet!", "Vang het fruit!", "SNELHEID +%u", "%s valt aan",
+    "OPVOEDEN", "%s opvoeden?", "%s neemt afscheid",
   },
 };
 

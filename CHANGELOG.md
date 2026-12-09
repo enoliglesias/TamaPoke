@@ -10,6 +10,11 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Added
 
+- **Raise again from the Pokédex.** The detail view of a species you raised or
+  met in the wild has a RAISE button. After a confirmation that names who would
+  leave, the pet being raised goes with the release ceremony and an egg of the
+  chosen species comes next: a new one at level 1, shiny if you raised one shiny.
+  An egg just changes species. Streak, records and the Pokédex stay.
 - **Wild encounters (P4 Knob).** Now and then a wild Pokémon of the biome walks
   into the scene while you watch a happy pet, and stays about 45 s. Tap it for a
   short turn-based battle: attack, guard (the next blow hits harder) or run, by
