@@ -340,15 +340,16 @@ uint32_t miniT0 = 0, miniLast = 0, miniOverUntil = 0;
 uint16_t miniScore = 0;
 bool miniNewHi = false;
 uint8_t miniGain = 0;           // the SPEED training the round gave
-int miniKnob = 0;               // detents not yet run (race)
 bool miniTrial = false;         // started with MINI over serial: no rewards and no records (tests)
 PmdMon miniPmd[3];              // race: the rival; mole: Diglett, a golden one, Voltorb
 int16_t miniRivalDex = 0;
 // race
-race::Runner rcMe, rcFoe;
-float rcPace = 120, rcBoost = 15;
-int16_t rcRocks[race::kRocks];
-uint32_t rcJumpUntil = 0, rcStumbleUntil = 0, rcAnimMe = 0, rcAnimFoe = 0;
+race::Runner rcMe, rcFoe;       // the rival's runner keeps only its distance and next obstacle
+float rcTop = 240, rcPace = 170;
+race::Obstacle rcObs[race::kMaxObstacles], rcFoeObs[race::kMaxObstacles];  // the pet's lane, the rival's
+uint8_t rcObsN = 0, rcFoeObsN = 0;
+uint32_t rcFoeRnd = 0;          // which of its rocks the rival trips over
+uint32_t rcFoeAirUntil = 0, rcFoeStumbleUntil = 0, rcAnimMe = 0, rcAnimFoe = 0;
 bool rcWon = false;
 // mole
 struct MolePop {
@@ -1718,8 +1719,9 @@ void handleSerial() {
     Serial.printf("MINI %d\n", miniGame);
     Serial.println("DONE");
   } else if (line == "MINI?") {
-    Serial.printf("MINI game=%d score=%u t=%lu race=%.0f/%.0f v=%.0f breath=%.0f lives=%u\n", miniGame, miniScore,
-                  (unsigned long)(millis() - miniT0), rcMe.pos, rcFoe.pos, rcMe.v, rcMe.breath, ctLives);
+    Serial.printf("MINI game=%d score=%u t=%lu race=%.0f/%.0f v=%.0f gear=%d heat=%.2f lives=%u\n", miniGame,
+                  miniScore, (unsigned long)(millis() - miniT0), rcMe.pos, rcFoe.pos, rcMe.v, rcMe.gear, rcMe.heat,
+                  ctLives);
     Serial.println("DONE");
 #endif
   } else if (line == "SPAR") {
@@ -4127,18 +4129,19 @@ void startMini(uint8_t game, bool trial) {
   miniScore = 0;
   miniNewHi = false;
   miniGain = 0;
-  miniKnob = 0;
   if (game == MG_RACE) {
     miniRivalDex = battle::sparPick(pet.level(), (uint32_t)random(0x7FFFFFFF));
     if (miniRivalDex) miniPmd[0].load((uint8_t)miniRivalDex, false);
     const battle::Fighter f = battle::make(miniRivalDex ? miniRivalDex : 19, pet.level(), 100,
                                            0, 0, battle::wildTraining(pet.level(), (uint32_t)random(0x7FFFFFFF)));
     rcPace = race::rivalPace(f.spe, pet.speStat());
-    rcBoost = race::boostOf(pet.speStat());
+    rcTop = race::topSpeed(pet.speStat());
     rcMe = race::Runner();
     rcFoe = race::Runner();
-    race::rocks((uint32_t)random(0x7FFFFFFF), rcRocks);
-    rcJumpUntil = rcStumbleUntil = 0;
+    rcObsN = race::layout((uint32_t)random(0x7FFFFFFF), rcObs, race::kMaxObstacles, true);
+    rcFoeObsN = race::layout((uint32_t)random(0x7FFFFFFF), rcFoeObs, race::kMaxObstacles, false);
+    rcFoeRnd = (uint32_t)random(0x7FFFFFFF);
+    rcFoeAirUntil = rcFoeStumbleUntil = 0;
     rcAnimMe = rcAnimFoe = 0;
     rcWon = false;
   } else if (game == MG_MOLE) {
@@ -4172,7 +4175,11 @@ static void miniFinish(uint16_t score, uint8_t effort, uint8_t food, uint32_t no
 }
 
 void miniKnobTurn(int steps) {
-  if (miniGame == MG_RACE) miniKnob += steps;
+  if (miniGame == MG_RACE) {
+    const int8_t was = rcMe.gear;
+    race::shift(rcMe, steps);
+    if (rcMe.gear != was) hapticPlay(HFX_TICK);
+  }
   else if (miniGame == MG_CATCH) {
     ctPetX += steps * 22;
     ctFacing = steps > 0 ? 1 : -1;
@@ -4181,38 +4188,44 @@ void miniKnobTurn(int steps) {
 
 // ---- race
 
-#define RC_R_ME 172     // the lanes' radius: the pet outside, the rival inside
-#define RC_R_FOE 142
-#define RC_IN 124       // the track's edges
-#define RC_OUT 192
 #define RC_COUNT_MS 3000  // 3, 2, 1 before the start
-
-static void rcPoint(float deg, int r, int &x, int &y) {
-  const float a = deg * 0.0174533f;
-  x = CX + (int)(sinf(a) * r);
-  y = CY - (int)(cosf(a) * r);
-}
+#define RC_PET_X 150      // where the pet runs on the screen: the track scrolls under it
+#define RC_LANE_FOE 262   // the ground line of each lane: the rival's behind, the pet's in front
+#define RC_LANE_ME 372
+#define RC_HOP 36         // a jump's height
+#define RC_BARS_X (CX - 111)  // the speed bars in the sky: six, each taller than the last
+#define RC_BARS_BASE 82
+#define RC_BAR_W 30
+#define RC_BAR_STEP 38
 
 static void stepRace(uint32_t now, uint32_t dt) {
-  if (now - miniT0 < RC_COUNT_MS) {
-    miniKnob = 0;  // no false start
-    return;
+  if (now - miniT0 < RC_COUNT_MS) return;  // the gear can be picked before the start
+  const bool wasTired = rcMe.tired;
+  if (race::step(rcMe, dt, rcTop, rcObs, rcObsN)) {
+    sfxPlay(SFX_DENY);
+    hapticPlay(HFX_HATCH);
   }
-  int det = miniKnob;
-  miniKnob = 0;
-  if (timeLeft(rcStumbleUntil)) det = 0;
-  const float before = rcMe.pos;
-  race::step(rcMe, det, dt, rcBoost);
-  for (int16_t r : rcRocks)
-    if (race::crosses(before, rcMe.pos, r) && !timeLeft(rcJumpUntil) && !timeLeft(rcStumbleUntil)) {
-      rcMe.v *= 0.25f;  // tripped over it
-      rcStumbleUntil = now + 600;
-      sfxPlay(SFX_DENY);
-      hapticPlay(HFX_HATCH);
+  if (rcMe.tired && !wasTired) {
+    sfxPlay(SFX_DENY);
+    hapticPlay(HFX_HATCH);
+  }
+  // the rival: a steady pace, a hop over each of its rocks, and now and then a trip
+  if (!timeLeft(rcFoeStumbleUntil)) rcFoe.pos += race::rivalSpeed(rcPace, rcFoe.pos, now) * dt / 1000.0f;
+  if (rcFoe.next < rcFoeObsN) {
+    const race::Obstacle &o = rcFoeObs[rcFoe.next];
+    if (race::rivalTrips(rcFoeRnd, rcFoe.next)) {
+      if (rcFoe.pos + race::kFoot >= o.at) {
+        rcFoeStumbleUntil = now + race::kStumbleMs;
+        rcFoe.pos = o.at + race::widthOf(o.kind) + race::kFoot;  // it scrambles over
+        rcFoe.next++;
+      }
+    } else if (o.at + race::widthOf(o.kind) / 2 - rcFoe.pos <= rcPace * race::kAirMs / 2000.0f) {
+      rcFoeAirUntil = now + race::kAirMs;
+      rcFoe.next++;
     }
-  rcFoe.pos += race::rivalSpeed(rcPace, rcFoe.pos, now) * dt / 1000.0f;
+  }
   rcAnimMe += (uint32_t)(dt * (0.3f + rcMe.v / 110.0f));
-  rcAnimFoe += (uint32_t)(dt * (0.3f + rcPace / 110.0f));
+  if (!timeLeft(rcFoeStumbleUntil)) rcAnimFoe += (uint32_t)(dt * (0.3f + rcPace / 110.0f));
   if (rcMe.pos >= race::kLength || rcFoe.pos >= race::kLength) {
     rcWon = rcMe.pos >= race::kLength;
     const uint32_t tenths = (now - miniT0 - RC_COUNT_MS) / 100;
@@ -4221,89 +4234,122 @@ static void stepRace(uint32_t now, uint32_t dt) {
   }
 }
 
-// a runner on its lane: walking the way the track goes, hopping over a rock,
-// or tripped
-static void drawRunner(PmdMon &m, float pos, int r, uint32_t anim, bool isPet, uint32_t now) {
-  if (!m.loaded) return;
-  int x, y;
-  rcPoint(pos, r, x, y);
-  uint8_t act = cosf(pos * 0.0174533f) >= 0 ? PMD_WALKR : PMD_WALKL;
-  if (isPet && timeLeft(rcStumbleUntil) && m.has(PMD_HURT)) act = PMD_HURT;
+// A runner on its lane, `x` on the screen: walking right, hopping or tripped.
+static void drawRunner(PmdMon &m, int x, int ground, uint32_t anim, bool tripped, float hop) {
+  if (!m.loaded || x < -60 || x > LCD_WIDTH + 60) return;
+  uint8_t act = tripped && m.has(PMD_HURT) ? PMD_HURT : PMD_WALKR;
   if (!m.has(act)) act = PMD_IDLE;
-  if (isPet && timeLeft(rcJumpUntil)) y -= (int)(30 * sinf(3.14159f * (600 - (rcJumpUntil - now)) / 600.0f));
-  gfx->fillEllipse(x, y, 20, 6, C565(0x8a, 0x6e, 0x48));
-  drawPmdActM(m, act, x, y, anim, true, false, 2);
+  gfx->fillEllipse(x, ground, 24, 6, C565(0xb8, 0x90, 0x60));
+  drawPmdActM(m, act, x, ground - (int)(RC_HOP * hop), anim, true, false, 3);
+}
+
+// how far through a jump that ends at `until` and lasts `ms` (0..1 as a hop)
+static float hopOf(uint32_t until, uint32_t ms) {
+  const uint32_t left = timeLeft(until);
+  return left ? sinf(3.14159f * (ms - left) / ms) : 0.0f;
 }
 
 static void renderRace(uint32_t now) {
-  const uint16_t grass = C565(0x7c, 0xc0, 0x6a), track = C565(0xd8, 0xb0, 0x7c);
-  gfx->fillScreen(grass);
-  gfx->fillCircle(CX, CY, RC_OUT, track);
-  gfx->fillCircle(CX, CY, RC_IN, grass);
-  for (int a = 0; a < 360; a += 12) {  // the dashed line between the lanes
-    int x, y;
-    rcPoint((float)a, (RC_R_ME + RC_R_FOE) / 2, x, y);
-    gfx->fillCircle(x, y, 2, UI_WHITE);
+  const uint16_t sky = C565(0xa8, 0xd8, 0xf0), hill = C565(0x9c, 0xcc, 0x88), grass = C565(0x7c, 0xc0, 0x6a),
+                 track = C565(0xd8, 0xb0, 0x7c), edge = C565(0xb8, 0x90, 0x60), rock = C565(0x7a, 0x70, 0x68),
+                 rockHi = C565(0xa8, 0xa0, 0x98), water = C565(0x58, 0x9c, 0xe0);
+  const float cam = rcMe.pos;  // world x under the pet
+  auto sx = [&](float at) { return RC_PET_X + (int)(at - cam); };
+  gfx->fillScreen(sky);
+  const int hillOff = (int)(cam * 0.15f) % 260;  // far away: they scroll slowly
+  for (int k = -1; k < 3; k++) gfx->fillCircle(k * 260 + 110 - hillOff, 290, 140, hill);
+  gfx->fillRect(0, 214, LCD_WIDTH, LCD_HEIGHT - 214, grass);
+  gfx->fillRect(0, RC_LANE_FOE - 22, LCD_WIDTH, 30, track);
+  gfx->fillRect(0, RC_LANE_ME - 28, LCD_WIDTH, 40, track);
+  gfx->drawFastHLine(0, RC_LANE_FOE + 8, LCD_WIDTH, edge);
+  gfx->drawFastHLine(0, RC_LANE_ME + 12, LCD_WIDTH, edge);
+  const int dash = (int)cam % 60;
+  for (int x = -dash; x < LCD_WIDTH; x += 60) {
+    gfx->drawFastHLine(x, RC_LANE_ME - 6, 22, edge);
+    gfx->drawFastHLine(x + 30, RC_LANE_FOE - 8, 14, edge);
   }
-  for (int k = 0; k < 8; k++)  // the start and finish line, chequered
-    for (int c = 0; c < 2; c++)
-      gfx->fillRect(CX - 5 + c * 5, CY - RC_OUT + k * 9 - 1, 5, 9, (k + c) % 2 ? UI_INK : UI_WHITE);
-  for (int16_t r : rcRocks) {  // the rocks on the pet's lane
-    int x, y;
-    rcPoint(r, RC_R_ME - 4, x, y);
-    gfx->fillCircle(x, y, 10, C565(0x7a, 0x70, 0x68));
-    gfx->fillCircle(x - 3, y - 3, 4, C565(0xa8, 0xa0, 0x98));
+  const int fx = sx(race::kLength);  // the finish line, chequered across both lanes
+  if (fx > -12 && fx < LCD_WIDTH + 12)
+    for (int y = RC_LANE_FOE - 22, k = 0; y < RC_LANE_ME + 12; y += 8, k++)
+      for (int c = 0; c < 2; c++) gfx->fillRect(fx + c * 6, y, 6, 8, (k + c) % 2 ? UI_INK : UI_WHITE);
+  for (uint8_t i = 0; i < rcObsN; i++) {
+    const race::Obstacle &o = rcObs[i];
+    const int x = sx(o.at), w = (int)race::widthOf(o.kind);
+    if (x + w < -20 || x > LCD_WIDTH + 20) continue;
+    if (o.kind == race::PUDDLE) {
+      gfx->fillEllipse(x + w / 2, RC_LANE_ME - 4, w / 2, 9, water);
+    } else {
+      gfx->fillCircle(x + w / 2, RC_LANE_ME - 10, 12, rock);
+      gfx->fillCircle(x + w / 2 - 4, RC_LANE_ME - 14, 5, rockHi);
+    }
   }
-  const float meAt = fmodf(rcMe.pos, 360.0f), foeAt = fmodf(rcFoe.pos, 360.0f);
-  // the lower one on the screen in front
-  if (cosf(meAt * 0.0174533f) * RC_R_ME < cosf(foeAt * 0.0174533f) * RC_R_FOE) {
-    drawRunner(miniPmd[0], foeAt, RC_R_FOE, rcAnimFoe, false, now);
-    drawRunner(pmd, meAt, RC_R_ME, rcAnimMe, true, now);
-  } else {
-    drawRunner(pmd, meAt, RC_R_ME, rcAnimMe, true, now);
-    drawRunner(miniPmd[0], foeAt, RC_R_FOE, rcAnimFoe, false, now);
+  for (uint8_t i = 0; i < rcFoeObsN; i++) {
+    const int x = sx(rcFoeObs[i].at) + 12;
+    if (x > -20 && x < LCD_WIDTH + 20) gfx->fillCircle(x, RC_LANE_FOE - 6, 10, rock);
   }
+  const int foeX = sx(rcFoe.pos);
+  drawRunner(miniPmd[0], foeX, RC_LANE_FOE, rcAnimFoe, timeLeft(rcFoeStumbleUntil),
+             hopOf(rcFoeAirUntil, race::kAirMs));
+  if (foeX > LCD_WIDTH + 60)  // far ahead: an arrow at the edge of its lane
+    gfx->fillTriangle(LCD_WIDTH - 52, RC_LANE_FOE - 30, LCD_WIDTH - 52, RC_LANE_FOE - 6, LCD_WIDTH - 34,
+                      RC_LANE_FOE - 18, UI_BAR_BAD);
+  const float hop = rcMe.airMs ? sinf(3.14159f * (race::kAirMs - rcMe.airMs) / race::kAirMs) : 0.0f;
+  drawRunner(pmd, RC_PET_X, RC_LANE_ME, rcAnimMe, rcMe.stumbleMs > 0, hop);
 
-  // the middle: the countdown, then the lap, the time, the breath and a hint
+  // the sky: the speed bars, the heat under the red ones, the run to the finish and the time
+  const bool blink = rcMe.tired && (now / 250) % 2;
+  for (int g = 0; g < race::kGears; g++) {
+    const bool red = g >= race::kRedFrom - 1, lit = g < rcMe.gear && !blink;
+    const uint16_t col = lit ? (red ? UI_BAR_BAD : UI_BAR_OK) : (red ? C565(0xf4, 0xc4, 0xbc) : UI_WHITE);
+    const int h = 10 + g * 7, x = RC_BARS_X + g * RC_BAR_STEP, y = RC_BARS_BASE - h;
+    gfx->fillRoundRect(x - 2, y - 2, RC_BAR_W + 4, h + 4, 7, UI_INK);
+    gfx->fillRoundRect(x, y, RC_BAR_W, h, 5, col);
+  }
+  const int hx = RC_BARS_X + (race::kRedFrom - 1) * RC_BAR_STEP, hw = RC_BAR_STEP + RC_BAR_W;
+  gfx->fillRoundRect(hx - 1, RC_BARS_BASE + 6, hw + 2, 7, 3, UI_INK);
+  if (rcMe.heat > 0.02f)
+    gfx->fillRoundRect(hx, RC_BARS_BASE + 7, (int)(hw * rcMe.heat), 5, 2, rcMe.tired ? UI_BAR_BAD : UI_BAR_WARN);
+  const int px0 = 130, px1 = 336, py = 110;
+  gfx->fillRoundRect(px0, py - 3, px1 - px0, 6, 3, UI_WHITE);
+  for (int k = 0; k < 4; k++)
+    for (int c = 0; c < 2; c++) gfx->fillRect(px1 + 2 + c * 5, py - 10 + k * 5, 5, 5, (k + c) % 2 ? UI_INK : UI_WHITE);
+  auto mark = [&](float pos, uint16_t col) {
+    const float f = pos > race::kLength ? 1.0f : pos / race::kLength;
+    const int x = px0 + (int)((px1 - px0) * f);
+    gfx->fillCircle(x, py, 8, col);
+    gfx->drawCircle(x, py, 8, UI_WHITE);
+  };
+  mark(rcFoe.pos, UI_BAR_BAD);
+  mark(rcMe.pos, UI_BAR_OK);
+
   gfx->setTextColor(UI_INK);
   const uint32_t since = now - miniT0;
-  if (since < RC_COUNT_MS) {
-    char c[4];
-    snprintf(c, sizeof(c), "%lu", (unsigned long)(3 - since / 1000));
-    setSize(8);
-    setCur(centerX(c, 8), CY - 40);
-    printT(c);
-    setSize(2);
-    setCur(centerX(T(S_RACE_SPIN), 2), CY + 50);
-    printT(T(S_RACE_SPIN));
-    return;
-  }
-  if (since < RC_COUNT_MS + 700) {
-    setSize(5);
-    setCur(centerX(T(S_RACE_GO), 5), CY - 20);
-    printT(T(S_RACE_GO));
-    return;
-  }
   char b[32];
-  const unsigned lap = (unsigned)(rcMe.pos / 360.0f) + 1;
-  snprintf(b, sizeof(b), T(S_LAP_FMT), lap > race::kLaps ? race::kLaps : lap, (unsigned)race::kLaps);
-  setSize(2);
-  setCur(centerX(b, 2), CY - 66);
-  printT(b);
-  const uint32_t tenths = (since - RC_COUNT_MS) / 100;
-  snprintf(b, sizeof(b), T(S_TIME_FMT), (unsigned)(tenths / 10), (unsigned)(tenths % 10));
-  setSize(3);
-  setCur(centerX(b, 3), CY - 34);
-  printT(b);
-  // breath: a bar that empties as the knob spins, red while out of breath
-  const int bw = 150, fw = (int)(bw * rcMe.breath / 100);
-  gfx->fillRoundRect(CX - bw / 2, CY + 6, bw, 12, 5, UI_TRACK);
-  if (fw > 3) gfx->fillRoundRect(CX - bw / 2, CY + 6, fw, 12, 5, rcMe.tired ? UI_BAR_BAD : rcMe.breath < 35 ? UI_BAR_WARN : UI_BAR_OK);
-  const char *hint = rcMe.tired ? T(S_RACE_TIRED) : (since < RC_COUNT_MS + 6000 ? T(S_RACE_JUMP) : nullptr);
+  if (since < RC_COUNT_MS) {
+    snprintf(b, sizeof(b), "%lu", (unsigned long)(3 - since / 1000));
+    setSize(8);
+    setCur(centerX(b, 8), CY - 60);
+    printT(b);
+  } else if (since < RC_COUNT_MS + 700) {
+    setSize(5);
+    setCur(centerX(T(S_RACE_GO), 5), CY - 40);
+    printT(T(S_RACE_GO));
+  } else {
+    const uint32_t tenths = (since - RC_COUNT_MS) / 100;
+    snprintf(b, sizeof(b), T(S_TIME_FMT), (unsigned)(tenths / 10), (unsigned)(tenths % 10));
+    setSize(2);
+    setCur(centerX(b, 2), 128);
+    printT(b);
+  }
+  // under the track: how to play at the start, and the warning when out of breath
+  const char *hint = rcMe.tired                          ? T(S_RACE_TIRED)
+                     : since < RC_COUNT_MS               ? T(S_RACE_SPIN)
+                     : since < RC_COUNT_MS + 6000        ? T(S_RACE_JUMP)
+                                                         : nullptr;
   if (hint) {
     gfx->setTextColor(rcMe.tired ? UI_BAR_BAD : UI_INK);
-    setSize(textW(hint, 2) <= 2 * RC_IN - 30 ? 2 : 1);
-    setCur(centerX(hint, textW(hint, 2) <= 2 * RC_IN - 30 ? 2 : 1), CY + 36);
+    setSize(2);
+    setCur(centerX(hint, 2), 404);
     printT(hint);
   }
 }
@@ -4548,8 +4594,7 @@ static void renderCatch(uint32_t now) {
 void miniPress(int16_t x, int16_t y, bool first) {
   if (miniOverUntil || y < 40) return;
   const uint32_t now = millis();
-  if (miniGame == MG_RACE && first && now - miniT0 >= RC_COUNT_MS && !timeLeft(rcJumpUntil)) {
-    rcJumpUntil = now + 600;
+  if (miniGame == MG_RACE && first && now - miniT0 >= RC_COUNT_MS && race::jump(rcMe)) {
     hapticPlay(HFX_TICK);
   } else if (miniGame == MG_MOLE && first) {
     moleTap(x, y, now);

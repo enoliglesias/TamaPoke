@@ -24,9 +24,10 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   blows trains ATK, guarding DEF, striking first SPD. Either way the wild one
   counts as seen in the Pokédex (grey dot).
 - **Three minigames instead of the ball game (P4 Knob).** The play button opens
-  a menu: a **race** round the edge of the screen against a rival, run by
-  spinning the knob (spin too hard and it runs out of breath; tap to jump the
-  rocks); **Diglett** popping out of a ring of holes, to tap before they hide
+  a menu: a **race** along a straight track against a rival, where the knob
+  sets the speed in six gears and the speed holds (the top two are a red zone
+  that tires it out if it stays there too long) and a tap jumps rocks and
+  puddles, as far as the speed carries it; **Diglett** popping out of a ring of holes, to tap before they hide
   (leave Voltorb alone, a golden one is worth three); and **fruit** to catch,
   moving with the knob or a finger (missing one or catching a rock costs a
   life). All train SPEED, each keeps its own record, and the fruit also feeds.

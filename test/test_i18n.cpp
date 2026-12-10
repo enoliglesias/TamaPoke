@@ -75,7 +75,6 @@ static const ExpectedFmt EXPECTED[] = {
   { S_DEF_GAIN_FMT,    "%u" },
   { S_BT_STREAK_FMT,   "%u" },
   { S_SPAR_FMT,        "%s" },
-  { S_LAP_FMT,         "%u,%u" },
   { S_RACE_LOST_FMT,   "%s" },
   { S_TIME_FMT,        "%u,%u" },
   { S_BEST_TIME_FMT,   "%u,%u" },

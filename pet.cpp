@@ -782,7 +782,7 @@ void Pet::save() {
   prefs.putUShort("shi", strHi);
   prefs.putString("nick", nick);
   prefs.putUShort("dhi", shieldHi);
-  prefs.putUShort("rbest", raceBest);
+  prefs.putUShort("rbest2", raceBest);
   prefs.putUShort("mhi", moleHi);
   prefs.putUShort("chi", catchHi);
   prefs.putUChar("natr", nature);
@@ -843,7 +843,8 @@ void Pet::load() {
   strHi = prefs.getUShort("shi", 0);
   prefs.getString("nick", nick, sizeof(nick));
   shieldHi = prefs.getUShort("dhi", 0);
-  raceBest = prefs.getUShort("rbest", 0);
+  // "rbest2": the times of the straight race, which the lap race's ("rbest") do not compare with
+  raceBest = prefs.getUShort("rbest2", 0);
   moleHi = prefs.getUShort("mhi", 0);
   catchHi = prefs.getUShort("chi", 0);
   // a pet from before natures gets its own now, once, like the genes above
@@ -902,7 +903,7 @@ template <class V> void Pet::saveFields(V &v) {
   v.num("shi", strHi);
   v.str("nick", nick, sizeof(nick));
   v.num("dhi", shieldHi);
-  v.num("rbest", raceBest);
+  v.num("rbest2", raceBest);
   v.num("mhi", moleHi);
   v.num("chi", catchHi);
   v.num("natr", nature);

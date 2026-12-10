@@ -323,8 +323,8 @@ locked, when the DSI stream is stopped.
   tapping the ball still works.
 - Battle: turning highlights attack, guard or run; a tap off the buttons picks it.
 - Play button: a menu of three minigames instead of the ball game. Turning
-  highlights one. Race: spinning runs (pace it, or it runs out of breath), a
-  tap jumps. Fruit: turning moves your Pokémon. Diglett: touch only.
+  highlights one. Race: turning shifts the speed up or down a gear, a tap
+  jumps. Fruit: turning moves your Pokémon. Diglett: touch only.
 - Shield game: turning swings the shield, 15° a detent.
 
 **Also only on this board:** the minigames, battles, shield game, living

@@ -5,9 +5,10 @@
 // The P4 Knob's three minigames, picked from a menu on the play button. All of
 // them train SPEED (Pet::miniResult):
 //
-//  - race: the pet runs laps round the edge of the screen against a rival. The
-//    knob is its legs: each detent pushes it on, but it runs out of breath if
-//    spun without a pause. A tap jumps the rocks on the track.
+//  - race: the pet runs a straight track against a rival. The knob sets its
+//    speed in gears and the speed holds; the top two heat it up, and too long
+//    there leaves it out of breath. A tap jumps rocks and puddles, as far as
+//    the speed carries it.
 //  - mole: Diglett pop out of a ring of holes; tap them before they hide, and
 //    leave the Voltorb alone. A golden one is worth three.
 //  - catcher: berries fall and the pet catches them, moved by the knob or a
@@ -18,83 +19,149 @@
 
 namespace race {
 
-constexpr int kLaps = 3;
-constexpr float kLength = 360.0f * kLaps;  // degrees round the track
-constexpr float kDrain = 1.6f;    // breath per detent
-constexpr float kRegen = 12.0f;   // breath back per second, always
-constexpr float kRested = 35.0f;  // out of breath until it has this much back
-constexpr float kDrag = 1.2f;     // share of the speed lost per second
-constexpr float kTopSpeed = 170.0f;
-constexpr float kTiredSpeed = 45.0f;
-constexpr uint8_t kRocks = 3;
+// The track runs left to right, in pixels at the screen's scale. The knob sets
+// the pet's speed in gears, and the speed holds; the two top gears are the red
+// zone, which heats it up: too long there and it is out of breath. A tap jumps,
+// as far as the speed carries it: rocks need a little speed, puddles more.
+constexpr float kLength = 6500.0f;
+constexpr int kGears = 6;
+constexpr int kRedFrom = 5;          // gears 5 and 6
+constexpr int kTiredGear = 2;        // where an overheated pet is held
+constexpr float kAccel = 4.0f;       // share of the gap to the gear's speed closed per second
+constexpr float kHeatUp5 = 0.14f;    // heat per second in gear 5 (full after ~7 s)
+constexpr float kHeatUp6 = 0.26f;    // and in gear 6 (~4 s)
+constexpr float kCool = 0.25f;       // heat lost per second outside the red zone
+constexpr float kCooled = 0.3f;      // out of breath until the heat is down to this
+constexpr uint32_t kAirMs = 650;     // a jump's time in the air, at any speed
+constexpr uint32_t kStumbleMs = 900;
+constexpr float kFoot = 10.0f;       // half the runner's width, which must clear an obstacle
+constexpr uint8_t kMaxObstacles = 20;
+constexpr float kRivalShare = 0.6f; // of the pet's top speed, against an equal
+
+enum Kind : uint8_t { ROCK, PUDDLE };
+struct Obstacle {
+  float at;      // where it starts
+  uint8_t kind;
+};
+inline float widthOf(uint8_t kind) { return kind == PUDDLE ? 100.0f : 24.0f; }
 
 struct Runner {
-  float pos = 0;          // degrees run, 0..kLength
-  float v = 0;            // degrees per second
-  float breath = 100;     // 0..100
-  bool tired = false;     // ran out of breath: slow until kRested
+  float pos = 0;            // distance run
+  float v = 0;              // pixels per second
+  int8_t gear = 0;          // 0 (standing) .. kGears
+  float heat = 0;           // 0..1
+  bool tired = false;       // overheated: held at kTiredGear until cooled
+  uint32_t airMs = 0;       // time left in the air
+  uint32_t stumbleMs = 0;   // time left tripped
+  uint8_t next = 0;         // the first obstacle not yet behind it
 };
 
-// Degrees per second a detent adds, from the pet's SPEED stat: training shows.
-inline float boostOf(uint16_t speStat) {
-  const float b = 12.0f + speStat / 20.0f;
-  return b > 24.0f ? 24.0f : b;
+// The speed in the top gear, from the pet's SPEED stat: training shows.
+inline float topSpeed(uint16_t speStat) {
+  const float t = 300.0f + speStat / 3.0f;
+  return t > 400.0f ? 400.0f : t;
 }
 
-// The pet runner after `dtMs` with `detents` turned in that time.
-inline void step(Runner &r, int detents, uint32_t dtMs, float boost) {
+// The knob: `detents` gears up (clockwise) or down. Ignored while out of breath.
+inline void shift(Runner &r, int detents) {
+  if (r.tired) return;
+  int g = r.gear + detents;
+  r.gear = (int8_t)(g < 0 ? 0 : (g > kGears ? kGears : g));
+}
+
+// A tap: a jump, if it runs on the ground. Returns whether it jumped.
+inline bool jump(Runner &r) {
+  if (r.airMs || r.stumbleMs || r.v < 1.0f) return false;
+  r.airMs = kAirMs;
+  return true;
+}
+
+// Whether a jump now would land with `o` right in the middle of it (a player's
+// best timing; the tests and nothing else use it).
+inline bool shouldJump(const Runner &r, const Obstacle &o) {
+  if (r.airMs || r.stumbleMs || r.pos + kFoot > o.at) return false;
+  return o.at + widthOf(o.kind) / 2 - r.pos <= r.v * kAirMs / 2000.0f;
+}
+
+// The runner after `dtMs` with `top` its top speed, on a track with `n`
+// obstacles in order. Returns true if it tripped over one (it stops, drops to
+// gear 1 and walks on past it after kStumbleMs).
+inline bool step(Runner &r, uint32_t dtMs, float top, const Obstacle *obs, uint8_t n) {
   const float dt = dtMs / 1000.0f;
-  if (detents < 0) detents = -detents;  // either way round runs
-  if (detents && !r.tired) {
-    r.v += detents * boost;
-    r.breath -= detents * kDrain;
-  }
-  if (r.breath <= 0) {
-    r.breath = 0;
+  if (r.gear >= kRedFrom && !r.tired) r.heat += (r.gear >= kGears ? kHeatUp6 : kHeatUp5) * dt;
+  else r.heat -= kCool * dt;
+  if (r.heat < 0) r.heat = 0;
+  if (r.heat >= 1.0f) {
+    r.heat = 1.0f;
     r.tired = true;
   }
-  r.breath += kRegen * dt;
-  if (r.breath > 100) r.breath = 100;
-  if (r.tired && r.breath >= kRested) r.tired = false;
-  r.v -= r.v * kDrag * dt;
-  const float top = r.tired ? kTiredSpeed : kTopSpeed;
-  if (r.v > top) r.v = top;
-  if (r.v < 0) r.v = 0;
+  if (r.tired) {
+    r.gear = kTiredGear;
+    if (r.heat <= kCooled) r.tired = false;
+  }
+  if (!r.airMs) {  // in the air it keeps the speed it took off with
+    const float target = r.stumbleMs ? 0.0f : top * r.gear / kGears;
+    const float k = kAccel * dt > 1.0f ? 1.0f : kAccel * dt;
+    r.v += (target - r.v) * k;
+  }
   r.pos += r.v * dt;
-  if (r.pos > kLength) r.pos = kLength;
+  r.airMs = r.airMs > dtMs ? r.airMs - dtMs : 0;
+  r.stumbleMs = r.stumbleMs > dtMs ? r.stumbleMs - dtMs : 0;
+  while (r.next < n && r.pos - kFoot >= obs[r.next].at + widthOf(obs[r.next].kind)) r.next++;
+  if (r.next >= n || r.airMs || r.stumbleMs) return false;
+  const Obstacle &o = obs[r.next];
+  if (r.pos + kFoot <= o.at) return false;
+  r.next++;  // tripped: once over it is enough
+  r.v = 0;
+  r.gear = r.tired ? kTiredGear : 1;
+  r.stumbleMs = kStumbleMs;
+  return true;
 }
 
-// The rival's steady pace, from both SPEED stats: 120 degrees a second against
-// an equal (beaten by about ten detents a second, kept up), between 96 and 150.
+// The obstacles of a lane, in order: 350-650 px apart, the first at 600 or
+// more and the last well before the finish; puddles (if asked) one in three.
+// Returns how many, at most `max`.
+inline uint8_t layout(uint32_t rnd, Obstacle *out, uint8_t max, bool puddles) {
+  uint32_t x = rnd | 1;
+  float at = 600.0f;
+  uint8_t n = 0;
+  while (n < max) {
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    const uint8_t kind = puddles && x % 3 == 0 ? PUDDLE : ROCK;
+    if (at + widthOf(kind) > kLength - 300.0f) break;
+    out[n++] = { at, kind };
+    at += 350.0f + (x >> 8) % 301;
+  }
+  return n;
+}
+
+// The rival's steady pace: kRivalShare of the pet's top speed against an equal
+// (gear 4 beats it; the red zone makes up for a trip), from 85% to 120% of that
+// by the stats.
 inline float rivalPace(uint16_t rivalSpe, uint16_t petSpe) {
   float k = petSpe ? (float)rivalSpe / petSpe : 1.0f;
-  k = k < 0.8f ? 0.8f : (k > 1.25f ? 1.25f : k);
-  return 120.0f * k;
+  k = k < 0.85f ? 0.85f : (k > 1.2f ? 1.2f : k);
+  return kRivalShare * topSpeed(petSpe) * k;
 }
 
-// The rival's speed at `pos`: its pace with a little sway, and a push on the
-// last lap so a lead is never safe.
+// The rival's speed at `pos`: its pace with a little sway, and a push near the
+// finish so a lead is never safe.
 inline float rivalSpeed(float pace, float pos, uint32_t ms) {
   const float sway = 1.0f + 0.08f * ((ms / 700) % 3 == 0 ? -1 : 1);
-  const float push = pos > kLength - 360.0f ? 1.1f : 1.0f;
+  const float push = pos > kLength * 0.85f ? 1.1f : 1.0f;
   return pace * sway * push;
 }
 
-// The rocks on the pet's lane, at three angles at least 70 degrees apart and
-// clear of the start (30..330).
-inline void rocks(uint32_t rnd, int16_t out[kRocks]) {
-  out[0] = (int16_t)(40 + rnd % 60);            // 40..99
-  out[1] = (int16_t)(150 + (rnd >> 8) % 60);    // 150..209
-  out[2] = (int16_t)(260 + (rnd >> 16) % 60);   // 260..319
-}
-
-// Whether running from `before` to `after` crossed the rock at `deg` on some lap.
-inline bool crosses(float before, float after, int16_t deg) {
-  for (int lap = 0; lap < kLaps; lap++) {
-    const float at = deg + 360.0f * lap;
-    if (before < at && after >= at) return true;
-  }
-  return false;
+// Whether the rival trips over its obstacle `i` (one in seven or so), so it can
+// be caught too.
+inline bool rivalTrips(uint32_t rnd, uint8_t i) {
+  uint32_t x = (rnd ^ (0x9E3779B9u * (i + 1))) | 1;
+  x ^= x << 13;
+  x ^= x >> 17;
+  x ^= x << 5;
+  return x % 100 < 15;
 }
 
 // How hard the round worked the pet (Pet::miniResult): a win is worth more,

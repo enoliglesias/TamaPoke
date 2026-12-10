@@ -460,19 +460,24 @@ training. `SHIELD` starts it and `SHIELD?` prints the blocks, misses and angles.
 With `HAS_GAME_MENU` the play button opens a menu of three games in place of
 the ball game; the knob highlights one and a tap picks it. Each round ends in
 `Pet::miniResult`: the ball game's rewards (joy, SPEED training, a little
-tiredness) for how hard it worked, and the game's own record (`rbest`, `mhi`,
+tiredness) for how hard it worked, and the game's own record (`rbest2`, `mhi`,
 `chi`). A tap at the top leaves without a result. `MINI 0|1|2` starts one over
 serial as a trial (also with the pet asleep, and with no rewards or records),
 `MINI -1` leaves and `MINI?` prints its state.
 
-- **Race.** Three laps round the edge, the pet on the outer lane and a rival of
-  any biome on the inner one, after a 3-2-1. Each detent of the knob adds speed
-  (more with a higher SPEED stat) and costs breath; speed fades by itself and
-  breath comes back all the time. Spun too hard the pet runs out of breath and
-  slows to a jog until it recovers, so about ten detents a second, kept up, is
-  what wins. The rival's pace follows both SPEED stats, with a push on the last
-  lap. Three rocks lie on the pet's lane: a tap jumps, and one not jumped trips
-  it. The record is the quickest win.
+- **Race.** A straight track seen from the side, the rival of any biome on the
+  lane behind and the pet in front, after a 3-2-1; the track scrolls under the
+  pet. The knob sets its speed in six gears (a detent each, shown as bars in
+  the sky) and the speed holds; the top gear's speed grows with the SPEED
+  stat. Gears 5 and 6 are a red zone: they heat it up, and a full heat bar
+  leaves it out of breath, held in gear 2 until it cools. The rival keeps 60%
+  of the pet's top speed against an equal (more or less by the stats), with a
+  push near the finish: gear 4 beats it, and the red zone makes up for a trip
+  or a stronger rival. Rocks and
+  puddles lie on the pet's lane: a tap jumps as far as the speed carries it,
+  so puddles need gear 4, and one not cleared trips it to gear 1. The
+  rival hops its rocks and now and then trips too. The record is the quickest
+  win (`rbest2`: the lap race's times do not compare).
 - **Diglett.** Thirty seconds of Diglett popping out of eight holes, quicker as
   it goes, up to three at once. A tap scores one, two from five in a row; a
   golden one scores three, and tapping a Voltorb takes three away. One that
