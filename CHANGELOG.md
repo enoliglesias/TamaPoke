@@ -185,6 +185,10 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Fixed
 
+- **The bag promised stones to every pet (P4 Knob).** "Stone: from Lv.16" showed
+  whatever the species, though only those that evolve by stone can use one, and
+  slip-ups push the level up. It now says when the pet uses no stones, and
+  otherwise the level its stone asks for, slip-ups included.
 - **"1 days old!" on the first birthday (P4 Knob).** The birthday line and
   its diary entry now say "1 day" in every language.
 - **Sound lost until a restart (P4 Knob).** Now and then the ES8389 codec drops

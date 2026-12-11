@@ -5524,9 +5524,13 @@ void renderCardBag() {
     setCur(centerX(b, 2), 266);
     printT(b);
   }
-  snprintf(b, sizeof(b), T(S_STONE_HINT_FMT), STONE_MIN_LEVEL);
+  // the level its own stone asks for (slip-ups push it back), or that it has none
+  if (fits >= 0 || pet.isEgg()) snprintf(b, sizeof(b), T(S_STONE_HINT_FMT), STONE_MIN_LEVEL + pet.careMistakes);
+  else snprintf(b, sizeof(b), T(S_STONE_NONE_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
+  const uint8_t sz = textW(b, 2) <= 400 ? 2 : 1;
   gfx->setTextColor(UI_MUTED);
-  setCur(centerX(b, 2), 296);
+  setSize(sz);
+  setCur(centerX(b, sz), 296);
   printT(b);
 }
 

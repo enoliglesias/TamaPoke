@@ -85,6 +85,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_ADOPT_NOTE_FMT,  "%s" },
   { S_STONE_FITS_FMT,  "%s" },
   { S_STONE_HINT_FMT,  "%u" },
+  { S_STONE_NONE_FMT,  "%s" },
   { S_STONE_ASK_FMT,   "%s" },
   { S_NEW_STONE_FMT,   "%s" },
   { S_TRIP_BACK_FMT,   "%u,%u" },
