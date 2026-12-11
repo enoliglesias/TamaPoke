@@ -324,8 +324,8 @@ locked, when the DSI stream is stopped.
   highlighted one, and a tap on an item still picks that item. Without turning,
   everything works as on the other boards.
 - Pokédex detail: previous / next number. Stat card: its four pages.
-- Clock: turning changes the highlighted field; tap the hours or the minutes to
-  choose which one.
+- Settings: turning highlights a tile or row; a tap off them picks it. Date and
+  time: turning changes the highlighted field; tap a field to choose it.
 - Ball minigame: turning moves your Pokémon, and the ball bounces off its head;
   tapping the ball still works.
 - Battle: turning highlights attack, guard or run; a tap off the buttons picks it.
@@ -340,8 +340,8 @@ locked, when the DSI stream is stopped.
 battles, shield game, living scene, save backup and battery work listed in
 [What this fork adds](#what-this-fork-adds). Details in [`PORTING.md`](PORTING.md).
 
-**Vibration** (strong, medium, light or off: the pill with a phone on the clock
-screen): a click per knob detent, a heartbeat when you pet it, a knock on each
+**Vibration** (strong, medium, light or off: the tile with a phone on the
+settings page): a click per knob detent, a heartbeat when you pet it, a knock on each
 egg tap, a shake when it hatches, a tremor that grows through the evolution, a
 bump on each ball hit, and a buzz when it gets hungry, can evolve or is about to
 run away, also with the screen off and at night.
@@ -412,8 +412,9 @@ If one bottoms out it counts as a *slip-up*.
   Progress; swipe between them; tap the name on Profile to rename; on Battle the
   "Train strength" button opens the bag). The round ✕ at the bottom closes
   the card and the Pokédex.
-- Swipe down = **settings**: date and time (kept with OK, dropped with ✕), sound,
-  vibration, brightness and language, which apply at once.
+- Swipe down = **settings**: tiles for sound, vibration, brightness and
+  language, which apply at once, and rows for the date and time (its own
+  screen: kept with OK, dropped with ✕) and, on the P4, the backup.
 - Long press (3 s) on the creature = **release** dialog.
 
 **Physical PWR button:** short = screen on/off · long (4 s) = full power-off
@@ -494,7 +495,8 @@ and burns off with training.
 
 - **Streak** (the player's, persists across creatures): the first care of each
   real day advances the streak; 3/7/30/100 milestones are celebrated; skipping a
-  day breaks it. Flame badge on the main screen.
+  day breaks it. A flame and the count on the main screen (on the P4, next to
+  the battery).
 - **Bond** (the creature's): rises slowly with care and petting, drops with slip-ups.
 - **Medals** for the individual (level, fruit, streak, bond, final form, fit) +
   a global counter. Medals page of the stat card.

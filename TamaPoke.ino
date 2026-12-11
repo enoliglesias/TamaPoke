@@ -71,11 +71,19 @@
 // generated prototypes before the first function, ahead of later definitions.
 // Where the knob acts: the screen on show, or nothing (locked, dialogs, keyboard...)
 enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME, KC_BATTLE, KC_SHIELD,
-                         KC_GAMEMENU, KC_MINI, KC_TRIP, KC_STONE };
+                         KC_GAMEMENU, KC_MINI, KC_TRIP, KC_STONE, KC_SETTINGS };
 // One pill of the settings row (clock screen); w = 0 when the board has no such setting
 #define PILL_H 40
 enum SettingPill : uint8_t { PILL_SND, PILL_VIB, PILL_BRI, PILL_LANG, PILL_COUNT };
-struct PillRect { int16_t x, y, w; };
+// The settings page (swipe down): the four settings as tiles (PILL_* order), the
+// date and time and the backup as rows, and the close button.
+#define SET_TILE_Y 84
+#define SET_TILE_H 64
+#define SET_ROW_Y 240
+#define SET_ROW_H 48
+#define SET_CLOSE_Y 392
+#define SET_ITEMS 6
+static bool settingsItemShown(int i) { return i == 1 ? HAS_HAPTIC : i == 5 ? HAS_SAVE_BACKUP : true; }
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
@@ -227,6 +235,7 @@ char nameBuf[12] = "";
 uint8_t nameLen = 0;
 uint8_t cardPage = 0;         // 0 perfil, 1 stats+medallas
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
+bool clockEdit = false;       // within the settings: the date and time screen
 bool clockDirty = false;      // a field was changed: only then does OK set the clock
 ClockFields clockF = { kClockFirstYear, 1, 1, 12, 0 };  // fecha y hora en edicion
 
@@ -335,13 +344,12 @@ uint8_t sparStreak = 0;  // sparring wins in a row (not kept over a restart)
 // river. The balloon trains DEFENCE, the rescue STRENGTH, the others SPEED
 // (Pet::miniResult).
 uint32_t gameMenuUntil = 0;     // the menu is open until this millis
-#define GM_Y 178                // its rows: race, mole and catcher; the balloon and the rescue;
-#define GM_ROW 62               // the expedition across the whole menu
+#define GM_Y 172                // two columns of three rows: race and mole, catcher and balloon,
+#define GM_ROW 60               // rescue and expedition
 #define GM_H 54
-#define GM_W 100
-#define GM_STEP 106
-#define GM_X0 (CX - 156)
-#define GM_SPAN (2 * GM_STEP + GM_W)  // the menu's width
+#define GM_TW 172               // a tile: the game's icon, its name and its record
+#define GM_X0 (CX - GM_TW - 3)
+#define GM_SPAN (2 * GM_TW + 6)  // the menu's width
 #define GM_ITEMS 6
 int8_t miniGame = -1;           // the MG_* on show, -1 none
 uint32_t miniT0 = 0, miniLast = 0, miniOverUntil = 0;
@@ -1945,7 +1953,7 @@ static KnobCtx knobCtx() {
 #if HAS_SAVE_BACKUP
   if (clockOpen && bkPanel) return KC_NONE;
 #endif
-  if (clockOpen) return KC_CLOCK;
+  if (clockOpen) return clockEdit ? KC_CLOCK : KC_SETTINGS;
   if (cardOpen) return KC_CARD;
   if (pet.ceremony || choiceKind || confirmUntil) return KC_NONE;
 #if HAS_GAME_MENU
@@ -2030,6 +2038,11 @@ void handleKnob() {
     case KC_CLOCK:
       clockStepField(clockF, clockField, steps);
       clockDirty = true;
+      break;
+    case KC_SETTINGS:  // past the setting a board lacks
+      knobSel = knobMove(knobSel, steps, SET_ITEMS);
+      if (!settingsItemShown(knobSel)) knobSel = knobMove(knobSel, steps > 0 ? 1 : -1, SET_ITEMS);
+      if (!settingsItemShown(knobSel)) knobSel = knobMove(knobSel, steps > 0 ? -1 : 1, SET_ITEMS);
       break;
     case KC_GAME:
       gameKnob = true;
@@ -2211,9 +2224,8 @@ void handleTouch() {
 void openClock();  // prototipo
 
 #define DIARY_PER_PAGE 6
-#define CARD_BTN_W 96      // the battle page's three buttons (HAS_ENCOUNTERS)
-#define CARD_BTN_STEP 104
-#define CARD_BTN_X0 (CX - 152)
+#define CARD_TRAIN_Y 222   // the battle page (HAS_ENCOUNTERS): ATK and DEF training,
+#define CARD_FIGHT_Y 298   // and the sparring match under them, the wins over it
 // The card's pages: profile, battle, medals, progress and the diary (a second
 // diary page once it has more lines than one holds).
 // the diary's pages show up with its first line (a pet from before it has none)
@@ -2310,15 +2322,17 @@ void cardTap(int16_t x, int16_t y) {
     return;
   }
 #if HAS_SHIELD_GAME
-  if (cardPage == 1 && y >= 284 && y <= 350 && abs(x - CX) <= 160) {  // train: strength | defence | fight
 #if HAS_ENCOUNTERS
-    int b = (x - CARD_BTN_X0 + (CARD_BTN_STEP - CARD_BTN_W) / 2) / CARD_BTN_STEP;
-    b = b < 0 ? 0 : b > 2 ? 2 : b;
-    if (b == 2) {
-      sparStart();  // closes the card if the match starts
-      return;
-    }
+  if (cardPage == 1 && y >= CARD_FIGHT_Y - 4 && y <= CARD_FIGHT_Y + 54 && abs(x - CX) <= 160) {
+    sparStart();  // closes the card if the match starts
+    return;
+  }
+  if (cardPage == 1 && y >= CARD_TRAIN_Y - 10 && y < CARD_FIGHT_Y - 26 && abs(x - CX) <= 160) {  // strength | defence
+    const int b = x < CX ? 0 : 1;
 #else
+  if (cardPage == 1 && y >= 284 && y <= 350 && abs(x - CX) <= 160) {  // train: strength | defence
+#endif
+#if !HAS_ENCOUNTERS
     const int b = x < CX ? 0 : 1;
 #endif
     cardOpen = false;
@@ -2600,6 +2614,36 @@ uint16_t inkColor() { return gNight ? UI_INK_NIGHT : UI_INK; }
 // ---------- escena de fondo: bioma del tipo + hora real del RTC ----------
 
 #define C565(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
+
+// WCAG relative luminance of an RGB565 colour.
+static float lum565(uint16_t c) {
+  auto ch = [](float v) { return v <= 0.03928f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f); };
+  return 0.2126f * ch(((c >> 11) & 31) / 31.0f) + 0.7152f * ch(((c >> 5) & 63) / 63.0f) + 0.0722f * ch((c & 31) / 31.0f);
+}
+
+// `c` darkened, same hue, until it stands out from the lighter `bg` by `ratio` (4.5 for
+// text, 3 for shapes). The species and leader colours were picked as fills: too light for
+// text on the cream background, or under white text. The last few answers are kept, since
+// titles ask every frame.
+uint16_t deepen(uint16_t c, uint16_t bg, float ratio) {
+  static uint16_t in[6], on[6], out[6];
+  static float at[6];
+  static uint8_t next = 0;
+  for (int i = 0; i < 6; i++)
+    if (in[i] == c && on[i] == bg && at[i] == ratio && out[i]) return out[i];
+  const float lb = lum565(bg) + 0.05f;
+  uint16_t d = c;
+  for (int k = 20; k > 0; k--) {
+    d = (uint16_t)(((((c >> 11) & 31) * k / 20) << 11) | ((((c >> 5) & 63) * k / 20) << 5) | ((c & 31) * k / 20));
+    if (lb / (lum565(d) + 0.05f) >= ratio) break;
+  }
+  in[next] = c;
+  on[next] = bg;
+  at[next] = ratio;
+  out[next] = d ? d : 1;
+  next = (next + 1) % 6;
+  return d;
+}
 #define HORIZON (LCD_HEIGHT / 2 - 1)  // linea donde el cielo se encuentra con el suelo
 
 uint16_t lerp565(uint16_t a, uint16_t b, int i, int n) {
@@ -2967,6 +3011,7 @@ static uint32_t screenKey() {
     h = mixKey(h, nameLen);
     for (int i = 0; i < nameLen; i++) h = mixKey(h, (uint8_t)nameBuf[i]);
   } else if (clockOpen) {
+    h = mixKey(h, clockEdit);
     h = mixKey(h, clockEditEpoch(clockF));
     h = mixKey(h, clockField);
     h = mixKey(h, hapticLevel());
@@ -3140,14 +3185,14 @@ bool render() {
     const char *msg = (pet.ceremony == CER_FAREWELL) ? T(S_FAREWELL)
                       : (pet.ceremony == CER_RUNAWAY) ? T(S_RUNAWAY)
                                                       : T(S_GOODBYE);
-    drawHeader(dexName(pet.speciesId), d.accent, msg);
+    drawHeader(dexName(pet.speciesId), d.accent, msg, 0);
     drawCeremony();
     flushUI();
     return true;
   }
 
   if (pet.isEgg()) {
-    drawHeader(T(S_EGG_HDR), inkColor(), eggMsg());
+    drawHeader(T(S_EGG_HDR), inkColor(), eggMsg(), 0);
     int s = 5, x = CX - 16 * s, y = PET_CY - 16 * s;
     drawMap(SPR_EGG, SPRITE_H, x, y, s, false);
     if (pet.eggCracks() >= 1)
@@ -3174,8 +3219,12 @@ bool render() {
     char name[28];
     const char *base = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
     snprintf(name, sizeof(name), T(S_NAME_FMT), pet.shiny ? "*" : "", base, pet.level());
-    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
+#if PANEL_ROUND
+    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg(), pet.streak);
+#else
+    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg(), 0);
     drawStreakBadge();
+#endif
 #if HAS_GAME_MENU
     const bool away = pet.away();  // on an expedition: its place is empty, with a sign
 #else
@@ -3266,11 +3315,11 @@ bool render() {
       setSize(2);
       setCur(centerX(q, 2), 196);
       printT(q);
-      gfx->fillRoundRect(118 + UI_DX, 252, 100, 52, 12, UI_BAR_OK);
+      gfx->fillRoundRect(118 + UI_DX, 252, 100, 52, 12, UI_BTN_OK);
       gfx->setTextColor(UI_WHITE);
       setCur(118 + UI_DX + (100 - textW(T(S_YES), 2)) / 2, 270);
       printT(T(S_YES));
-      gfx->fillRoundRect(248 + UI_DX, 252, 100, 52, 12, UI_BAR_BAD);
+      gfx->fillRoundRect(248 + UI_DX, 252, 100, 52, 12, UI_BTN_BAD);
       setCur(248 + UI_DX + (100 - textW(T(S_NO), 2)) / 2, 270);
       printT(T(S_NO));
     }
@@ -3474,13 +3523,13 @@ void renderSack() {
     printT(b);
     char g[18];
     snprintf(g, sizeof(g), T(S_STR_GAIN_FMT), sackGain);
-    gfx->setTextColor(UI_BAR_BAD);
+    gfx->setTextColor(UI_TXT_BAD);
     setSize(3);
     setCur(centerX(g, 3), 210);
     printT(g);
     setSize(2);
     if (sackNewHi && sackHits > 0) {
-      gfx->setTextColor(UI_BAR_WARN);
+      gfx->setTextColor(UI_TXT_WARN);
       setCur(centerX(T(S_NEW_RECORD), 2), 256);
       printT(T(S_NEW_RECORD));
     } else {
@@ -3600,7 +3649,7 @@ void renderGame() {
     printT(buf);
     setSize(2);
     if (gameNewHi && gameScore > 0) {
-      gfx->setTextColor(UI_BAR_WARN);
+      gfx->setTextColor(UI_TXT_WARN);
       setCur(centerX(T(S_NEW_RECORD), 2), 214);
       printT(T(S_NEW_RECORD));
     } else {
@@ -3769,13 +3818,13 @@ void renderShield() {
     printT(b);
     char g[24];
     snprintf(g, sizeof(g), T(S_DEF_GAIN_FMT), shGain);
-    gfx->setTextColor(0x4C98);
+    gfx->setTextColor(UI_TXT_BLUE);
     setSize(3);
     setCur(centerX(g, 3), 210);
     printT(g);
     setSize(2);
     if (shNewHi && shBlocks > 0) {
-      gfx->setTextColor(UI_BAR_WARN);
+      gfx->setTextColor(UI_TXT_WARN);
       setCur(centerX(T(S_NEW_RECORD), 2), 256);
       printT(T(S_NEW_RECORD));
     } else {
@@ -3799,8 +3848,7 @@ void renderShield() {
   setCur(centerX(s, 3), 22);
   printT(s);
   for (int i = 0; i < shield::kLives; i++) {
-    if (i < shield::kLives - shMisses) gfx->fillCircle(CX - 28 + i * 28, 404, 7, 0x4C98);
-    else gfx->drawCircle(CX - 28 + i * 28, 404, 7, UI_TRACK);
+    drawLife(CX - 30 + i * 30, 402, i < shield::kLives - shMisses);
   }
   if (shRockN < 3) {  // the first rocks: how to play
     gfx->setTextColor(ink);
@@ -4202,7 +4250,7 @@ void renderBattle() {
     snprintf(d, sizeof(d), "-%u", bt.lastDmg);
     const bool onFoe = bt.acts[bt.cur].byPet;
     const int rise = (int)((now - bt.t0 - 450) / 20);
-    gfx->setTextColor(UI_BAR_BAD);
+    gfx->setTextColor(UI_TXT_BAD);
     setSize(3);
     setCur((onFoe ? BT_FOE_X : BT_PET_X) - textW(d, 3) / 2, (onFoe ? BT_FOE_GROUND - 110 : BT_PET_GROUND - 160) - rise);
     printT(d);
@@ -4217,7 +4265,7 @@ void renderBattle() {
     const uint16_t ink = gNight ? UI_INK_NIGHT : UI_INK;
     if (bt.result > 0 && bt.focus < battle::STYLE_NONE && bt.gain) {
       static const StrId STAT[3] = { S_STAT_ATK, S_STAT_DEF, S_STAT_SPE };
-      static const uint16_t COL[3] = { UI_BAR_BAD, 0x4C98, UI_BAR_WARN };
+      static const uint16_t COL[3] = { UI_TXT_BAD, UI_TXT_BLUE, UI_TXT_WARN };
       char g[32];
       snprintf(g, sizeof(g), "%s +%u", T(STAT[bt.focus]), bt.gain);
       gfx->setTextColor(COL[bt.focus]);
@@ -4238,7 +4286,7 @@ void renderBattle() {
   }
   // the three moves; greyed while the turn plays out
   static const StrId MOVE[3] = { S_ATTACK, S_GUARD, S_RUN };
-  static const uint16_t FILL[3] = { UI_BAR_BAD, 0x4C98, 0x8C51 };
+  static const uint16_t FILL[3] = { UI_BTN_BAD, UI_BTN_BLUE, UI_MUTED };
   const bool choosing = bt.phase == BP_CHOOSE;
   for (int i = 0; i < 3; i++) {
     const int bx = CX - 158 + i * 108;
@@ -4337,41 +4385,53 @@ void drawGameMenu() {
   }
   const char *label[GM_ITEMS] = { T(S_GM_RACE),    dexName(50),      T(S_GM_BERRY),
                                   T(S_GM_BALLOON), T(S_GM_RESCUE), T(S_GM_TRIP) };
-  static const uint16_t FILL[GM_ITEMS] = { UI_BAR_WARN, C565(0x9a, 0x6a, 0x3c), UI_BAR_BAD, C565(0xe0, 0x70, 0xa8),
-                                           C565(0x2c, 0x9c, 0x9c), C565(0x3a, 0x6f, 0xa0) };
+  static const char *const *const ICON[GM_ITEMS] = { SPR_GM_RACE, SPR_GM_MOLE, SPR_ICON_MELON, SPR_GM_BALLOON, SPR_GM_RESCUE, SPR_GM_TRIP };
+  const uint16_t best[GM_ITEMS] = { pet.raceBest, pet.moleHi, pet.catchHi, pet.balloonHi, pet.rescueBest, 0 };
+  static const bool TIMED[GM_ITEMS] = { true, false, false, false, true, false };
   gfx->fillRoundRect(GM_X0 - 8, GM_Y - 8, GM_SPAN + 16, 2 * GM_ROW + GM_H + 16, 16, UI_WHITE);
   gfx->drawRoundRect(GM_X0 - 8, GM_Y - 8, GM_SPAN + 16, 2 * GM_ROW + GM_H + 16, 16, inkColor());
   for (int i = 0; i < GM_ITEMS; i++) {
     int bx, by, bw;
     gameMenuRect(i, bx, by, bw);
     if (knobSel == i) drawKnobFocus(bx - 3, by - 3, bw + 6, GM_H + 6, 14, true);
-    gfx->fillRoundRect(bx, by, bw, GM_H, 12, FILL[i]);
-    const uint8_t sz = textW(label[i], 2) <= bw - 8 ? 2 : 1;
-    gfx->setTextColor(UI_WHITE);
+    gfx->fillRoundRect(bx, by, bw, GM_H, 12, UI_BG_DAY);
+    gfx->drawRoundRect(bx, by, bw, GM_H, 12, UI_TRACK);
+    gfx->fillRoundRect(bx + 6, by + 9, 36, 36, 8, UI_WHITE);
+    drawMap(ICON[i], 16, bx + 8, by + 11, 2, false);
+    const int tx = bx + 47, tw = bw - 51;
+    const uint8_t sz = textW(label[i], 2) <= tw ? 2 : 1;
+    char r[16] = "";
+    if (best[i] && TIMED[i]) snprintf(r, sizeof(r), "%u.%u s", best[i] / 10u, best[i] % 10u);
+    else if (best[i]) snprintf(r, sizeof(r), "%u", best[i]);
+    gfx->setTextColor(UI_INK);
     setSize(sz);
-    setCur(bx + bw / 2 - textW(label[i], sz) / 2, by + GM_H / 2 - (sz == 2 ? 8 : 4));
+    setCur(tx, r[0] ? by + 9 : by + GM_H / 2 - (sz == 2 ? 8 : 4));
     printT(label[i]);
+    if (r[0]) {  // the record, after a little cup
+      static const char *const CUP[8] = { "........", ".######.", "########", "#.####.#", ".######.", "..####..", "...##...", "..####.." };
+      drawGlyph(CUP, 8, tx, by + 32, 2, UI_MUTED);
+      gfx->setTextColor(UI_MUTED);
+      setSize(2);
+      setCur(tx + 20, by + 32);
+      printT(r);
+    }
     if (knobSel == i) drawKnobFocus(bx - 3, by - 3, bw + 6, GM_H + 6, 14, false);
   }
+}
+
+// A one-colour pixel glyph: every mark that is not '.' in `col`.
+void drawGlyph(const char *const *map, int n, int x, int y, int s, uint16_t col) {
+  for (int r = 0; r < n; r++)
+    for (int c = 0; c < n; c++)
+      if (map[r][c] != '.') gfx->fillRect(x + c * s, y + r * s, s, s, col);
 }
 
 // Where item i of the game menu sits: three in the first row, the balloon and
 // the rescue (half the menu each) in the second, the expedition across the third.
 static void gameMenuRect(int i, int &x, int &y, int &w) {
-  const int half = (GM_SPAN - 6) / 2;
-  if (i < 3) {
-    y = GM_Y;
-    x = GM_X0 + i * GM_STEP;
-    w = GM_W;
-  } else if (i < 5) {
-    y = GM_Y + GM_ROW;
-    x = GM_X0 + (i - 3) * (half + 6);
-    w = half;
-  } else {
-    y = GM_Y + 2 * GM_ROW;
-    x = GM_X0;
-    w = GM_SPAN;
-  }
+  x = GM_X0 + (i % 2) * (GM_TW + 6);
+  y = GM_Y + (i / 2) * GM_ROW;
+  w = GM_TW;
 }
 
 static int gameMenuAt(int x, int y) {
@@ -4886,8 +4946,7 @@ static void renderCatch(uint32_t now) {
   setCur(centerX(s, 3), 22);
   printT(s);
   for (int i = 0; i < catcher::kLives; i++) {
-    if (i < ctLives) gfx->fillCircle(CX - 28 + i * 28, 64, 7, UI_BAR_BAD);
-    else gfx->drawCircle(CX - 28 + i * 28, 64, 7, UI_TRACK);
+    drawLife(CX - 30 + i * 30, 62, i < ctLives);
   }
   if (now - miniT0 < 4000) {
     gfx->setTextColor(ink);
@@ -5042,7 +5101,7 @@ static void renderRescue(uint32_t now) {
   }
   if (say) {
     const uint8_t sz = textW(say, 2) <= 360 ? 2 : 1;
-    gfx->setTextColor(surge ? UI_BAR_BAD : ink);
+    gfx->setTextColor(surge ? UI_TXT_BAD : ink);
     setSize(sz);
     setCur(centerX(say, sz), 122);
     printT(say);
@@ -5088,7 +5147,7 @@ static void renderMiniResult(uint32_t now) {
   }
   setSize(2);
   if (miniNewHi) {
-    gfx->setTextColor(UI_BAR_WARN);
+    gfx->setTextColor(UI_TXT_WARN);
     setCur(centerX(T(S_NEW_RECORD), 2), 222);
     printT(T(S_NEW_RECORD));
   } else {
@@ -5106,7 +5165,7 @@ static void renderMiniResult(uint32_t now) {
              T(miniGame == MG_BALLOON ? S_DEF_GAIN_FMT : miniGame == MG_RESCUE ? S_STR_GAIN_FMT : S_SPE_GAIN_FMT),
              miniGain);
   else snprintf(b, sizeof(b), "%s", T(S_PLUS_JOY));
-  gfx->setTextColor(miniGain ? UI_BAR_WARN : ink);
+  gfx->setTextColor(miniGain ? UI_TXT_WARN : ink);
   setCur(centerX(b, 2), 256);
   printT(b);
   if (miniStoneGot >= 0) {  // the stone it earned, in a white pill so it reads on any sky
@@ -5114,7 +5173,7 @@ static void renderMiniResult(uint32_t now) {
     const int w = 48 + 12 + textW(b, 2), x = CX - w / 2;
     gfx->fillRoundRect(x - 14, 282, w + 28, 64, 18, UI_WHITE);
     drawMap(SPR_STONES[miniStoneGot], 16, x, 290, 3, false);
-    gfx->setTextColor(UI_BAR_OK);
+    gfx->setTextColor(UI_TXT_OK);
     setCur(x + 60, 306);
     printT(b);
   }
@@ -5249,12 +5308,12 @@ void renderTripSetup() {
   setCur(centerX(b, 2), TRIP_DUR_Y + 60);
   printT(b);
   if (pet.canTrip()) {
-    gfx->fillRoundRect(CX - 110, TRIP_GO_Y, 220, TRIP_GO_H, 16, UI_BAR_OK);
+    gfx->fillRoundRect(CX - 110, TRIP_GO_Y, 220, TRIP_GO_H, 16, UI_BTN_OK);
     gfx->setTextColor(UI_WHITE);
     setCur(centerX(T(S_TRIP_GO), 2), TRIP_GO_Y + 18);
     printT(T(S_TRIP_GO));
   } else {
-    gfx->setTextColor(UI_BAR_BAD);
+    gfx->setTextColor(UI_TXT_BAD);
     setCur(centerX(T(S_TRIP_NOT_NOW), 2), TRIP_GO_Y + 18);
     printT(T(S_TRIP_NOT_NOW));
   }
@@ -5345,7 +5404,7 @@ void drawTripReport() {
   if (l.stone >= 0 && l.stone < ST_COUNT) {
     drawMap(SPR_STONES[l.stone], 16, CX - 160, 148, 3, false);
     snprintf(b, sizeof(b), T(S_NEW_STONE_FMT), T((StrId)(S_STONE_FIRE + l.stone)));
-    gfx->setTextColor(UI_BAR_OK);
+    gfx->setTextColor(UI_TXT_OK);
     setCur(CX - 100, 164);
   } else {
     snprintf(b, sizeof(b), "%s", T(S_TRIP_NO_STONE));
@@ -5370,7 +5429,7 @@ void drawTripReport() {
   }
   if (l.trained) {
     snprintf(b, sizeof(b), T(S_SPE_GAIN_FMT), l.trained);
-    gfx->setTextColor(UI_BAR_WARN);
+    gfx->setTextColor(UI_TXT_WARN);
     setCur(centerX(b, 2), 280);
     printT(b);
   }
@@ -5386,11 +5445,12 @@ void drawStoneButton() {
   const uint32_t now = millis();
   const int p = (int)(5 * sinf(now * 0.006f));
   const int x = EVO_BTN_X - p, y = EVO_BTN_Y - p, w = EVO_BTN_W + 2 * p, h = EVO_BTN_H + 2 * p;
-  gfx->fillRoundRect(x, y, w, h, 18, UI_BAR_BAD);
-  gfx->drawRoundRect(x, y, w, h, 18, UI_WHITE);
-  gfx->drawRoundRect(x + 2, y + 2, w - 4, h - 4, 16, UI_WHITE);
+  // white with a ring in the stone's colour: red read as a warning
+  static const uint16_t RING[5] = { C565(0xf5, 0x86, 0x3d), 0x4C98, C565(0xe8, 0xb8, 0x20), UI_BAR_OK, C565(0x9a, 0xa0, 0xb0) };
+  gfx->fillRoundRect(x, y, w, h, 18, UI_WHITE);
+  for (int k = 0; k < 4; k++) gfx->drawRoundRect(x + k, y + k, w - 2 * k, h - 2 * k, 18 - k, RING[st]);
   drawMap(SPR_STONES[st], 16, x + 14, y + h / 2 - 24, 3, false);
-  gfx->setTextColor(UI_WHITE);
+  gfx->setTextColor(UI_INK);
   setSize(2);
   setCur(x + 72, y + h / 2 - 18);
   printT(T(S_USE_STONE));
@@ -5426,7 +5486,7 @@ void drawStonePicker() {
   }
   if (knobSel >= 0) {
     const char *n = dexName(stoneEvolution(DEX_EEVEE, EEVEE_STONES[knobSel]));
-    gfx->setTextColor(UI_BAR_OK);
+    gfx->setTextColor(UI_TXT_OK);
     setSize(2);
     setCur(centerX(n, 2), 322);
     printT(n);
@@ -5444,7 +5504,7 @@ void renderCardBag() {
     const int x = CX - 2 * 76 + i * 76, y = 118;
     const bool have = pet.stones[i] > 0, fit = !pet.isEgg() && stoneEvolution(pet.speciesId, i);
     if (fit && fits < 0) fits = (int8_t)i;
-    gfx->fillRoundRect(x - 34, y - 6, 68, 104, 12, fit ? UI_BAR_OK : (have ? UI_WHITE : UI_TRACK));
+    gfx->fillRoundRect(x - 34, y - 6, 68, 104, 12, fit ? UI_BTN_OK : (have ? UI_WHITE : UI_TRACK));
     drawMap(SPR_STONES[i], 16, x - 24, y, 3, !have);
     char n[6];
     snprintf(n, sizeof(n), "x%u", pet.stones[i]);
@@ -5460,7 +5520,7 @@ void renderCardBag() {
     setCur(centerX(T((StrId)(S_STONE_FIRE + fits)), 2), 238);
     printT(T((StrId)(S_STONE_FIRE + fits)));
     snprintf(b, sizeof(b), T(S_STONE_FITS_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
-    gfx->setTextColor(UI_BAR_OK);
+    gfx->setTextColor(UI_TXT_OK);
     setCur(centerX(b, 2), 266);
     printT(b);
   }
@@ -5560,8 +5620,7 @@ static void renderBalloon(uint32_t now) {
   setCur(centerX(s, 3), 22);
   printT(s);
   for (int i = 0; i < balloon::kLives; i++) {
-    if (i < blLives) gfx->fillCircle(CX - 28 + i * 28, 64, 7, UI_BAR_BAD);
-    else gfx->drawCircle(CX - 28 + i * 28, 64, 7, UI_TRACK);
+    drawLife(CX - 30 + i * 30, 62, i < blLives);
   }
   // how hard the player blows, on the right
   const int mx = LCD_WIDTH - 66, my0 = 150, mh = 170;
@@ -5712,7 +5771,7 @@ void drawMicFront(uint32_t now) {
     gfx->fillRoundRect(bx - 22, by, 44, 54, 12, UI_WHITE);
     gfx->drawRoundRect(bx - 22, by, 44, 54, 12, UI_INK);
     gfx->fillTriangle(bx - 16, by + 46, bx - 2, by + 53, bx - 30, by + 70, UI_WHITE);
-    gfx->setTextColor(UI_BAR_BAD);
+    gfx->setTextColor(UI_TXT_BAD);
     setSize(4);
     setCur(bx - 11, by + 10);
     printT("!");
@@ -5804,6 +5863,7 @@ void openClock() {
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   clockEditFields(e, clockF);
   clockOpen = true;
+  clockEdit = false;
   clockDirty = false;
 #if HAS_SAVE_BACKUP
   bkPanel = false;
@@ -5817,7 +5877,6 @@ void applyClock() {
   if (was && now) pet.shiftCalendar((int32_t)(now - was));
   rtcSetEpoch(e);
   pet.setClock(e);
-  clockOpen = false;
 }
 
 // The clock screen's layout. The selected field has a highlight behind it, and
@@ -5827,8 +5886,7 @@ void applyClock() {
 #define CLOCK_BTN_Y 220    // - and +
 #define CLOCK_BTN_W 96
 #define CLOCK_BTN_H 58
-#define CLOCK_PILL_Y 288   // sound, vibration, brightness, language
-#define CLOCK_OK_Y 344     // cancel | OK
+#define CLOCK_OK_Y 300     // cancel | OK
 #define CLOCK_OK_H 48
 
 // Where each field's digits are: x, y, w, h of its highlight.
@@ -5853,16 +5911,6 @@ void drawClockBtn(int x, int y, const char *l) {
   printT(l);
 }
 
-// Settings row: sound, vibration (boards with a motor), brightness and language.
-// Each pill cycles its value when tapped.
-static PillRect settingsPill(uint8_t i) {
-#if HAS_HAPTIC
-  return { (int16_t)(CX - 202 + i * 104), CLOCK_PILL_Y, 92 };  // four narrower pills in the same row
-#else
-  static const PillRect R[PILL_COUNT] = { {34 + UI_DX, CLOCK_PILL_Y, 96}, {0, 0, 0}, {183 + UI_DX, CLOCK_PILL_Y, 100}, {336 + UI_DX, CLOCK_PILL_Y, 96} };
-  return R[i];
-#endif
-}
 static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "NL" };
 
 // tres barras crecientes (brillo, volumen); las `lit` primeras van rellenas
@@ -5880,11 +5928,6 @@ static void drawOffMark(int xx, int sy) {
     gfx->drawLine(xx - 7 + d, sy - 7, xx + 7 + d, sy + 7, UI_BAR_BAD);
     gfx->drawLine(xx - 7 + d, sy + 7, xx + 7 + d, sy - 7, UI_BAR_BAD);
   }
-}
-
-static void drawPillFrame(const PillRect &p) {
-  gfx->fillRoundRect(p.x, p.y, p.w, PILL_H, 8, UI_WHITE);
-  gfx->drawRoundRect(p.x, p.y, p.w, PILL_H, 8, UI_INK);
 }
 
 // A cross, 3 px thick, in ink.
@@ -5913,7 +5956,7 @@ static void drawCloseButton(int cx, int cy) {
 
 static void drawBackupBtn(int y, const char *label, uint16_t fill) {
   gfx->fillRoundRect(CX - 140, y, 280, BK_BTN_H, 14, fill);
-  gfx->setTextColor(fill == UI_TRACK ? UI_MUTED : UI_WHITE);  // greyed: still readable
+  gfx->setTextColor(fill == UI_TRACK ? UI_MUTED : fill == UI_BAR_WARN ? UI_INK : UI_WHITE);  // greyed: still readable; ink on orange
   setSize(2);
   setCur(centerX(label, 2), y + 19);
   printT(label);
@@ -5954,13 +5997,13 @@ static void renderBackupPanel() {
   }
   if (bkNote) {
     const char *n = T(bkNote == 1 ? S_BACKUP_DONE : S_BACKUP_FAIL);
-    gfx->setTextColor(bkNote == 1 ? UI_BAR_OK : UI_BAR_BAD);
+    gfx->setTextColor(bkNote == 1 ? UI_TXT_OK : UI_TXT_BAD);
     setSize(2);
     setCur(centerX(n, 2), 206);
     printT(n);
   }
-  drawBackupBtn(BK_COPY_Y, T(S_BACKUP_NOW), UI_BAR_OK);
-  drawBackupBtn(BK_RESTORE_Y, T(bkConfirm ? S_SURE : S_RESTORE), !bkInfo ? UI_TRACK : bkConfirm ? UI_BAR_BAD : UI_BAR_WARN);
+  drawBackupBtn(BK_COPY_Y, T(S_BACKUP_NOW), UI_BTN_OK);
+  drawBackupBtn(BK_RESTORE_Y, T(bkConfirm ? S_SURE : S_RESTORE), !bkInfo ? UI_TRACK : bkConfirm ? UI_BTN_BAD : UI_BAR_WARN);
   drawCloseButton(CX, 400);
   flushUI();
 }
@@ -5997,6 +6040,93 @@ static void backupPanelTap(int16_t x, int16_t y) {
 }
 #endif
 
+// The settings page: four tiles (sound, vibration, brightness, language), then
+// the date and time and the backup as rows that open their own screens.
+static void settingsItemRect(int i, int &x, int &y, int &w, int &h) {
+  if (i < 4) {
+    x = i % 2 ? CX + 5 : CX - 155;
+    y = SET_TILE_Y + (i / 2) * (SET_TILE_H + 10);
+    w = 150;
+    h = SET_TILE_H;
+  } else {
+    x = CX - 155;
+    y = SET_ROW_Y + (i - 4) * (SET_ROW_H + 10);
+    w = 310;
+    h = SET_ROW_H;
+  }
+}
+
+static void renderSettingsHome() {
+  gfx->fillScreen(RGB565_BLACK);
+  fillBackdrop(UI_BG_DAY);
+  drawBattery(0);
+  const uint8_t ts = textW(T(S_SETTINGS), 3) <= 250 ? 3 : 2;
+  gfx->setTextColor(UI_INK);
+  setSize(ts);
+  setCur(centerX(T(S_SETTINGS), ts), ts == 3 ? 44 : 50);
+  printT(T(S_SETTINGS));
+  for (int i = 0; i < SET_ITEMS; i++) {
+    if (!settingsItemShown(i)) continue;
+    int x, y, w, h;
+    settingsItemRect(i, x, y, w, h);
+    if (knobSel == i) drawKnobFocus(x - 3, y - 3, w + 6, h + 6, 16, true);
+    gfx->fillRoundRect(x, y, w, h, 14, UI_WHITE);
+    gfx->drawRoundRect(x, y, w, h, 14, UI_INK);
+    const int ix = x + 34, iy = y + h / 2;
+    gfx->setTextColor(UI_INK);
+    if (i == 0) {  // a speaker
+      gfx->fillRect(ix - 12, iy - 6, 8, 12, UI_INK);
+      gfx->fillTriangle(ix - 6, iy, ix + 8, iy - 14, ix + 8, iy + 14, UI_INK);
+      if (audioEnabled()) drawLevelBars(x + 96, y + 12, VOL_LEVELS - audioVolume());
+      else drawOffMark(x + 108, iy);
+    } else if (i == 1) {  // a buzzing phone
+      gfx->drawRoundRect(ix - 8, iy - 14, 16, 28, 4, UI_INK);
+      gfx->drawRoundRect(ix - 7, iy - 13, 14, 26, 3, UI_INK);
+      gfx->fillRect(ix - 2, iy + 8, 4, 2, UI_INK);
+      for (int s = -1; s <= 1; s += 2) {
+        gfx->drawLine(ix + s * 14, iy - 6, ix + s * 14, iy + 6, UI_INK);
+        gfx->drawLine(ix + s * 18, iy - 3, ix + s * 18, iy + 3, UI_INK);
+      }
+      if (hapticLevel()) drawLevelBars(x + 96, y + 12, hapticLevel());
+      else drawOffMark(x + 108, iy);
+    } else if (i == 2) {  // the sun
+      gfx->fillCircle(ix, iy, 7, UI_INK);
+      for (int k = 0; k < 8; k++) {
+        const float a = k * 0.785f;
+        gfx->drawLine(ix + (int)(11 * cosf(a)), iy + (int)(11 * sinf(a)), ix + (int)(16 * cosf(a)), iy + (int)(16 * sinf(a)), UI_INK);
+      }
+      drawLevelBars(x + 96, y + 12, BRIGHT_LEVELS - userDim);
+    } else if (i == 3) {  // the language's code
+      char lp[8];
+      snprintf(lp, sizeof(lp), "%s >", LANG_CODES[gLang]);
+      setSize(3);
+      setCur(x + (w - textW(lp, 3)) / 2, y + 22);
+      printT(lp);
+    } else {  // a row: its name, and the time for the date and time
+      const char *t = T(i == 4 ? S_SET_TIME : S_BACKUP_LINK);
+      char hm[12] = "";
+      if (i == 4) snprintf(hm, sizeof(hm), "%02d:%02d >", clockF.hour, clockF.min);
+      setSize(2);
+      const bool fits = textW(t, 2) + textW(hm, 2) + 44 <= w;
+      setCur(fits && hm[0] ? x + 14 : x + (w - textW(t, 2)) / 2, y + 17);
+      printT(t);
+      if (fits && hm[0]) {
+        setCur(x + w - 14 - textW(hm, 2), y + 17);
+        printT(hm);
+      }
+    }
+    if (knobSel == i) drawKnobFocus(x - 3, y - 3, w + 6, h + 6, 16, false);
+  }
+  drawCloseButton(CX, SET_CLOSE_Y);
+  char ver[20];
+  snprintf(ver, sizeof(ver), "TamaPoke v%s", FW_VERSION);
+  gfx->setTextColor(UI_MUTED);
+  setSize(1);
+  setCur(centerX(ver, 1), SET_CLOSE_Y + 32);
+  printT(ver);
+  flushUI();
+}
+
 void renderClock() {
 #if HAS_SAVE_BACKUP
   if (bkPanel) {
@@ -6004,9 +6134,13 @@ void renderClock() {
     return;
   }
 #endif
+  if (!clockEdit) {
+    renderSettingsHome();
+    return;
+  }
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
-  drawBattery();
+  drawBattery(0);
   gfx->setTextColor(UI_INK);
   setSize(3);
   setCur(centerX(T(S_SET_TIME), 3), 44);
@@ -6036,88 +6170,16 @@ void renderClock() {
   setCur(centerX(fname, 2), CLOCK_BTN_Y + 22);
   printT(fname);
 
-  // sonido: un altavoz y tres barras con el volumen, o una X si esta apagado
-  {
-    PillRect p = settingsPill(PILL_SND);
-    drawPillFrame(p);
-    int sx = p.x + 18, sy = p.y + PILL_H / 2;
-    gfx->fillRect(sx, sy - 4, 5, 8, UI_INK);                           // cuerpo del altavoz
-    gfx->fillTriangle(sx + 4, sy, sx + 12, sy - 9, sx + 12, sy + 9, UI_INK);  // bocina
-    if (audioEnabled()) drawLevelBars(p.x + p.w - 50, p.y, VOL_LEVELS - audioVolume());
-    else drawOffMark(p.x + p.w - 38, sy);
-  }
-
-#if HAS_HAPTIC
-  // vibracion: un movil con ondas a los lados y tres barras con la fuerza, o una X
-  {
-    PillRect p = settingsPill(PILL_VIB);
-    drawPillFrame(p);
-    int vx = p.x + 16, sy = p.y + PILL_H / 2;
-    gfx->drawRoundRect(vx, sy - 9, 11, 18, 3, UI_INK);
-    gfx->fillRect(vx + 4, sy + 5, 3, 2, UI_INK);
-    gfx->drawLine(vx - 4, sy - 4, vx - 4, sy + 4, UI_INK);
-    gfx->drawLine(vx - 7, sy - 2, vx - 7, sy + 2, UI_INK);
-    gfx->drawLine(vx + 14, sy - 4, vx + 14, sy + 4, UI_INK);
-    gfx->drawLine(vx + 17, sy - 2, vx + 17, sy + 2, UI_INK);
-    if (hapticLevel()) drawLevelBars(p.x + p.w - 50, p.y, hapticLevel());
-    else drawOffMark(p.x + p.w - 38, sy);
-  }
-#endif
-
-  // nivel de brillo: un sol y tres barras, las encendidas son el nivel
-  {
-    PillRect p = settingsPill(PILL_BRI);
-    drawPillFrame(p);
-    int sx = p.x + 26, sy = p.y + PILL_H / 2;
-    gfx->fillCircle(sx, sy, 5, UI_INK);
-    static const int8_t RAY[8][2] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1} };
-    for (int i = 0; i < 8; i++) {
-      int k = i < 4 ? 8 : 6, e = i < 4 ? 11 : 9;  // las diagonales algo mas cortas
-      gfx->drawLine(sx + RAY[i][0] * k, sy + RAY[i][1] * k, sx + RAY[i][0] * e, sy + RAY[i][1] * e, UI_INK);
-    }
-    drawLevelBars(p.x + p.w - 48, p.y, BRIGHT_LEVELS - userDim);
-  }
-
-  // selector de idioma: una pildora que cicla los idiomas al tocar
-  {
-    PillRect p = settingsPill(PILL_LANG);
-    drawPillFrame(p);
-    char lp[10];
-    snprintf(lp, sizeof(lp), "%s >", LANG_CODES[gLang]);
-    gfx->setTextColor(UI_INK);
-    setSize(2);
-    setCur(p.x + (p.w - textW(lp, 2)) / 2, p.y + (PILL_H - 14) / 2);
-    printT(lp);
-  }
-
-  // cancel and OK: the date and time only change with OK; the pills apply at once
+  // cancel and OK, back to the settings: the date and time only change with OK
   gfx->fillRoundRect(CX - 150, CLOCK_OK_Y, 140, CLOCK_OK_H, 14, UI_WHITE);
   gfx->drawRoundRect(CX - 150, CLOCK_OK_Y, 140, CLOCK_OK_H, 14, UI_INK);
   drawCross(CX - 80, CLOCK_OK_Y + CLOCK_OK_H / 2, 8);
-  gfx->fillRoundRect(CX + 10, CLOCK_OK_Y, 140, CLOCK_OK_H, 14, UI_BAR_OK);
+  gfx->fillRoundRect(CX + 10, CLOCK_OK_Y, 140, CLOCK_OK_H, 14, UI_BTN_OK);
   gfx->setTextColor(UI_WHITE);
   setSize(3);
   setCur(CX + 80 - 18, CLOCK_OK_Y + 13);
   printT("OK");
 
-#if HAS_SAVE_BACKUP
-  gfx->setTextColor(UI_INK);
-  setSize(2);
-  setCur(centerX(T(S_BACKUP_LINK), 2), 404);
-  printT(T(S_BACKUP_LINK));
-#else
-  gfx->setTextColor(UI_MUTED);
-  setSize(2);
-  setCur(centerX(T(S_CLOCK_CANCEL), 2), 410);
-  printT(T(S_CLOCK_CANCEL));
-#endif
-
-  // version del firmware (discreta, abajo del todo)
-  char ver[20];
-  snprintf(ver, sizeof(ver), "TamaPoke v%s", FW_VERSION);
-  setSize(1);
-  setCur(centerX(ver, 1), 436);
-  printT(ver);
   flushUI();
 }
 
@@ -6156,21 +6218,51 @@ static void settingsPillTap(uint8_t i) {
 // The settings screen is a stack of rows of small targets. A tap is matched to
 // a row by its whole band, gaps and labels included, and within the row to the
 // nearest target, so a finger a little off still lands.
+// The settings page: a tile changes its setting, a row opens its screen, the
+// close button leaves; a tap off them picks the knob's highlight.
+static void settingsHomeTap(int16_t x, int16_t y) {
+  if (y >= SET_CLOSE_Y - 28 && abs(x - CX) <= 60) {
+    hapticPlay(HFX_TICK);
+    clockOpen = false;
+    return;
+  }
+  int hit = -1;
+  for (int i = 0; i < SET_ITEMS; i++) {
+    int bx, by, bw, bh;
+    settingsItemRect(i, bx, by, bw, bh);
+    if (settingsItemShown(i) && x >= bx - 4 && x <= bx + bw + 4 && y >= by - 4 && y <= by + bh + 4) hit = i;
+  }
+  if (hit < 0) hit = knobSel;
+  if (hit < 0 || hit >= SET_ITEMS) return;
+  if (hit < 4) {
+    settingsPillTap((uint8_t)hit);
+  } else if (hit == 4) {  // the date and time, from now
+    hapticPlay(HFX_TICK);
+    clockEditFields(pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch(), clockF);
+    clockDirty = false;
+    clockEdit = true;
+#if HAS_SAVE_BACKUP
+  } else {
+    hapticPlay(HFX_TICK);
+    bkPanel = true;
+    bkNote = 0;
+    bkConfirm = false;
+    backupRefresh();
+#endif
+  }
+}
+
 void clockTap(int16_t x, int16_t y) {
 #if HAS_SAVE_BACKUP
   if (bkPanel) {
     backupPanelTap(x, y);
     return;
   }
-  if (y > 398 && abs(x - CX) < 150) {  // the backup line under OK
-    hapticPlay(HFX_TICK);
-    bkPanel = true;
-    bkNote = 0;
-    bkConfirm = false;
-    backupRefresh();
+#endif
+  if (!clockEdit) {
+    settingsHomeTap(x, y);
     return;
   }
-#endif
   if (y >= 84 && y < 214 && x >= CX - 150 && x <= CX + 150) {  // the digits pick the field
     if (y < CLOCK_DATE_Y - 8) clockField = x < CX ? CF_HOUR : CF_MIN;
     else clockField = x < CX - 60 ? CF_DAY : x < CX + 12 ? CF_MON : CF_YEAR;
@@ -6184,26 +6276,12 @@ void clockTap(int16_t x, int16_t y) {
     hapticPlay(HFX_TICK);
     return;
   }
-  if (y >= 280 && y < 338) {  // the pills
-    int best = -1, bestD = 0;
-    for (uint8_t i = 0; i < PILL_COUNT; i++) {
-      const PillRect p = settingsPill(i);
-      if (!p.w) continue;
-      const int d = abs(x - (p.x + p.w / 2));
-      if (d <= p.w / 2 + 16 && (best < 0 || d < bestD)) {
-        best = i;
-        bestD = d;
-      }
-    }
-    if (best >= 0) settingsPillTap((uint8_t)best);
-    return;
-  }
-  if (y >= 338 && y <= 398 && abs(x - CX) <= 160) {  // cancel | OK
+  if (y >= CLOCK_OK_Y - 8 && y <= CLOCK_OK_Y + CLOCK_OK_H + 16 && abs(x - CX) <= 160) {  // cancel | OK
     hapticPlay(HFX_TICK);
-    // OK with nothing changed only closes: setting the clock would put it back
+    // OK with nothing changed only goes back: setting the clock would put it back
     // to the minute the screen was opened
     if (x >= CX && clockDirty) applyClock();
-    else clockOpen = false;
+    clockEdit = false;
   }
 }
 
@@ -6251,9 +6329,9 @@ void drawCelebration() {
 // medallas en la ficha: badge con etiqueta, color si conseguida
 void drawMedalBadge(int x, int y, int i) {
   bool got = pet.hasMedal(1 << i);
-  gfx->fillRoundRect(x, y, 100, 24, 6, got ? UI_BAR_OK : UI_TRACK);
+  gfx->fillRoundRect(x, y, 100, 24, 6, got ? UI_BTN_OK : UI_TRACK);
   if (!got) gfx->drawRoundRect(x, y, 100, 24, 6, UI_TRACK);
-  gfx->setTextColor(got ? UI_BG_DAY : UI_MUTED);
+  gfx->setTextColor(got ? UI_WHITE : UI_MUTED);
   setSize(2);
   setCur(x + (100 - textW(medalLabel(i), 2)) / 2, y + 5);
   printT(medalLabel(i));
@@ -6265,7 +6343,7 @@ void renderCardProfile() {
   const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
   char head[32];
   snprintf(head, sizeof(head), T(S_NAME_FMT), pet.shiny ? "*" : "", nm, pet.level());
-  gfx->setTextColor(d.accent);
+  gfx->setTextColor(deepen(d.accent, UI_BG_DAY, 4.5f));
   // auto-encoge: a tamano 3 los nombres largos no caben en la franja estrecha de
   // arriba de la pantalla redonda, asi que se cortaban por el borde. El ancho se
   // MIDE con textW(): strlen() cuenta bytes, y en una fila UTF-8 no hay un byte
@@ -6349,37 +6427,44 @@ void renderCardStats() {
   setCur(centerX(T(S_BATTLE), 3), 48);
   printT(T(S_BATTLE));
 #if HAS_SHIELD_GAME
+#if HAS_ENCOUNTERS
+  // the stats, then training (ATK: the bag, DEF: the shield) apart from a sparring match with the wins
+  drawCardStat(86, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
+  drawCardStat(114, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
+  drawCardStat(142, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
+  drawCardStat(170, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
+  gfx->setTextColor(UI_MUTED);
+  setSize(2);
+  setCur(centerX(T(S_TRAIN), 2), 200);
+  printT(T(S_TRAIN));
+  const StrId LBL[2] = { S_STAT_ATK, S_STAT_DEF };
+  const uint16_t FILL[2] = { UI_BTN_BAD, UI_BTN_BLUE };
+  for (int i = 0; i < 2; i++) {
+    const int bx = CX - 145 + i * 150;
+    gfx->fillRoundRect(bx, CARD_TRAIN_Y, 140, 44, 12, FILL[i]);
+    gfx->setTextColor(UI_WHITE);
+    setCur(bx + 70 - textW(T(LBL[i]), 2) / 2, CARD_TRAIN_Y + 15);
+    printT(T(LBL[i]));
+  }
+  char w[24];
+  snprintf(w, sizeof(w), T(S_WINS_FMT), pet.wins);
+  gfx->setTextColor(UI_MUTED);
+  setCur(centerX(w, 2), CARD_FIGHT_Y - 22);
+  printT(w);
+  const bool canFight = pet.energy >= 20 && !pet.sleeping;  // greyed while too tired
+  gfx->fillRoundRect(CX - 145, CARD_FIGHT_Y, 290, 46, 14, canFight ? UI_BAR_WARN : UI_TRACK);
+  gfx->setTextColor(canFight ? UI_INK : UI_MUTED);
+  setCur(centerX(T(S_FIGHT), 2), CARD_FIGHT_Y + 16);
+  printT(T(S_FIGHT));
+#else
   drawCardStat(100, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
   drawCardStat(136, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
   drawCardStat(172, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
   drawCardStat(208, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
-#if HAS_ENCOUNTERS
-  char w[24];
-  snprintf(w, sizeof(w), T(S_WINS_FMT), pet.wins);
-  gfx->setTextColor(UI_INK);
-  setSize(2);
-  setCur(centerX(w, 2), 240);
-  printT(w);
-#endif
   gfx->setTextColor(UI_MUTED);
   setSize(2);
   setCur(centerX(T(S_TRAIN), 2), 268);
   printT(T(S_TRAIN));
-  // strength: the bag; defence: the shield; and a sparring match (greyed while too tired)
-#if HAS_ENCOUNTERS
-  const bool canFight = pet.energy >= 20 && !pet.sleeping;
-  const StrId LBL[3] = { S_STAT_ATK, S_STAT_DEF, S_FIGHT };
-  const uint16_t FILL[3] = { UI_BAR_BAD, 0x4C98, (uint16_t)(canFight ? UI_BAR_WARN : UI_TRACK) };
-  for (int i = 0; i < 3; i++) {
-    const int bx = CARD_BTN_X0 + i * CARD_BTN_STEP;
-    gfx->fillRoundRect(bx, 290, CARD_BTN_W, 46, 12, FILL[i]);
-    const uint8_t sz = textW(T(LBL[i]), 2) <= CARD_BTN_W - 8 ? 2 : 1;
-    gfx->setTextColor(i == 2 && !canFight ? UI_MUTED : UI_BG_DAY);
-    setSize(sz);
-    setCur(bx + CARD_BTN_W / 2 - textW(T(LBL[i]), sz) / 2, sz == 2 ? 305 : 309);
-    printT(T(LBL[i]));
-  }
-#else
   gfx->fillRoundRect(CX - 150, 290, 140, 46, 12, UI_BAR_BAD);
   gfx->fillRoundRect(CX + 10, 290, 140, 46, 12, 0x4C98);
   gfx->setTextColor(UI_BG_DAY);
@@ -6475,8 +6560,8 @@ void renderCardProgress() {
   } else {
     int needed = d.evolveLevel + pet.careMistakes;
     if (pet.level() >= needed) {
-      if (pet.lowestStat() >= 40) { evo = T(S_EVO_READY); evoCol = UI_BAR_OK; }
-      else { evo = T(S_EVO_BLOCKED); evoCol = UI_BAR_BAD; }
+      if (pet.lowestStat() >= 40) { evo = T(S_EVO_READY); evoCol = UI_TXT_OK; }
+      else { evo = T(S_EVO_BLOCKED); evoCol = UI_TXT_BAD; }
     } else {
       snprintf(evoBuf, sizeof(evoBuf), T(S_EVO_IN_FMT), needed - pet.level());
       evo = evoBuf;
@@ -6576,6 +6661,18 @@ static const uint16_t LEAGUE_COL[league::kLeaders] = {
   C565(0xa0, 0x58, 0xb0), C565(0xe8, 0x60, 0x90), UI_BAR_BAD, C565(0xb8, 0x88, 0x48),
 };
 
+// Each leader's type on its badge, 12x12, drawn in one colour.
+static const char *const LEAGUE_GLYPH[league::kLeaders][12] = {
+  { "............", "....#####...", "...#######..", "..#########.", ".###########", ".#####.#####", ".######.####", ".###########", "..#########.", "...#######..", "............", "............" },
+  { ".....##.....", ".....##.....", "....####....", "....####....", "...######...", "..########..", "..########..", ".##########.", ".##########.", ".##########.", "..########..", "....####...." },
+  { "......####..", ".....####...", "....####....", "...####.....", "..########..", "..########..", ".....####...", "....####....", "...####.....", "..###.......", ".##.........", "............" },
+  { "..........##", "......#####.", "....#######.", "...########.", "..#######.#.", "..######.##.", ".######.###.", ".#####.####.", ".####.####..", ".###.####...", "..#.###.....", ".#.........." },
+  { "......##....", ".....####...", "......##....", "..##........", ".####..###..", ".####.#####.", "..##..#####.", "......#####.", "..###..###..", ".#####......", ".#####......", "..###......." },
+  { "............", "............", "...######...", ".####..####.", "###..##..###", "##..####..##", "###..##..###", ".####..####.", "...######...", "............", "............", "............" },
+  { ".....#......", ".....##.....", "....###.....", "....####..#.", "...######.#.", "..#########.", "..####.####.", ".####...###.", ".###.....##.", ".###.....##.", "..###...##..", "...######..." },
+  { "............", "............", "....#.......", "...###......", "..#####..#..", ".##########.", "############", "............", "############", "............", "............", "............" },
+};
+
 // The league: the trainer rank, the eight badges (the ones won in their
 // leader's colour, the next one ringed in it), and the next leader with the
 // button to challenge it, grey until the pet can.
@@ -6590,18 +6687,18 @@ void renderCardLeague() {
   const uint8_t nx = league::next(pet.badges);
   for (uint8_t i = 0; i < league::kLeaders; i++) {
     const int x = CX - 114 + (i % 4) * 76, y = 132 + (i / 4) * 58, r = 24;
-    if (pet.badges & (1 << i)) {
-      gfx->fillCircle(x, y, r, LEAGUE_COL[i]);
-      gfx->fillTriangle(x - 10, y, x + 10, y, x, y - 14, UI_WHITE);  // a little diamond on it
-      gfx->fillTriangle(x - 10, y, x + 10, y, x, y + 14, UI_WHITE);
+    if (pet.badges & (1 << i)) {  // won: its type in white on the leader's colour
+      gfx->fillCircle(x, y, r, deepen(LEAGUE_COL[i], UI_WHITE, 3.0f));
+      drawGlyph(LEAGUE_GLYPH[i], 12, x - 12, y - 12, 2, UI_WHITE);
       gfx->drawCircle(x, y, r, UI_INK);
-    } else {
-      const uint16_t ring = i == nx ? LEAGUE_COL[i] : UI_TRACK;
+    } else {  // to come: the type in outline, the next one in its colour
+      const uint16_t ring = i == nx ? deepen(LEAGUE_COL[i], UI_BG_DAY, 3.0f) : UI_TRACK;
       for (int k = 0; k < (i == nx ? 4 : 2); k++) gfx->drawCircle(x, y, r - k, ring);
+      drawGlyph(LEAGUE_GLYPH[i], 12, x - 12, y - 12, 2, ring);
     }
   }
   if (nx >= league::kLeaders) {
-    gfx->setTextColor(UI_BAR_OK);
+    gfx->setTextColor(UI_TXT_OK);
     setSize(2);
     setCur(centerX(T(S_ALL_BADGES), 2), 254);
     printT(T(S_ALL_BADGES));
@@ -6609,7 +6706,7 @@ void renderCardLeague() {
   }
   const league::Leader &l = league::leader(nx);
   snprintf(b, sizeof(b), T(S_LEADER_FMT), T((StrId)(S_LG_TYPE_0 + nx)));
-  gfx->setTextColor(LEAGUE_COL[nx]);
+  gfx->setTextColor(deepen(LEAGUE_COL[nx], UI_BG_DAY, 4.5f));
   setCur(centerX(b, 2), 228);
   printT(b);
   snprintf(b, sizeof(b), T(S_LEADER_FROM_FMT), l.lv);
@@ -6618,7 +6715,7 @@ void renderCardLeague() {
   printT(b);
   const bool can = league::canChallenge(pet.badges, nx, pet.level()) && !pet.isEgg() && !pet.sleeping &&
                    !pet.away() && pet.energy >= 20;
-  gfx->fillRoundRect(CX - 100, 288, 200, 54, 14, can ? LEAGUE_COL[nx] : UI_TRACK);
+  gfx->fillRoundRect(CX - 100, 288, 200, 54, 14, can ? deepen(LEAGUE_COL[nx], UI_WHITE, 4.5f) : UI_TRACK);
   const uint8_t sz = textW(T(S_CHALLENGE), 2) <= 190 ? 2 : 1;
   gfx->setTextColor(can ? UI_WHITE : UI_MUTED);
   setSize(sz);
@@ -6650,7 +6747,7 @@ void renderCardFame(int part) {
     if (f->when && clockLocalTime(f->when, t)) dateLabel(date, sizeof(date), -1, t.tm_mon + 1, t.tm_mday);
     const int y = 94 + i * 64;
     setSize(2);
-    gfx->setTextColor(dex ? DEX_TBL[dex].accent : UI_INK);
+    gfx->setTextColor(UI_INK);
     setCur(centerX(head, 2), y);
     printT(head);
     const int wd = date[0] ? textW(date, 2) + 14 : 0, wt = textW(line, 2);
@@ -6686,22 +6783,41 @@ void renderCard() {
 #endif
   else renderCardDiary(cardPage - cardDiary0());
 
-  // a tap on either side turns the page: chevrons by the dots where there is one to go to
-  const int dot0 = CX - (pages - 1) * 13;
+  // a tap on either side turns the page: chevrons where there is one to go to
   gfx->setTextColor(UI_MUTED);
   setSize(2);
+  // a dot per section (the hall of fame and the diary are one each), and a
+  // section's own pages under its title
+  const int f0 = CARD_FAME0, d0 = cardDiary0();
+  const int fN = d0 - f0, dN = pages - d0;
+  const int dots = f0 + (fN > 0) + (dN > 0);
+  int cur = cardPage, sub = 0, subN = 1;
+  if (cardPage >= d0) {
+    cur = f0 + (fN > 0);
+    sub = cardPage - d0;
+    subN = dN;
+  } else if (cardPage >= f0) {
+    cur = f0;
+    sub = cardPage - f0;
+    subN = fN;
+  }
+  if (subN > 1) {
+    char s[8];
+    snprintf(s, sizeof(s), "%d/%d", sub + 1, subN);
+    setCur(centerX(s, 2), 74);
+    printT(s);
+  }
+  const int dot0 = CX - (dots - 1) * 13;
   if (cardPage > 0) {
     setCur(dot0 - 34, 367);
     printT("<");
   }
   if (cardPage < pages - 1) {
-    setCur(dot0 + (pages - 1) * 26 + 22, 367);
+    setCur(dot0 + (dots - 1) * 26 + 22, 367);
     printT(">");
   }
-
-  // indicador de paginas + ayuda
-  for (int i = 0; i < pages; i++) {
-    if (i == cardPage) gfx->fillCircle(dot0 + i * 26, 374, 5, UI_INK);
+  for (int i = 0; i < dots; i++) {
+    if (i == cur) gfx->fillCircle(dot0 + i * 26, 374, 5, UI_INK);
     else gfx->drawCircle(dot0 + i * 26, 374, 4, UI_INK);
   }
   drawCloseButton(CX, 414);
@@ -6825,10 +6941,16 @@ static void drawHeart(int cx, int cy, int r, uint16_t col) {
   gfx->fillTriangle(cx - 2 * r, cy - r / 3, cx + 2 * r, cy - r / 3, cx, cy + 2 * r, col);
 }
 
+// A minigame's life: a red heart, grey once lost, outlined in ink to stand out on any sky.
+void drawLife(int cx, int cy, bool alive) {
+  drawHeart(cx, cy, 6, UI_INK);
+  drawHeart(cx, cy, 5, alive ? UI_BAR_BAD : UI_TRACK);
+}
+
 void drawAdoptButton() {
   const char *t = T(S_ADOPT);
   const int x0 = CX - ADOPT_BTN_W / 2;
-  gfx->fillRoundRect(x0, ADOPT_BTN_Y, ADOPT_BTN_W, ADOPT_BTN_H, 16, UI_BAR_OK);
+  gfx->fillRoundRect(x0, ADOPT_BTN_Y, ADOPT_BTN_W, ADOPT_BTN_H, 16, UI_BTN_OK);
   gfx->drawRoundRect(x0, ADOPT_BTN_Y, ADOPT_BTN_W, ADOPT_BTN_H, 16, UI_WHITE);
   drawHeart(x0 + 40, ADOPT_BTN_Y + 26, 6, UI_WHITE);
   gfx->setTextColor(UI_WHITE);
@@ -6851,15 +6973,15 @@ void drawAdoptDialog() {
   if (leaves) {
     char n[48];
     snprintf(n, sizeof(n), T(S_ADOPT_NOTE_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
-    gfx->setTextColor(UI_BAR_BAD);
+    gfx->setTextColor(UI_TXT_BAD);
     setCur(centerX(n, 2), 214);
     printT(n);
   }
-  gfx->fillRoundRect(ADOPT_YES_X, ADOPT_DLG_BTN_Y, ADOPT_DLG_BTN_W, ADOPT_DLG_BTN_H, 12, UI_BAR_OK);
+  gfx->fillRoundRect(ADOPT_YES_X, ADOPT_DLG_BTN_Y, ADOPT_DLG_BTN_W, ADOPT_DLG_BTN_H, 12, UI_BTN_OK);
   gfx->setTextColor(UI_WHITE);
   setCur(ADOPT_YES_X + (ADOPT_DLG_BTN_W - textW(T(S_YES), 2)) / 2, ADOPT_DLG_BTN_Y + 18);
   printT(T(S_YES));
-  gfx->fillRoundRect(ADOPT_NO_X, ADOPT_DLG_BTN_Y, ADOPT_DLG_BTN_W, ADOPT_DLG_BTN_H, 12, UI_BAR_BAD);
+  gfx->fillRoundRect(ADOPT_NO_X, ADOPT_DLG_BTN_Y, ADOPT_DLG_BTN_W, ADOPT_DLG_BTN_H, 12, UI_BTN_BAD);
   setCur(ADOPT_NO_X + (ADOPT_DLG_BTN_W - textW(T(S_NO), 2)) / 2, ADOPT_DLG_BTN_Y + 18);
   printT(T(S_NO));
 }
@@ -6877,7 +6999,7 @@ void renderGallery() {
     char head[32];
     snprintf(head, sizeof(head), "N.%03d %s%s", galleryDetail,
              pet.isShinyRegistered(galleryDetail) ? "*" : "", reg ? dexName(galleryDetail) : "???");
-    gfx->setTextColor(reg ? d.accent : UI_INK);
+    gfx->setTextColor(reg ? deepen(d.accent, UI_BG_DAY, 4.5f) : UI_INK);
     // auto-encoge nombres largos (no caben a t3), midiendo en vez de contar
     // bytes; 13 caracteres a tamano 3 son los 234 px de antes.
     setSize(3);
@@ -6887,10 +7009,33 @@ void renderGallery() {
     printT(head);
     if (galleryPmd.loaded) {
       // animado y a color si esta registrado; silueta estatica si no (estilo "?")
-      drawPmdActM(galleryPmd, PMD_IDLE, CX, 300, reg ? millis() : 0, true, !reg, 6);
+      drawPmdActM(galleryPmd, PMD_IDLE, CX, 196, reg ? millis() : 0, true, !reg, 3);
     } else {
       const uint8_t *t = thumbs.get(galleryDetail);
-      if (t) drawThumb(t, CX - GAL_CELL, 135, 4, !reg);
+      if (t) drawThumb(t, CX - GAL_CELL / 2 - 8, 96, 3, !reg);
+    }
+    setSize(2);
+    if (reg) {  // where it lives, what it becomes, and its base stats
+      gfx->setTextColor(UI_MUTED);
+      const char *home = T((StrId)(S_BIOME_0 + d.biome));
+      setCur(centerX(home, 2), 206);
+      printT(home);
+      char evo[40];
+      if (!d.evolvesTo) {
+        snprintf(evo, sizeof(evo), "%s", T(S_FINAL_FORM));
+      } else {
+        const bool known = pet.isRegistered(d.evolvesTo) || pet.isSeen(d.evolvesTo);
+        char lv[12];
+        snprintf(lv, sizeof(lv), T(S_LVL_FMT), d.evolveLevel);
+        snprintf(evo, sizeof(evo), "> %s %s", known ? dexName(d.evolvesTo) : "???", lv);
+      }
+      gfx->setTextColor(UI_INK);
+      setCur(centerX(evo, 2), 230);
+      printT(evo);
+      const uint16_t bar = deepen(d.accent, UI_BG_DAY, 3.0f);
+      drawCardStat(258, T(S_STAT_ATK), d.bAtk, 160, bar);
+      drawCardStat(280, T(S_STAT_DEF), d.bDef, 160, bar);
+      drawCardStat(302, T(S_STAT_SPE), d.bSpe, 160, bar);
     }
     const bool canAdopt = pet.canAdopt(galleryDetail);
     if (canAdopt) drawAdoptButton();
@@ -6928,7 +7073,7 @@ void renderGallery() {
         drawThumb(t, x, y, 2, !pet.isRegistered(dex));
 #endif
         if (pet.isShinyRegistered(dex)) {
-          gfx->setTextColor(UI_BAR_WARN);
+          gfx->setTextColor(UI_TXT_WARN);
           setSize(2);
           setCur(x + 62, y + 4);
           printT("*");
@@ -7012,9 +7157,11 @@ void galleryTap(int16_t x, int16_t y) {
 // the day/night ink; the clock/settings screen always has the light day backdrop
 // and passes UI_INK, otherwise the gauge is almost invisible there at night.
 // On a dark chip with a light rim, so the green while charging (and the ink) read over any sky
-void drawBattery() {
+// The battery chip at the top; with `streak` (round panels) the streak's flame and days
+// lead it, since the old top-left corner is outside the circle.
+void drawBattery(uint16_t streak) {
   int pc = batPercent();
-  if (pc < 0) return;  // sin bateria conectada
+  if (pc < 0 && !streak) return;  // sin bateria conectada
   int w = 24, h = 11, nub = 3, y = 12;
   bool charging = batCharging();
   uint16_t col = charging ? UI_BAR_OK
@@ -7025,12 +7172,25 @@ void drawBattery() {
   char label[8];
   snprintf(label, sizeof(label), "%u%%", shown);
   setSize(2);
-  int tw = textW(label, 2);
   const int gap = 4, iconW = w + nub;
-  int x = CX - (iconW + gap + tw) / 2;
+  const int batW = pc >= 0 ? iconW + gap + textW(label, 2) : 0;
+  char sk[6] = "";
+  if (streak) snprintf(sk, sizeof(sk), "%u", streak);
+  const int skW = streak ? 15 + gap + textW(sk, 2) + (batW ? 14 : 0) : 0;
+  const int x0 = CX - (skW + batW) / 2;
   const int padX = 9, chipY = y - 7, chipH = 25;
-  gfx->fillRoundRect(x - padX, chipY, iconW + gap + tw + 2 * padX, chipH, chipH / 2, C565(0x1b, 0x1b, 0x25));
-  gfx->drawRoundRect(x - padX, chipY, iconW + gap + tw + 2 * padX, chipH, chipH / 2, C565(0xc8, 0xc8, 0xd2));
+  gfx->fillRoundRect(x0 - padX, chipY, skW + batW + 2 * padX, chipH, chipH / 2, C565(0x1b, 0x1b, 0x25));
+  gfx->drawRoundRect(x0 - padX, chipY, skW + batW + 2 * padX, chipH, chipH / 2, C565(0xc8, 0xc8, 0xd2));
+  if (streak) {
+    const int fy = chipY + 4;
+    gfx->fillTriangle(x0 + 7, fy, x0, fy + 17, x0 + 14, fy + 17, UI_BAR_BAD);
+    gfx->fillTriangle(x0 + 7, fy + 7, x0 + 3, fy + 17, x0 + 11, fy + 17, UI_BAR_WARN);
+    gfx->setTextColor(UI_WHITE);
+    setCur(x0 + 15 + gap, y - 2);
+    printT(sk);
+  }
+  if (pc < 0) return;
+  int x = x0 + skW;
   gfx->drawRoundRect(x, y, w, h, 2, col);
   gfx->fillRect(x + w, y + 3, nub, 5, col);  // borne
   if (charging) {
@@ -7049,8 +7209,8 @@ void drawBattery() {
   printT(label);
 }
 
-void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
-  drawBattery();
+void drawHeader(const char *name, uint16_t nameColor, const char *msg, uint16_t streak) {
+  drawBattery(streak);
   gfx->setTextColor(nameColor);
   setSize(3);
   setCur(centerX(name, 3), 52);
@@ -7128,17 +7288,17 @@ void drawChoiceDialog() {
   static char ask[40];
   if (choiceKind == 1) {  // evolucion
     q = T(S_EVO_Q); o1 = T(S_EVO_TAP); o2 = T(S_EVO_KEEP);
-    c1 = UI_BAR_BAD; t1 = UI_WHITE; c2 = UI_TRACK; t2 = UI_INK;
+    c1 = UI_BTN_BAD; t1 = UI_WHITE; c2 = UI_TRACK; t2 = UI_INK;
 #if HAS_GAME_MENU
   } else if (choiceKind == 3) {  // with a stone
     const int8_t st = pet.stoneToOffer();
     snprintf(ask, sizeof(ask), T(S_STONE_ASK_FMT), st >= 0 ? T((StrId)(S_STONE_FIRE + st)) : "?");
     q = ask; o1 = T(S_EVO_TAP); o2 = T(S_EVO_KEEP);
-    c1 = UI_BAR_BAD; t1 = UI_WHITE; c2 = UI_TRACK; t2 = UI_INK;
+    c1 = UI_BTN_BAD; t1 = UI_WHITE; c2 = UI_TRACK; t2 = UI_INK;
 #endif
   } else {                // despedida
     q = T(S_FAR_Q); o1 = T(S_FAR_GO); o2 = T(S_FAR_STAY);
-    c1 = UI_BAR_WARN; t1 = UI_INK; c2 = UI_BAR_OK; t2 = UI_WHITE;
+    c1 = UI_BAR_WARN; t1 = UI_INK; c2 = UI_BTN_OK; t2 = UI_WHITE;
   }
   gfx->fillRoundRect(73 + UI_DX, 156, 320, 188, 16, UI_WHITE);
   gfx->drawRoundRect(73 + UI_DX, 156, 320, 188, 16, UI_INK);
@@ -7161,7 +7321,7 @@ void drawEvolveButton() {
   uint32_t now = millis();
   int p = (int)(5 * sinf(now * 0.006f));  // late: -5..5
   int x = EVO_BTN_X - p, y = EVO_BTN_Y - p, w = EVO_BTN_W + 2 * p, h = EVO_BTN_H + 2 * p;
-  gfx->fillRoundRect(x, y, w, h, 18, UI_BAR_BAD);
+  gfx->fillRoundRect(x, y, w, h, 18, UI_BTN_BAD);
   gfx->drawRoundRect(x, y, w, h, 18, UI_WHITE);
   gfx->drawRoundRect(x + 2, y + 2, w - 4, h - 4, 16, UI_WHITE);
   gfx->setTextColor(UI_WHITE);
@@ -7623,8 +7783,8 @@ static void drawRecallAsk() {
   printT(T(S_RECALL_NOTE1));
   setCur(centerX(T(S_RECALL_NOTE2), 2), RECALL_DLG_Y + 76);
   printT(T(S_RECALL_NOTE2));
-  gfx->fillRoundRect(CX - 130, RECALL_DLG_BTN_Y, 120, 50, 12, UI_BAR_OK);
-  gfx->fillRoundRect(CX + 10, RECALL_DLG_BTN_Y, 120, 50, 12, UI_BAR_BAD);
+  gfx->fillRoundRect(CX - 130, RECALL_DLG_BTN_Y, 120, 50, 12, UI_BTN_OK);
+  gfx->fillRoundRect(CX + 10, RECALL_DLG_BTN_Y, 120, 50, 12, UI_BTN_BAD);
   gfx->setTextColor(UI_WHITE);
   setCur(CX - 70 - textW(T(S_YES), 2) / 2, RECALL_DLG_BTN_Y + 17);
   printT(T(S_YES));
@@ -7640,7 +7800,8 @@ void drawButtons() {
   }
 #endif
   for (int i = 0; i < 4; i++) {
-    bool off = (pet.sleeping && i != 2) || pet.away();  // durmiendo solo funciona LUZ; de expedicion, nada
+    if (pet.sleeping && i != 2) continue;  // asleep only the light works: the others would be empty frames
+    bool off = pet.away();  // de expedicion, nada
     int bx = buttons[i].cx - BTN_HALF, by = buttons[i].cy - BTN_HALF;
     // durmiendo, con suelo de brillo (Guition) LUZ conserva su relleno claro: es el unico modo de despertar
     if ((!pet.sleeping || (i == 2 && BRIGHTNESS_FLOOR > 0)) && !pet.away()) gfx->fillRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, UI_WHITE);

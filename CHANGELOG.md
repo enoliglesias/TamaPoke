@@ -114,6 +114,32 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   dark as before.
 - **A gamepad on the play button (P4 Knob).** It opens the game menu, and the
   Poké Ball looked like catching more than playing.
+- **Text and buttons you can read.** Green, red, blue and orange text on the
+  cream background, and white on green, red and blue buttons, fell short of
+  4.5:1 contrast; they now use deeper shades of the same colours, and orange
+  buttons carry dark text.
+- **The streak sits by the battery (P4 Knob).** The flame and its count lead
+  the battery chip at the top instead of a badge of their own at the top left,
+  which the round panel cut into.
+- **Asleep, only the wake button shows.** The other three did nothing while it
+  slept and only drew empty frames.
+- **The game menu in two columns (P4 Knob).** Six tiles of three rows, each
+  with an icon (a chequered flag, Diglett, a melon, a balloon, a lifebuoy and a
+  suitcase for the expedition) and the game's record under a cup.
+- **The card's sections.** A dot per section instead of one per page (the
+  diary and the hall of fame count once), with "1/2" under the title when a
+  section has more pages. On the battle page the training buttons and the
+  sparring match are apart: ATK and DEF under TRAIN, below the bars, and the
+  number of wins over a FIGHT button of its own.
+- **League badges by type (P4 Knob).** Each badge shows its leader's type as a
+  glyph: filled once won, a ring for the next leader, grey for those still
+  locked.
+- **The Pokédex detail.** The sprite is bigger, with the biome where it lives,
+  what it evolves into and its base attack, defence and speed as bars.
+- **Lives as hearts.** The fruit, balloon and shield games show lives as
+  outlined hearts, grey once lost, instead of plain circles.
+- **The stone button** is white with a ring in the stone's colour, so its label
+  reads on every stone.
 - **Easier to read and to leave.** Hints, diary dates, locked medals, greyed
   buttons and the card's page arrows were drawn in the colour of an empty bar
   and could hardly be read; they now use a darker grey with five times the
@@ -121,10 +147,14 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   button at the bottom instead of a line of faint text ("tap: back"), and the
   Pokédex no longer hides its exit in the title. Its "seen" count sits under
   the title with the blue dot it explains.
-- **Settings.** Cancel (✕) and OK side by side, and taller sound, vibration,
-  brightness and language pills. OK only sets the clock when the date or time
-  was changed: before, it put the clock back to the minute the screen was
-  opened, losing however long you spent on the other settings.
+- **A settings page.** Swiping down opens a page titled SETTINGS: four tiles
+  for sound, vibration, brightness and language, which change with a tap and
+  show their level as bars, then rows for the date and time and the backup,
+  each with its own screen, and a round ✕ to leave. The knob highlights each
+  item in turn. The date and time screen has ✕ and OK side by side, both back
+  to the page; OK only sets the clock when the date or time was changed:
+  before, it put the clock back to the minute the screen was opened, losing
+  however long you spent on the other settings.
 - **The sleep button shows a bed**, and the sun while it sleeps, to wake it: the
   moon read as a night mode more than as "go to sleep".
 - **The battery gauge sits on a dark chip.** The green icon and percentage

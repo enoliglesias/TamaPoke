@@ -279,7 +279,7 @@ also works.
 | `board.h` | `BOARD_P4_KNOB_175` block (pins, capabilities, frame periods, sprite cache budget). New capability macros with defaults that keep the other boards as they were: `HAS_LOCK_CONTROLS` (= `BOARD_AMOLED_175C` unless a board sets it), `HAS_WIFI`, `HAS_BT`, `HAS_LIGHT_SLEEP` (all 1). |
 | `pin_config.h` | The S3 Waveshare block also skips `BOARD_P4_KNOB_175`. |
 | `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with three frame buffers, CO5300 init, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. `suspend()`/`resume()` stop and restart the stream for light sleep. `P4Canvas`: the full-frame canvas, drawing straight into those buffers. |
-| `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration pill and the haptic events (`hapticEvents`). The desk clock (`HAS_DESK_CLOCK`, below) and the pet's evening and morning (`petRoutine`). Bigger hit areas on the settings and card screens: a tap goes to the nearest target of its row, gaps included; on the card the sides turn the page (it used to close on any tap) and a short buzz confirms each tap. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
+| `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration tile and the haptic events (`hapticEvents`). The desk clock (`HAS_DESK_CLOCK`, below) and the pet's evening and morning (`petRoutine`). Bigger hit areas on the settings and card screens: a tap goes to the nearest target of its row, gaps included; on the card the sides turn the page (it used to close on any tap) and a short buzz confirms each tap. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
 | `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. `audioPause()`/`audioResume()` stop the I2S channels around a light sleep, and `audioCheckCodec()` sets the ES8389 up again when its bias register (0x64) is back at its default. With `HAS_MIC`, the ES7210 microphone ADC (below): `micBegin()`, `micSetActive()`, `micTake()`, and `audioPlaying()` so the sketch can ignore its own sounds. |
 | `power.h` | Frame periods as macros (`FRAME_MS_ACTIVE`, `FRAME_MS_CALM`, `FRAME_MS_GAME`) with the old values as defaults; the P4 sets 33/50/33 ms. |
@@ -412,8 +412,8 @@ it at once and `DESK 0` goes back.
 
 ## Date
 
-The clock screen sets the date as well as the time: a tap picks a field (hour,
-minute, day, month or year), and the − and + buttons or the knob change it.
+The date and time screen (a row on the settings page) sets the date as well as
+the time: a tap picks a field (hour, minute, day, month or year), and the − and + buttons or the knob change it.
 Putting a wrong date right moves the pet's care calendar with it, so the streak
 is not broken, and the pet does not age.
 
@@ -461,8 +461,8 @@ training. `SHIELD` starts it and `SHIELD?` prints the blocks, misses and angles.
 ## Minigames
 
 With `HAS_GAME_MENU` the play button opens a menu of five games and the
-expedition in place of the ball game, in three rows; the knob highlights one and
-a tap picks it. Each round ends in `Pet::miniResult`: the ball game's rewards
+expedition in place of the ball game, two columns of three rows with an icon
+and the game's record on each tile; the knob highlights one and a tap picks it. Each round ends in `Pet::miniResult`: the ball game's rewards
 (joy, SPEED training, a little tiredness; DEF for the balloon, ATK for the
 rescue) for how hard it worked, and the game's own record (`rbest2`, `mhi`,
 `chi`, `bhi`, `rsbest`). A tap at the top leaves without a result. `MINI 0-4` starts one over serial as a
@@ -643,8 +643,8 @@ takes 1. A sky fixed with `SKY` changes what it says, never its joy or diary.
 With `HAS_SAVE_BACKUP` the save is copied to `/tamapoke/save.txt` once a day
 while the screen is dimmed (never an egg or the first-game screen, so a wiped
 board does not overwrite the copy), keeping the previous one as `save-1.txt`.
-It is plain text, one `key=value` per line. "Backup" under OK on the settings
-screen shows whose the copy is and when it was made, copies now, and restores
+It is plain text, one `key=value` per line. The "Backup" row on the settings
+page shows whose the copy is and when it was made, copies now, and restores
 it with two taps. After a wipe the first-game screen offers the copy as a fourth
 row. A restore keeps the real clock, so the pet does not age for the time the
 copy sat on the card.

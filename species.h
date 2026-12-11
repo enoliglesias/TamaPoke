@@ -17,6 +17,15 @@
 #define UI_BAR_WARN 0xED07  // #e8a23c
 #define UI_BAR_BAD 0xEA87  // #e8503a
 #define UI_WHITE 0xFFFF  // #ffffff
+// Buttons under white text and text on the cream background, at 4.5:1 (WCAG AA): the bar
+// colours above are too light for either
+#define UI_BTN_OK 0x3C28    // #398642
+#define UI_BTN_BAD 0xD983   // #de3018
+#define UI_BTN_BLUE 0x33D5  // #3179ad
+#define UI_TXT_OK 0x33C8    // #317942
+#define UI_TXT_WARN 0x9302  // #946110
+#define UI_TXT_BAD 0xC963   // #ce2c18
+#define UI_TXT_BLUE 0x3394  // #3171a5
 
 enum ElementType : uint8_t { TYPE_FUEGO, TYPE_PLANTA, TYPE_AGUA };
 
@@ -411,6 +420,103 @@ static const char* const SPR_ICON_FOOD[16] = {  // 16x16, cherries: the feed but
   "..krrrrkrRRRRRk.",
   "...kkkk.kRRRRk..",
   ".........kkkk...",
+};
+
+// The game menu's icons (HAS_GAME_MENU): a chequered flag, Diglett, a balloon,
+// a lifebuoy and a suitcase; the fruit game uses the watermelon
+static const char* const SPR_GM_RACE[16] = {  // 16x16
+  "................",
+  ".kkkkkkkkkkkkkk.",
+  ".kwwwkkkwwwkkkk.",
+  ".kwwwkkkwwwkkkk.",
+  ".kwwwkkkwwwkkkk.",
+  ".kkkkwwwkkkwwwk.",
+  ".kkkkwwwkkkwwwk.",
+  ".kkkkwwwkkkwwwk.",
+  ".kkkkkkkkkkkkkk.",
+  ".kk.............",
+  ".kk.............",
+  ".kk.............",
+  ".kk.............",
+  ".kk.............",
+  ".kk.............",
+  "................",
+};
+
+static const char* const SPR_GM_MOLE[16] = {  // 16x16
+  "................",
+  "................",
+  "................",
+  "......kkkk......",
+  ".....kcccck.....",
+  "....kcccccck....",
+  "....kckcckck....",
+  "....kcccccck....",
+  "....kccppcck....",
+  "....kcccccck....",
+  "...kkcccccckk...",
+  "..kCCCCCCCCCCk..",
+  ".kCCCCCCCCCCCCk.",
+  ".kkkkkkkkkkkkkk.",
+  "................",
+  "................",
+};
+
+static const char* const SPR_GM_BALLOON[16] = {  // 16x16
+  "................",
+  ".....kkkkkk.....",
+  "....kpwpppPk....",
+  "...kpwwppppPk...",
+  "...kpwpppppPk...",
+  "...kpppppppPk...",
+  "...kpppppppPk...",
+  "...kppppppPPk...",
+  "....kppppPPk....",
+  ".....kpPPPk.....",
+  "......kPk.......",
+  ".......k........",
+  "......k.........",
+  ".......k........",
+  "........k.......",
+  "................",
+};
+
+static const char* const SPR_GM_RESCUE[16] = {  // 16x16
+  "................",
+  ".....kkkkkk.....",
+  "...kkrrwwrrkk...",
+  "..krrrwwwwrrrk..",
+  ".krrrkkkkkkrrrk.",
+  ".kwwk......kwwk.",
+  "kwwwk......kwwwk",
+  "kwwk........kwwk",
+  "kwwk........kwwk",
+  "kwwwk......kwwwk",
+  ".kwwk......kwwk.",
+  ".krrrkkkkkkrrrk.",
+  "..krrrwwwwrrrk..",
+  "...kkrrwwrrkk...",
+  ".....kkkkkk.....",
+  "................",
+};
+
+static const char* const SPR_GM_TRIP[16] = {  // 16x16
+  "................",
+  "................",
+  "......kkkk......",
+  ".....kk..kk.....",
+  ".kkkkkkkkkkkkkk.",
+  ".kcccCccccCccck.",
+  ".kcccCccccCccck.",
+  ".kcccCccccCccck.",
+  ".kkkkkkyykkkkkk.",
+  ".kcccCccccCccck.",
+  ".kcccCccccCccck.",
+  ".kcccCccccCccck.",
+  ".kcccCccccCccck.",
+  ".kkkkkkkkkkkkkk.",
+  "..kk........kk..",
+  "................",
 };
 
 // The play button with the minigame menu (HAS_GAME_MENU): a gamepad, since the ball
