@@ -94,6 +94,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_BIRTHDAY_FMT,    "%u" },
   { S_D_TRIP,          "%s" },
   { S_D_BDAY,          "%u" },
+  { S_RECALL_ASK_FMT,  "%s" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

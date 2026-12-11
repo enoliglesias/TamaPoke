@@ -68,6 +68,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Toca para seguir", "Te ha o\241do!", "Est\240 bailando!", "+FEL %u/%u", "Sopla las velas!",
     "Cumple %u d\241as!", "Feliz cumple!", "+FEL +VIN", "SOPLA", "Sopla para subir", "Expedici\242n: %s",
     "Cumpli\242 %u d\241as",
+    // the expedition, called home early
+    "HACER VOLVER", "Llamar a %s?", "Vuelve ya, con menos", "de lo que encuentre",
   },
   // ---------------- EN ----------------
   {
@@ -127,6 +129,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "On an expedition", "Back from the %s!", "No stone this time", "Seen: %s", "Tap to go on",
     "It heard you!", "It's dancing!", "+JOY %u/%u", "Blow the candles!", "%u days old!", "Happy birthday!",
     "+JOY +BOND", "BLOW", "Blow to rise", "Expedition: %s", "Turned %u days",
+    // the expedition, called home early
+    "BRING BACK", "Call %s home?", "Back now, with less", "of what it finds",
   },
   // ---------------- FR ----------------
   {
@@ -188,6 +192,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Il t'a entendu!", "Il danse!", "+JOIE %u/%u", "Souffle les bougies!", "%u jours!",
     "Joyeux anniversaire!", "+JOIE +LIEN", "SOUFFLE", "Souffle pour monter", "Exp\202dition: %s",
     "A eu %u jours",
+    // the expedition, called home early
+    "FAIRE REVENIR", "Rappeler %s?", "Il revient, avec moins", "de ce qu\'il trouve",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -253,6 +259,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Auf Expedition", "Zur\201ck: %s!", "Diesmal kein Stein", "Gesehen: %s", "Tippen: weiter",
     "Es hat dich geh\224rt!", "Es tanzt!", "+FREUDE %u/%u", "Puste die Kerzen aus!", "%u Tage alt!",
     "Alles Gute!", "+FREUDE +BAND", "PUSTEN", "Puste zum Steigen", "Expedition: %s", "Wurde %u Tage alt",
+    // the expedition, called home early
+    "ZUR\201CKHOLEN", "%s zur\201ckrufen?", "Kommt jetzt, mit weniger", "von dem, was es findet",
   },
   // ---------------- IT ----------------
   {
@@ -314,6 +322,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Tocca per continuare", "Ti ha sentito!", "Sta ballando!", "+GIOIA %u/%u", "Soffia le candeline!",
     "%u giorni!", "Buon compleanno!", "+GIOIA +LEGAME", "SOFFIA", "Soffia per salire", "Spedizione: %s",
     "Ha compiuto %u giorni",
+    // the expedition, called home early
+    "FAI TORNARE", "Richiamare %s?", "Torna ora, con meno", "di quel che trova",
   },
   // ---------------- PT ----------------
   {
@@ -374,6 +384,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Precisa comer e descansar", "Em expedi\207ao", "Voltou: %s!", "Desta vez sem pedra", "Visto: %s",
     "Toca para seguir", "Ouviu-te!", "Est\240 a dan\207ar!", "+ALE %u/%u", "Sopra as velas!", "%u dias!",
     "Parab\202ns!", "+ALE +LA\200O", "SOPRA", "Sopra para subir", "Expedi\207ao: %s", "Fez %u dias",
+    // the expedition, called home early
+    "FAZER VOLTAR", "Chamar %s?", "Volta j\240, com menos", "do que encontrar",
   },
   // ---------------- JA ----------------
   {
@@ -452,6 +464,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "ごはんと やすみが ひつよう", "たんけんちゅう", "%sから かえった！", "こんかいは いしなし", "みた: %s", "タッチで つづける", "きこえた！", "おどってる！",
     "+きぶん %u/%u", "ろうそくを ふいて！", "%uにちめ！", "おたんじょうび おめでとう！", "+きぶん +きずな", "ふいて", "ふいて あがる", "たんけん: %s",
     "%uにちめの たんじょうび",
+    // the expedition, called home early
+    "よびもどす", "%sを よびもどす？", "すぐ もどるけど", "みつけるものが へる",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -510,6 +524,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%s의 돌!", "초원", "해변", "숲", "화산", "산", "설원", "%02u:%02u에 돌아와요", "출발!", "밥과 휴식이 필요해요", "탐험 중",
     "%s에서 돌아왔어요!", "이번엔 돌이 없어요", "본 것: %s", "터치해서 계속", "들었어요!", "춤추고 있어요!", "+기분 %u/%u", "촛불을 불어요!", "%u일째!",
     "생일 축하해!", "+기분 +유대", "불기", "불어서 올라가요", "탐험: %s", "%u일째 생일",
+    // the expedition, called home early
+    "돌아오게 하기", "%s 부를까요?", "바로 돌아오지만", "찾는 것이 줄어요",
   },
   // ---------------- NL ----------------
   {
@@ -570,6 +586,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Op expeditie", "Terug van %s!", "Geen steen deze keer", "Gezien: %s", "Tik om door te gaan",
     "Hij hoorde je!", "Hij danst!", "+PLEZIER %u/%u", "Blaas de kaarsjes uit!", "%u dagen oud!",
     "Gefeliciteerd!", "+PLEZIER +BAND", "BLAZEN", "Blaas om te stijgen", "Expeditie: %s", "Werd %u dagen",
+    // the expedition, called home early
+    "TERUGROEPEN", "%s terugroepen?", "Nu terug, met minder", "van wat het vindt",
   },
 };
 

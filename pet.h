@@ -186,6 +186,9 @@ public:
   // Sends it to biome `place` (0-5) for TRIP_HOURS[choice] hours.
   bool startTrip(uint8_t place, uint8_t choice);
   bool away() const { return tripBack != 0; }
+  // Calls it home before its time: back at once with the share of the loot,
+  // the training and the tiredness that its time away earned. False if home.
+  bool recallTrip();
   // The loot of the return has been shown.
   void tripSeen() { tripReport = false; save(); }
 
@@ -351,7 +354,7 @@ private:
   void diaryAdd(uint8_t kind, uint16_t arg);
   void playReward(uint8_t score, uint8_t *train = nullptr);  // a round of play; trains speed unless told
   void becomes(int16_t next);  // the evolution itself, by level or by stone
-  void endTrip();              // home from the expedition, with its loot
+  void endTrip(uint16_t share = 1000);  // home from the expedition, with `share` per mille of its loot
   template <class V> void saveFields(V &v);
   void registerCare();   // primer cuidado del dia: racha + vinculo
   void addBond(uint8_t amt);

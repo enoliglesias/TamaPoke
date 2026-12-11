@@ -398,10 +398,17 @@ bool tripOpen = false;
 uint8_t tripPlace = 0, tripDur = 1;
 // Evolving with a stone: Eevee's picker (the others ask in the choice dialog).
 bool stonePick = false;
-#define TRIP_WIN_Y 88           // the window on the place
+#define TRIP_WIN_Y 80           // the window on the place
 #define TRIP_WIN_H 116
-#define TRIP_DUR_Y 262          // the three lengths
-#define TRIP_GO_Y 350           // the button
+#define TRIP_DUR_Y 250          // the three lengths
+#define TRIP_GO_Y 336           // the button
+#define TRIP_GO_H 52
+#define TRIP_CLOSE_Y 420        // and the close button under it
+#define RECALL_W 240            // away: the button that calls it home, and its question
+#define RECALL_Y 368
+#define RECALL_H 48
+#define RECALL_DLG_Y 150
+#define RECALL_DLG_BTN_Y 258
 #endif
 
 #if HAS_MIC
@@ -557,6 +564,7 @@ uint8_t dimStage = 0;        // 0 despierto, 1 atenuado (90s), 2 casi apagado (5
 bool swallowGesture = false; // el toque que despierta no acciona nada
 uint32_t holdStart = 0;     // pulsacion larga sobre el bicho
 uint32_t confirmUntil = 0;  // dialogo "soltar?" activo hasta este millis
+uint32_t recallAskUntil = 0;  // "call it home?" shown until this millis
 uint8_t choiceKind = 0;     // dialogo de decision: 0 ninguno, 1 evolucion, 2 despedida
 uint32_t choiceUntil = 0;   // se cierra solo a este millis
 int16_t tX0, tY0, tXl, tYl; // gesto en curso (inicio y ultima posicion)
@@ -2466,8 +2474,23 @@ void onTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
-  if (pet.away()) {  // nobody home: the buttons do nothing
-    if (y > 312) sfxPlay(SFX_DENY);
+  if (pet.away()) {  // nobody home: only the button that calls it back
+    if (recallAskUntil && timeLeft(recallAskUntil)) {  // "call it home?": yes / no
+      recallAskUntil = 0;
+      if (y >= RECALL_DLG_BTN_Y - 6 && y <= RECALL_DLG_BTN_Y + 56 && x >= CX - 136 && x < CX) {
+        pet.recallTrip();
+        sfxPlay(SFX_PLAY);
+        hapticPlay(HFX_HEART);
+      }
+      return;
+    }
+    recallAskUntil = 0;
+    if (y >= RECALL_Y - 8 && y <= RECALL_Y + RECALL_H + 8 && abs(x - CX) <= RECALL_W / 2 + 10) {
+      recallAskUntil = millis() + 10000;
+      hapticPlay(HFX_TICK);
+    } else if (y > 312) {
+      sfxPlay(SFX_DENY);
+    }
     return;
   }
   // the stone button: Eevee picks one, the others are asked
@@ -3154,6 +3177,7 @@ bool render() {
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
 #if HAS_GAME_MENU
     if (pet.tripReport && !away) drawTripReport();
+    if (away && recallAskUntil && timeLeft(recallAskUntil)) drawRecallAsk();
 #endif
   }
 
@@ -4931,7 +4955,7 @@ void renderTripSetup() {
   fillBackdrop(UI_BG_DAY);
   gfx->setTextColor(UI_INK);
   setSize(3);
-  setCur(centerX(T(S_GM_TRIP), 3), 40);
+  setCur(centerX(T(S_GM_TRIP), 3), 34);
   printT(T(S_GM_TRIP));
   drawBiomeWindow(tripPlace, CX - 150, TRIP_WIN_Y, 300, TRIP_WIN_H);
   gfx->drawRoundRect(CX - 150, TRIP_WIN_Y, 300, TRIP_WIN_H, 18, UI_INK);
@@ -4952,7 +4976,7 @@ void renderTripSetup() {
     gfx->fillRoundRect(x, TRIP_DUR_Y, 92, 46, 12, sel ? C565(0x3a, 0x6f, 0xa0) : UI_TRACK);
     char d[8];
     snprintf(d, sizeof(d), "%u h", TRIP_HOURS[i]);
-    gfx->setTextColor(UI_WHITE);
+    gfx->setTextColor(sel ? UI_WHITE : UI_INK);
     setCur(x + 46 - textW(d, 3) / 2, TRIP_DUR_Y + 12);
     printT(d);
   }
@@ -4965,7 +4989,7 @@ void renderTripSetup() {
   setCur(centerX(b, 2), TRIP_DUR_Y + 60);
   printT(b);
   if (pet.canTrip()) {
-    gfx->fillRoundRect(CX - 110, TRIP_GO_Y, 220, 52, 16, UI_BAR_OK);
+    gfx->fillRoundRect(CX - 110, TRIP_GO_Y, 220, TRIP_GO_H, 16, UI_BAR_OK);
     gfx->setTextColor(UI_WHITE);
     setCur(centerX(T(S_TRIP_GO), 2), TRIP_GO_Y + 18);
     printT(T(S_TRIP_GO));
@@ -4974,6 +4998,7 @@ void renderTripSetup() {
     setCur(centerX(T(S_TRIP_NOT_NOW), 2), TRIP_GO_Y + 18);
     printT(T(S_TRIP_NOT_NOW));
   }
+  drawCloseButton(CX, TRIP_CLOSE_Y);
   flushUI();
 }
 
@@ -4991,6 +5016,11 @@ void tripTap(int16_t x, int16_t y) {
   if (y >= TRIP_DUR_Y - 6 && y <= TRIP_DUR_Y + 52) {
     const int i = (x - (CX - 150) + 6) / 104;
     tripDur = (uint8_t)(i < 0 ? 0 : i >= TRIP_CHOICES ? TRIP_CHOICES - 1 : i);
+    hapticPlay(HFX_TICK);
+    return;
+  }
+  if (y > TRIP_GO_Y + TRIP_GO_H + 4) {  // the close button, and anywhere under GO
+    tripOpen = false;
     hapticPlay(HFX_TICK);
     return;
   }
@@ -7181,7 +7211,47 @@ void drawBar(int x, int y, const char *label, uint8_t val) {
   if (fw > 0) gfx->fillRoundRect(bx + 2, y + 2, fw, bh - 4, 3, fill);
 }
 
+// Away, the four buttons would do nothing: one button in their place calls it home.
+static void drawRecallButton() {
+  const uint16_t blue = C565(0x3a, 0x6f, 0xa0);
+  gfx->fillRoundRect(CX - RECALL_W / 2, RECALL_Y, RECALL_W, RECALL_H, 16, blue);
+  gfx->drawRoundRect(CX - RECALL_W / 2, RECALL_Y, RECALL_W, RECALL_H, 16, UI_WHITE);
+  gfx->setTextColor(UI_WHITE);
+  setSize(2);
+  setCur(centerX(T(S_RECALL), 2), RECALL_Y + 16);
+  printT(T(S_RECALL));
+}
+
+static void drawRecallAsk() {
+  gfx->fillRoundRect(CX - 170, RECALL_DLG_Y, 340, 176, 16, UI_WHITE);
+  gfx->drawRoundRect(CX - 170, RECALL_DLG_Y, 340, 176, 16, UI_INK);
+  char q[48];
+  snprintf(q, sizeof(q), T(S_RECALL_ASK_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
+  setSize(2);
+  gfx->setTextColor(UI_INK);
+  setCur(centerX(q, 2), RECALL_DLG_Y + 22);
+  printT(q);
+  gfx->setTextColor(UI_MUTED);
+  setCur(centerX(T(S_RECALL_NOTE1), 2), RECALL_DLG_Y + 54);
+  printT(T(S_RECALL_NOTE1));
+  setCur(centerX(T(S_RECALL_NOTE2), 2), RECALL_DLG_Y + 76);
+  printT(T(S_RECALL_NOTE2));
+  gfx->fillRoundRect(CX - 130, RECALL_DLG_BTN_Y, 120, 50, 12, UI_BAR_OK);
+  gfx->fillRoundRect(CX + 10, RECALL_DLG_BTN_Y, 120, 50, 12, UI_BAR_BAD);
+  gfx->setTextColor(UI_WHITE);
+  setCur(CX - 70 - textW(T(S_YES), 2) / 2, RECALL_DLG_BTN_Y + 17);
+  printT(T(S_YES));
+  setCur(CX + 70 - textW(T(S_NO), 2) / 2, RECALL_DLG_BTN_Y + 17);
+  printT(T(S_NO));
+}
+
 void drawButtons() {
+#if HAS_GAME_MENU
+  if (pet.away()) {
+    drawRecallButton();
+    return;
+  }
+#endif
   for (int i = 0; i < 4; i++) {
     bool off = (pet.sleeping && i != 2) || pet.away();  // durmiendo solo funciona LUZ; de expedicion, nada
     int bx = buttons[i].cx - BTN_HALF, by = buttons[i].cy - BTN_HALF;

@@ -512,7 +512,8 @@ spent on evolving. Without one, these species still evolve at level 30.
 ## Expeditions
 
 The game menu's last entry picks one of the six biomes (arrows or the knob) and
-1, 3 or 8 hours, and shows when it will be back. It needs energy 50 and food
+1, 3 or 8 hours, and shows when it will be back; ✕ under the start button
+leaves without sending it. It needs energy 50 and food
 40, awake and with no ceremony. While it is away (`tback`) it only ages: no
 needs drop, nothing can be done with it, encounters stay away and the scene
 shows a sign with where it went and an arc of how far along it is. It is back
@@ -527,6 +528,13 @@ when the clock passes that time, also counted while the board was off:
 The species come from that biome's wild ones and count as seen in the
 Pokédex. A report shows what it brought until it is tapped (`trep`, `tloot`),
 and the diary keeps the trip.
+
+While it is away the four buttons give way to BRING BACK, which asks first and
+then calls it home at once (`Pet::recallTrip`). It brings the share of the
+trip it was away for, per mille: that share of the stone's chance, of the
+species (rounded down, so none in the first third of an 8 h trip), of the
+SPEED training and of the tiredness and hunger. Called back at once, it
+brings nothing and costs nothing.
 
 ## Microphone
 

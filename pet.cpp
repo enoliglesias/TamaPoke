@@ -605,13 +605,23 @@ bool Pet::startTrip(uint8_t place, uint8_t choice) {
 
 // Home: a stone more likely the longer the trip (30%, 70%, always), one to
 // three species met in its biome, some speed, and it comes back tired and hungry.
-void Pet::endTrip() {
+bool Pet::recallTrip() {
+  if (!away()) return false;
+  const uint32_t len = tripHours * 3600UL, start = tripBack - len;
+  const uint32_t gone = lastSeenEpoch > start ? lastSeenEpoch - start : 0;
+  endTrip(gone >= len ? 1000 : (uint16_t)(gone * 1000ULL / len));
+  return true;
+}
+
+void Pet::endTrip(uint16_t share) {
   const uint8_t k = tripHours >= 8 ? 2 : tripHours >= 3 ? 1 : 0;
   static const uint8_t STONE_PCT[3] = { 30, 70, 100 }, TRAIN[3] = { 1, 3, 6 }, TIRE[3] = { 20, 30, 40 };
+  if (share > 1000) share = 1000;
+  const auto part = [share](uint8_t full) { return (uint8_t)(full * share / 1000); };
   TripLoot l;
   l.place = tripPlace;
   l.hours = tripHours;
-  if ((uint8_t)random(100) < STONE_PCT[k]) {
+  if ((uint8_t)random(100) < part(STONE_PCT[k])) {
     uint8_t room[ST_COUNT], n = 0;
     for (uint8_t st = 0; st < ST_COUNT; st++)
       if (stones[st] < STONE_MAX) room[n++] = st;
@@ -620,7 +630,8 @@ void Pet::endTrip() {
       stones[l.stone]++;
     }
   }
-  for (uint8_t i = 0; i <= k; i++) {
+  const uint8_t kinds = part(k + 1);
+  for (uint8_t i = 0; i < kinds; i++) {
     const int16_t d = battle::wildPick(tripPlace, level(), (uint32_t)random(0x7FFFFFFF));
     bool dup = !d;
     for (uint8_t j = 0; j < i && !dup; j++) dup = l.seen[j] == d;
@@ -629,10 +640,10 @@ void Pet::endTrip() {
     markSeen(d);
   }
   const uint8_t before = trSpe;
-  trSpe = trSpe + TRAIN[k] > 100 ? 100 : trSpe + TRAIN[k];
+  trSpe = trSpe + part(TRAIN[k]) > 100 ? 100 : trSpe + part(TRAIN[k]);
   l.trained = trSpe - before;
-  energy = dropTo(energy, TIRE[k], 10);
-  fullness = dropTo(fullness, TIRE[k] - 5, 15);
+  energy = dropTo(energy, part(TIRE[k]), 10);
+  fullness = dropTo(fullness, part(TIRE[k] - 5), 15);
   tripLoot = l;
   tripBack = 0;
   tripReport = true;

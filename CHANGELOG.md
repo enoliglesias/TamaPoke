@@ -47,7 +47,8 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   is away its needs do not drop and the scene shows where it went and when it
   comes back. It returns tired and hungry, with species of that place seen in
   the Pokédex, some SPEED training and, the longer the trip, a better chance of
-  a stone.
+  a stone. BRING BACK, where the buttons were, calls it home early with the
+  share of all that its time away earned. The setup screen closes with ✕.
 - **It hears you (P4 Knob).** The board's microphones listen while the pet is on
   screen and awake. A clap makes it look up with hearts and a "!"; music or
   talking for about 5 seconds makes it dance, with notes and lights, and a little joy up

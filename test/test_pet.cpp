@@ -1646,6 +1646,45 @@ TEST(trip, it_comes_home_at_its_time_with_loot) {
   }
 }
 
+TEST(trip, called_home_early_it_brings_its_share) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 80, 80, 80, 80);
+  p.setClock(T0);
+  CHECK(!p.recallTrip());  // not away
+  p.startTrip(2, 2);       // the forest, 8 h
+  p.lastSeenEpoch = T0 + 4u * 3600;  // half of it
+  CHECK(p.recallTrip());
+  CHECK(!p.away());
+  CHECK(p.tripReport);
+  CHECK_EQ(p.tripLoot.hours, (uint8_t)8);
+  CHECK_EQ(p.tripLoot.trained, (uint8_t)3);  // half of 6
+  CHECK_EQ(p.energy, (uint8_t)60);           // half as tired
+  CHECK_EQ(p.fullness, (uint8_t)63);         // and as hungry
+  CHECK(p.tripLoot.seen[0] > 0);             // one of three species
+  CHECK_EQ(p.tripLoot.seen[1], (int16_t)0);
+  CHECK_EQ(p.tripLoot.seen[2], (int16_t)0);
+  CHECK_EQ(p.diaryAt(p.diaryCount() - 1)->kind, (uint8_t)DK_TRIP);
+  CHECK(!p.recallTrip());  // home already
+}
+
+TEST(trip, called_back_at_once_it_brings_nothing) {
+  for (int seed = 1; seed <= 8; seed++) {
+    randomSeed(seed);
+    Pet p;
+    makePet(p, 25);
+    setStats(p, 80, 80, 80, 80);
+    p.setClock(T0);
+    p.startTrip(2, 2);
+    CHECK(p.recallTrip());
+    CHECK_EQ(p.tripLoot.stone, (int8_t)-1);
+    CHECK_EQ(p.tripLoot.seen[0], (int16_t)0);
+    CHECK_EQ(p.tripLoot.trained, (uint8_t)0);
+    CHECK_EQ(p.energy, (uint8_t)80);
+    CHECK_EQ(p.fullness, (uint8_t)80);
+  }
+}
+
 TEST(trip, switched_off_the_trip_minutes_only_age_it) {
   Pet p;
   makePet(p, 25);
