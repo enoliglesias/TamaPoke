@@ -108,6 +108,10 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Changed
 
+- **A sleeping pet you can watch (P4 Knob).** Asleep, the screen stays at 60
+  instead of 25 (of 255), and 25 instead of 10 after a minute and a half
+  untouched, so its breathing and Zzz show. After five minutes it still goes
+  dark as before.
 - **Easier to read and to leave.** Hints, diary dates, locked medals, greyed
   buttons and the card's page arrows were drawn in the colour of an empty bar
   and could hardly be read; they now use a darker grey with five times the

@@ -247,6 +247,10 @@
 // Five minutes untouched on battery turn the screen off (power.h) instead of a frame a second
 // at the lowest brightness, and stop the DSI stream so the chip can light-sleep
 #define AUTO_SCREEN_OFF 1
+// The sleeping pet (its breathing and Zzz) stays watchable on the AMOLED instead of near black:
+// 60 and, after the first dim, 25 (25 and 10 elsewhere); the 5 min stage still goes dark
+#define SLEEP_BRIGHT 60
+#define SLEEP_DIM_BRIGHT 25
 // Wi-Fi and BT go through an ESP32 co-processor over SDIO (esp_extconn), which the
 // Arduino WiFi/BLE libraries cannot drive (they expect esp_hosted). Time sync
 // falls back to the PCF85063 and the clock screen.

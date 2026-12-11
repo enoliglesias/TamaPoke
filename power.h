@@ -64,11 +64,23 @@ inline bool screenDark(const PowerCtx &c) {
 #define BRIGHTNESS_FLOOR 0
 #endif
 
+// Brightness while the pet sleeps, before and after the first dim (DIM_LOW). The almost-off
+// stage stays 8 for every board. A board whose sleep is worth watching raises them in board.h;
+// never above the awake brightness of the same stage, so sleeping never lights the screen more.
+#ifndef SLEEP_BRIGHT
+#define SLEEP_BRIGHT 25
+#endif
+#ifndef SLEEP_DIM_BRIGHT
+#define SLEEP_DIM_BRIGHT 10
+#endif
+static_assert(SLEEP_BRIGHT <= 145 && SLEEP_DIM_BRIGHT <= 60 && SLEEP_DIM_BRIGHT <= SLEEP_BRIGHT,
+              "sleeping must not be brighter than awake");
+
 // brillo sin suelo: el de siempre, con un tope cuando queda poca bateria y escalado por el
 // nivel elegido en ajustes (para un escalon de atenuacion y un estado de sueno dados)
 inline uint8_t brightnessBase(const PowerCtx &c, uint8_t stage, bool sleeping) {
-  uint8_t t = sleeping ? 25 : (c.usb ? 180 : 145);
-  if (stage == DIM_LOW) t = sleeping ? 10 : 60;
+  uint8_t t = sleeping ? SLEEP_BRIGHT : (c.usb ? 180 : 145);
+  if (stage == DIM_LOW) t = sleeping ? SLEEP_DIM_BRIGHT : 60;
   else if (stage == DIM_OFF) t = 8;
   if (batteryCritical(c) && t > 60) t = 60;
   else if (batteryLow(c) && t > 100) t = 100;
