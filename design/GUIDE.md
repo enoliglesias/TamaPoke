@@ -2,7 +2,7 @@
 
 **English** · [Español](GUIDE.es.md)
 
-Every screen below is a capture of the real 466x466 round AMOLED of the Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 running the current firmware, with the board set to English. Some (an expedition, a birthday, a double clap) were set up in RAM only for the capture.
+Every screen below is a capture of the real 466x466 round AMOLED of the Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 running the current firmware, with the board set to English. Some (an expedition, a birthday, a double clap, the hall of fame and the badges) were set up in RAM only for the capture.
 
 The numbers behind each rule (how fast needs drop, evolution levels, odds) are in the [Game manual](../README.md#game-manual-the-actual-numbers) of the README; how each part is built is in [PORTING.md](../PORTING.md).
 
@@ -15,7 +15,7 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 | Wake the screen | Tap it, turn the knob or press the power key. Untouched for 90 s the scene dims to the **desk clock** (the time large, the pet small); on battery the screen switches off after 5 minutes and the board sleeps until a touch, the knob or a key. |
 | Read how it is | Four bars under the scene: **FOOD**, **JOY**, **ENE** (energy) and **HYG** (hygiene). The line under the name says what it wants or how it feels. A bar that sits at 10 or less counts as a slip-up, and each slip-up delays its evolution by a level. |
 | Feed it | The **cherries** button opens the food: cherries, banana, watermelon (one of them is its hidden favourite) and a lollipop (joy, but it gains weight). Tap one, or turn the knob to highlight it and tap anywhere. |
-| Play | The **ball** button opens the game menu: **RACE**, **DIGLETT**, **FRUIT**, **BALLOON** and **EXPEDITION**. Tap one, or turn the knob and tap. It closes by itself after 6 s. |
+| Play | The **ball** button opens the game menu: **RACE**, **DIGLETT**, **FRUIT**, **BALLOON**, **RESCUE** and **EXPEDITION**. Tap one, or turn the knob and tap. It closes by itself after 6 s. |
 | Put it to bed | The **bed** button. Asleep, the screen dims, energy comes back and its needs drop much slower; the button shows a **sun**, which wakes it. Put to bed at night, it gets up by itself in the morning (7:00 to 11:00) once rested. |
 | Clean up | The **bubbles** button: a bath that clears the poops and fills HYG. |
 | Pet it | Tap the Pokémon: a heart, a little joy and bond. |
@@ -27,9 +27,11 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 | --- | --- |
 | Evolve | When it reaches its level with every bar at 40 or more, a red **EVOLVE!** button appears; tap it to watch. You can keep its form instead; it asks again a level later. |
 | Evolve with a stone | Pikachu, Clefairy, Vulpix, Eevee and the other species that use a stone show **USE STONE** from level 16 (plus its slip-ups) with every bar at 40, if the stone is in the bag. Eevee asks which: water, thunder or fire. Without a stone they still evolve at level 30. |
-| Win stones | A good round gives a random one: winning the race, 25 in Diglett, 20 fruits or 10 stars in the balloon. One per game a day, up to 9 of each. Expeditions bring them too. |
-| See everything about it | Swipe up: the **card**, with its profile, battle stats, medals, progress, the bag of stones and the diary. Swipe or tap the sides to turn the page; the round **✕**, a tap in the middle or a swipe up closes it. |
+| Win stones | A good round gives a random one: winning the race, 25 in Diglett, 20 fruits, 10 stars in the balloon or a rescue. One per game a day, up to 9 of each. Expeditions bring them too. |
+| See everything about it | Swipe up: the **card**, with its profile, battle stats, medals, progress, the bag of stones, the league, the hall of fame and the diary. Swipe or tap the sides to turn the page; the round **✕**, a tap in the middle or a swipe up closes it. |
 | Rename it | On the card's profile, tap the name. |
+| Pass it on | A pet that **says goodbye** leaves its egg a quarter of its training, its best gene and, half the time, its nature. The profile shows the line (GEN 2, GEN 3...). One that runs away or is released starts a new line. |
+| Remember them | Every pet that leaves goes into the **hall of fame** on the card: name, level, days, the date and how it ended. It keeps the last 8. |
 | Fill the Pokédex | Swipe sideways. Raised species show in colour, ones met in the wild with a blue dot, the rest as shadows. Swipe or turn the knob for the next page, tap one to see it big, **✕** to close. On a species you raised or met, **RAISE** brings a new one back as an egg. |
 
 ### Games and training
@@ -40,9 +42,11 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 | Diglett | 30 s of Diglett popping out: tap them before they hide, a golden one is worth three, leave Voltorb alone. Trains SPEED. |
 | Fruit | Move it with the knob or a finger to catch the fruit, not the rocks. Three lives. Trains SPEED and feeds it a little. |
 | Balloon | Blow at the board: the balloon lifts it, stop and it sinks. Catch the stars, dodge the birds, 45 s and three lives. Trains DEF. |
+| Rescue | A wild Pokémon is caught in a river. Turn the knob clockwise to reel it in, the other way to let rope out. Reeling pulls the rope tight; in a surge the board buzzes, the current pulls harder and **Ease off!** flashes. In the red the rope snaps, and 20 m out it reaches the far bank. Saved, it counts as seen and gives a fruit. Trains ATK. |
 | Leave a game | Tap the top of the screen: it ends without a result. |
 | Battle a wild one | Now and then a wild Pokémon of the place walks in while it is happy and rested, and stays about 45 s. Tap it: each turn pick **ATTACK**, **GUARD** or **RUN** (or turn the knob and tap). A win trains its stats; the species counts as seen. |
 | Spar | Card, battle page, **FIGHT**: a rival of any biome, stronger with every win in a row. Greyed out while it is too tired. |
+| Challenge the league | Card, **LEAGUE** page: eight leaders, one per type, in order, each from a level (10, 18, 26 and so on up to 66). **CHALLENGE** starts the match; it is greyed out until the pet reaches the level, and while it is asleep or too tired. A win gives the badge. Badges are yours, not the pet's, and raise your rank from ROOKIE to CHAMPION. |
 | Train strength or defence | Card, battle page: **ATK** opens the punching bag (tap fast), **DEF** the shield game (turn the knob or drag a finger to block the rocks). |
 
 ### Expeditions
@@ -90,7 +94,7 @@ Name and level at the top with what it wants, the four bars and the four buttons
 <tr>
 <td valign="top" width="256"><img src="img/en/main.png" width="240" alt="Main screen"><br><b>Main screen</b><br>Feed, play, bed and bath. The flame is the streak.</td>
 <td valign="top" width="256"><img src="img/en/feed.png" width="240" alt="Food"><br><b>Food</b><br>Three fruits and a lollipop. The knob highlights one; a tap off the menu picks it.</td>
-<td valign="top" width="256"><img src="img/en/gamemenu.png" width="240" alt="Game menu"><br><b>Game menu</b><br>Four games and the expedition.</td>
+<td valign="top" width="256"><img src="img/en/gamemenu.png" width="240" alt="Game menu"><br><b>Game menu</b><br>Five games and the expedition.</td>
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/en/asleep.png" width="240" alt="Asleep"><br><b>Asleep</b><br>Only the sun button works: it wakes it.</td>
@@ -109,6 +113,7 @@ A good round can give a stone, once per game a day. Every game keeps its own rec
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/en/balloon.png" width="240" alt="Balloon"><br><b>Balloon</b><br>Blow to lift it; the bar shows how hard. Stars score, birds cost a life.</td>
+<td valign="top" width="256"><img src="img/en/rescue.png" width="240" alt="Rescue"><br><b>Rescue</b><br>Reel it in with the knob; the gauge is the rope's tension, the number how far out it is.</td>
 </tr>
 </table>
 
@@ -166,6 +171,10 @@ Swipe up. Swipe or tap the sides to turn the page; ✕ closes it.
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/en/card_progress.png" width="240" alt="Progress"><br><b>Progress</b><br>Minutes to the next level, how far its evolution is and the slip-ups.</td>
+<td valign="top" width="256"><img src="img/en/card_league.png" width="240" alt="League"><br><b>League</b><br>Your rank, the badges won in their colours and the next leader, with CHALLENGE.</td>
+<td valign="top" width="256"><img src="img/en/card_fame.png" width="240" alt="Hall of fame"><br><b>Hall of fame</b><br>The pets that left, newest first, with how they ended and their line.</td>
+</tr>
+<tr>
 <td valign="top" width="256"><img src="img/en/card_diary.png" width="240" alt="Diary"><br><b>Diary</b><br>The last moments with their dates, newest first.</td>
 </tr>
 </table>

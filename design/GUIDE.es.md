@@ -2,7 +2,7 @@
 
 **Español** · [English](GUIDE.md)
 
-Cada pantalla es una captura real de la AMOLED redonda de 466x466 de la Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 con el firmware actual y la placa en español. Algunas (una expedición, un cumpleaños, una doble palmada) se prepararon solo en RAM para la captura.
+Cada pantalla es una captura real de la AMOLED redonda de 466x466 de la Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 con el firmware actual y la placa en español. Algunas (una expedición, un cumpleaños, una doble palmada, el salón de la fama y las insignias) se prepararon solo en RAM para la captura.
 
 Los números de cada regla (lo rápido que bajan las necesidades, los niveles de evolución, las probabilidades) están en el [Game manual](../README.md#game-manual-the-actual-numbers) del README, en inglés; cómo está hecha cada parte, en [PORTING.md](../PORTING.md).
 
@@ -15,7 +15,7 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 | Encender la pantalla | Tócala, gira la rueda o pulsa el botón de encendido. Si nadie la toca en 90 s, la escena se atenúa al **reloj de mesa** (la hora grande, el pet pequeño); con batería, la pantalla se apaga a los 5 minutos y la placa duerme hasta un toque, la rueda o un botón. |
 | Ver cómo está | Cuatro barras bajo la escena: **COM** (comida), **FEL** (felicidad), **ENE** (energía) y **LIM** (limpieza). La línea bajo el nombre dice qué quiere o cómo se siente. Una barra en 10 o menos cuenta como descuido, y cada descuido retrasa su evolución un nivel. |
 | Darle de comer | El botón de las **cerezas** abre la comida: cerezas, plátano, sandía (una de ellas es su favorita secreta) y una piruleta (felicidad, pero engorda). Toca una, o gira la rueda para marcarla y toca en cualquier sitio. |
-| Jugar | El botón de la **pelota** abre el menú de juegos: **CARRERA**, **DIGLETT**, **FRUTAS**, **GLOBO** y **EXPEDICION**. Toca uno, o gira la rueda y toca. Se cierra solo a los 6 s. |
+| Jugar | El botón de la **pelota** abre el menú de juegos: **CARRERA**, **DIGLETT**, **FRUTAS**, **GLOBO**, **RESCATE** y **EXPEDICION**. Toca uno, o gira la rueda y toca. Se cierra solo a los 6 s. |
 | Acostarlo | El botón de la **cama**. Dormido, la pantalla se atenúa, recupera energía y sus necesidades bajan mucho más despacio; el botón muestra un **sol**, que lo despierta. Si lo acuestas de noche, se levanta solo por la mañana (de 7:00 a 11:00) cuando ha descansado. |
 | Limpiar | El botón de las **burbujas**: un baño que quita las cacas y llena LIM. |
 | Acariciarlo | Toca al Pokémon: un corazón, un poco de felicidad y vínculo. |
@@ -27,9 +27,11 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 | --- | --- |
 | Evolucionar | Cuando llega a su nivel con todas las barras en 40 o más, aparece un botón rojo **EVOLUCIONAR**; tócalo para verlo. También puedes mantener su forma; vuelve a preguntar un nivel después. |
 | Evolucionar con piedra | Pikachu, Clefairy, Vulpix, Eevee y las demás especies que usan piedra muestran **USAR PIEDRA** desde el nivel 16 (más sus descuidos) con todas las barras en 40, si la piedra está en la mochila. Eevee pregunta cuál: agua, trueno o fuego. Sin piedra evolucionan igual en el nivel 30. |
-| Ganar piedras | Una buena partida da una al azar: ganar la carrera, 25 en Diglett, 20 frutas o 10 estrellas en el globo. Una por juego al día, hasta 9 de cada. Las expediciones también traen. |
-| Verlo todo de él | Desliza hacia arriba: la **ficha**, con su perfil, combate, medallas, progreso, la mochila de piedras y el diario. Desliza o toca los lados para pasar de página; la **✕** redonda, un toque en el centro o deslizar arriba la cierra. |
+| Ganar piedras | Una buena partida da una al azar: ganar la carrera, 25 en Diglett, 20 frutas, 10 estrellas en el globo o un rescate. Una por juego al día, hasta 9 de cada. Las expediciones también traen. |
+| Verlo todo de él | Desliza hacia arriba: la **ficha**, con su perfil, combate, medallas, progreso, la mochila de piedras, la liga, el salón de la fama y el diario. Desliza o toca los lados para pasar de página; la **✕** redonda, un toque en el centro o deslizar arriba la cierra. |
 | Cambiarle el nombre | En el perfil de la ficha, toca el nombre. |
+| Dejar herencia | Un pet que **se despide** deja a su huevo una cuarta parte de su entrenamiento, su mejor gen y, la mitad de las veces, su carácter. El perfil muestra la generación (GEN 2, GEN 3...). Si se escapa o lo liberas, empieza una línea nueva. |
+| Recordarlos | Cada pet que se va entra en el **salón de la fama** de la ficha: nombre, nivel, días, la fecha y cómo terminó. Guarda los últimos 8. |
 | Completar la Pokédex | Desliza hacia un lado. Las especies criadas salen en color, las vistas en libertad con un punto azul y el resto como sombras. Desliza o gira la rueda para cambiar de página, toca una para verla en grande y **✕** para cerrar. En una especie criada o vista, **CUIDAR** la trae de vuelta como huevo. |
 
 ### Juegos y entrenamiento
@@ -40,9 +42,11 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 | Diglett | 30 s de Diglett asomando: tócalos antes de que se escondan, uno dorado vale tres, y no toques a Voltorb. Entrena VELOCIDAD. |
 | Frutas | Muévelo con la rueda o con el dedo para coger la fruta, no las piedras. Tres vidas. Entrena VELOCIDAD y le da algo de comer. |
 | Globo | Sopla a la placa: el globo lo eleva y, si paras, baja. Coge las estrellas y esquiva los pájaros, 45 s y tres vidas. Entrena DEF. |
+| Rescate | Un Pokémon salvaje se ha quedado atrapado en un río. Gira la rueda a la derecha para recoger cuerda y a la izquierda para soltarla. Recoger tensa la cuerda; en un tirón la placa vibra, la corriente tira más y parpadea **Afloja!**. En rojo la cuerda se rompe, y a 20 m llega a la otra orilla. Si lo salvas, cuenta como visto y te regala una fruta. Entrena FUE. |
 | Salir de un juego | Toca la parte de arriba de la pantalla: termina sin resultado. |
 | Combatir a uno salvaje | De vez en cuando entra un Pokémon salvaje del lugar si el tuyo está feliz y descansado, y se queda unos 45 s. Tócalo: en cada turno elige **ATACAR**, **PROTEGER** o **HUIR** (o gira la rueda y toca). Ganar entrena sus estadísticas; la especie cuenta como vista. |
 | Entrenar en combate | Ficha, página de combate, **LUCHAR**: un rival de cualquier bioma, más fuerte con cada victoria seguida. Sale en gris mientras está demasiado cansado. |
+| Retar a la liga | Ficha, página **LIGA**: ocho líderes, uno por tipo, en orden, cada uno desde un nivel (10, 18, 26 y así hasta 66). **RETAR** empieza el combate; sale en gris hasta que el pet llega al nivel, y mientras duerme o está demasiado cansado. Ganar da la insignia. Las insignias son tuyas, no del pet, y suben tu rango de NOVATO a CAMPEON. |
 | Entrenar fuerza o defensa | Ficha, página de combate: **FUE** abre el saco (toca rápido) y **DEF** el juego del escudo (gira la rueda o arrastra el dedo para parar las piedras). |
 
 ### Expediciones
@@ -90,7 +94,7 @@ Arriba, nombre y nivel con lo que quiere; debajo, las cuatro barras y los cuatro
 <tr>
 <td valign="top" width="256"><img src="img/es/main.png" width="240" alt="Pantalla principal"><br><b>Pantalla principal</b><br>Comer, jugar, cama y baño. La llama es la racha.</td>
 <td valign="top" width="256"><img src="img/es/feed.png" width="240" alt="Comida"><br><b>Comida</b><br>Tres frutas y una piruleta. La rueda marca una; un toque fuera del menú la elige.</td>
-<td valign="top" width="256"><img src="img/es/gamemenu.png" width="240" alt="Menú de juegos"><br><b>Menú de juegos</b><br>Cuatro juegos y la expedición.</td>
+<td valign="top" width="256"><img src="img/es/gamemenu.png" width="240" alt="Menú de juegos"><br><b>Menú de juegos</b><br>Cinco juegos y la expedición.</td>
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/es/asleep.png" width="240" alt="Dormido"><br><b>Dormido</b><br>Solo funciona el botón del sol: lo despierta.</td>
@@ -109,6 +113,7 @@ Una buena partida puede dar una piedra, una vez por juego al día. Cada juego gu
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/es/balloon.png" width="240" alt="Globo"><br><b>Globo</b><br>Sopla para subir; la barra marca la fuerza. Las estrellas puntúan y los pájaros quitan una vida.</td>
+<td valign="top" width="256"><img src="img/es/rescue.png" width="240" alt="Rescate"><br><b>Rescate</b><br>Recoge cuerda con la rueda; la barra es la tensión de la cuerda y el número, lo lejos que está.</td>
 </tr>
 </table>
 
@@ -166,6 +171,10 @@ Desliza hacia arriba. Desliza o toca los lados para pasar de página; ✕ la cie
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/es/card_progress.png" width="240" alt="Progreso"><br><b>Progreso</b><br>Minutos para el siguiente nivel, cuánto le falta para evolucionar y los descuidos.</td>
+<td valign="top" width="256"><img src="img/es/card_league.png" width="240" alt="Liga"><br><b>Liga</b><br>Tu rango, las insignias ganadas en su color y el siguiente líder, con RETAR.</td>
+<td valign="top" width="256"><img src="img/es/card_fame.png" width="240" alt="Salón de la fama"><br><b>Salón de la fama</b><br>Los pets que se fueron, el más reciente primero, con cómo terminaron y su generación.</td>
+</tr>
+<tr>
 <td valign="top" width="256"><img src="img/es/card_diary.png" width="240" alt="Diario"><br><b>Diario</b><br>Los últimos momentos con su fecha, el más reciente primero.</td>
 </tr>
 </table>

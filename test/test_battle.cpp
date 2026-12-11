@@ -1,5 +1,6 @@
 #include "framework.h"
 #include "../battle.h"
+#include "../league.h"
 
 using namespace battle;
 
@@ -117,4 +118,50 @@ TEST(Battle, HowItFoughtPicksTheStatAWinTrains) {
   CHECK_EQ(styleOf(1, 0, 2, 0, 0, 0), (uint8_t)STYLE_SPE);
   CHECK_EQ(styleOf(2, 2, 2, 50, 10, 30), (uint8_t)STYLE_DEF);  // a tie: the least trained
   CHECK_EQ(styleOf(0, 0, 0, 0, 0, 0), (uint8_t)STYLE_NONE);
+}
+
+// ---------------------------------------------------------------- the league
+TEST(League, EachLeaderFieldsOneOfItsOwnType) {
+  for (uint8_t i = 0; i < league::kLeaders; i++) {
+    const league::Leader &l = league::leader(i);
+    CHECK(l.ace >= 1 && l.ace <= DEX_COUNT);
+    CHECK_EQ((int)DEX_TBL[l.ace].type, (int)l.type);
+    for (uint8_t j = 0; j < i; j++) CHECK(league::leader(j).type != l.type);
+  }
+}
+
+TEST(League, LeadersComeInOrderEachFromItsLevel) {
+  CHECK_EQ((int)league::next(0), 0);
+  CHECK_EQ((int)league::next(0x01), 1);
+  CHECK_EQ((int)league::next(0x7F), 7);
+  CHECK_EQ((int)league::next(0xFF), (int)league::kLeaders);  // all beaten
+  const uint16_t lv0 = league::leader(0).lv;
+  CHECK(!league::canChallenge(0, 0, lv0 - 1));
+  CHECK(league::canChallenge(0, 0, lv0));
+  CHECK(!league::canChallenge(0x00, 1, 999));  // the first one first
+  CHECK(!league::canChallenge(0x01, 0, 999));  // and never twice
+  CHECK(league::canChallenge(0x01, 1, 999));
+  CHECK(!league::canChallenge(0xFF, league::kLeaders, 999));
+}
+
+TEST(League, EachLeaderIsTougherThanTheLast) {
+  for (uint8_t i = 1; i < league::kLeaders; i++) {
+    CHECK(league::leader(i).lv > league::leader(i - 1).lv);
+    CHECK(league::foeLevel(i) > league::foeLevel(i - 1));
+    CHECK(league::training(i) >= league::training(i - 1));
+  }
+  CHECK(league::foeLevel(0) > league::leader(0).lv);  // a little above the pet it lets in
+  CHECK(league::training(league::kLeaders - 1) <= 100);
+}
+
+TEST(League, TheRankGrowsWithTheBadges) {
+  CHECK_EQ((int)league::rank(0x00), 0);
+  CHECK_EQ((int)league::rank(0x01), 1);
+  CHECK_EQ((int)league::rank(0x03), 1);
+  CHECK_EQ((int)league::rank(0x07), 2);
+  CHECK_EQ((int)league::rank(0x0F), 2);
+  CHECK_EQ((int)league::rank(0x1F), 3);
+  CHECK_EQ((int)league::rank(0x3F), 3);
+  CHECK_EQ((int)league::rank(0x7F), 4);
+  CHECK_EQ((int)league::rank(0xFF), (int)league::kRanks - 1);
 }

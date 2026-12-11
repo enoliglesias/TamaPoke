@@ -293,10 +293,11 @@ also works.
 | `daylife.h` / `daylife.cpp` | **New.** Life in the scene (below): which creatures are out, the special days and the pet's own day, as pure rules in `daylife.h` covered by `test/test_daylife.cpp`; `daylife.cpp` draws the creatures, decorations and fireworks. Only with `HAS_SKY_DETAIL`. |
 | `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
 | `battle.h` | **New.** Battle rules (below): health, damage, type advantages, who strikes first, the wild Pokémon's level, training and species. Pure, covered by `test/test_battle.cpp`. |
-| `minigames.h` | **New.** Rules of the race, Diglett, fruit and balloon games (below), and the score each needs for a stone. Pure, covered by `test/test_minigames.cpp`. |
+| `minigames.h` | **New.** Rules of the race, Diglett, fruit, balloon and rescue games (below), and the score each needs for a stone. Pure, covered by `test/test_minigames.cpp`. |
+| `league.h` | **New.** The league's eight leaders (below): their level, Pokémon and training, who may be challenged next and the trainer rank. Pure, covered by `test/test_battle.cpp`. |
 | `micdetect.h` | **New.** Turns the microphone's level into double claps, blowing and music (below). Pure, covered by `test/test_micdetect.cpp`. |
 | `shield.h` | **New.** Shield game rules (below): the angle a finger or the knob gives, what blocks, the next rock. Pure, covered by `test/test_shield.cpp`. |
-| `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, the save as text for the backup (`exportSave` / `importSave` / `peekSave`), stones, expeditions, birthdays and the dance reward. Shared by every board; only the P4 sketch calls the battle, shield, weather, backup, stone, expedition and dance parts. |
+| `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, the save as text for the backup (`exportSave` / `importSave` / `peekSave`), stones, expeditions, birthdays, the dance reward, badges, heirs and the hall of fame. Shared by every board; only the P4 sketch calls the battle, shield, weather, backup, stone, expedition, dance and league parts. |
 | `species.h` | The five stone icons (`SPR_STONES`), the sleep button's bed and sun (`SPR_ICON_SLEEP`, `SPR_ICON_WAKE`) and `UI_MUTED` for secondary text. Shared by every board. |
 | `sdmon.h` / `sdmon.cpp` | `backupWrite` / `backupRead`: `/tamapoke/save.txt` and the one before, `save-1.txt`, written through a temporary file. |
 | `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
@@ -459,12 +460,12 @@ training. `SHIELD` starts it and `SHIELD?` prints the blocks, misses and angles.
 
 ## Minigames
 
-With `HAS_GAME_MENU` the play button opens a menu of four games and the
-expedition in place of the ball game, in two rows; the knob highlights one and
+With `HAS_GAME_MENU` the play button opens a menu of five games and the
+expedition in place of the ball game, in three rows; the knob highlights one and
 a tap picks it. Each round ends in `Pet::miniResult`: the ball game's rewards
-(joy, SPEED training, a little tiredness; DEF for the balloon) for how hard it
-worked, and the game's own record (`rbest2`, `mhi`, `chi`, `bhi`). A tap at
-the top leaves without a result. `MINI 0|1|2|3` starts one over serial as a
+(joy, SPEED training, a little tiredness; DEF for the balloon, ATK for the
+rescue) for how hard it worked, and the game's own record (`rbest2`, `mhi`,
+`chi`, `bhi`, `rsbest`). A tap at the top leaves without a result. `MINI 0-4` starts one over serial as a
 trial (also with the pet asleep, and with no rewards, records or stones),
 `MINI -1` leaves and `MINI?` prints its state.
 
@@ -495,6 +496,53 @@ trial (also with the pet asleep, and with no rewards, records or stones),
   fly in from the right, quicker and with more birds as the 45 s go on: a star
   is a point, a bird costs one of three lives. It makes no sounds, which the
   microphones would take for a blow; the motor marks each hit instead.
+- **Rescue.** A wild Pokémon of the biome is caught in a river's current, 10 m
+  out, and the pet on the bank pulls it in on a rope. Each knob detent reels
+  0.12 m in (or lets it out), and each one in adds tension; the rope sheds
+  tension on its own. The current drifts it 0.3 m/s away, and every 2.5 to 5 s a
+  surge (marked by the motor) drifts it faster and strains the rope by itself,
+  so reeling then pulls three times as hard. Past 0.8 the gauge is red; at 1 the
+  rope snaps and the round is lost, as it is if the Pokémon reaches 20 m and
+  climbs out on the far bank. Brought in, it counts as seen and leaves 10 food.
+  The record is the quickest rescue (`rsbest`).
+
+## The league
+
+`league.h` and the card's league page (after the bag): eight leaders, one per
+type, to beat in order. Each lets a pet in from its level and fields one
+Pokémon three levels above it, trained 30 + 9 per leader in each stat:
+
+| # | Type | From level | Pokémon |
+|---|---|---|---|
+| 1 | Rock | 10 | Omastar |
+| 2 | Water | 18 | Gyarados |
+| 3 | Electric | 26 | Jolteon |
+| 4 | Grass | 34 | Exeggutor |
+| 5 | Poison | 42 | Muk |
+| 6 | Psychic | 50 | Hypno |
+| 7 | Fire | 58 | Ninetales |
+| 8 | Ground | 66 | Marowak |
+
+The page shows the rank, the eight badges and the next leader; CHALLENGE needs
+the level, energy 20 and an awake pet that is home and in no ceremony. The
+match is the battle of wild encounters, without the sparring streak. A win
+(`Pet::leagueWin`) sets the badge (`badges`), adds 20 joy and 5 bond and writes
+it in the diary; a loss costs nothing. The rank goes up a step every two badges
+and to the top with all eight.
+
+## Heirs and hall of fame
+
+When a pet says farewell at the end of its life it leaves an heir (`heir`): a
+quarter of its training in each stat, its best gene, its nature, its species
+and its generation. The next egg hatches with that training, that gene if it
+is higher than the one it rolled, the nature half the time, and the
+generation one higher (`gen`, shown on the card's first page from 2); the
+diary names the parent. Running away or a release leaves no heir and the next
+one starts at generation 1.
+
+Every pet that leaves, by any ceremony, goes into the hall of fame (`fame`,
+the last 8): its name, species, level, days, how it left, medals, generation
+and date. The card shows it newest first, four to a page, after the league.
 
 ## Evolution stones
 

@@ -62,6 +62,7 @@
 #include "sky.h"
 #include "daylife.h"
 #include "battle.h"
+#include "league.h"
 #include "shield.h"
 #include "minigames.h"
 #include <Preferences.h>
@@ -317,6 +318,7 @@ struct {
   int8_t result = 0;            // 1 won, -1 lost, 2 got away
   bool hitDone = false;         // the act on show has had its effect
   bool spar = false;            // a sparring match from the card, not a visitor
+  int8_t leader = -1;           // a league leader's match (league.h): which, -1 none
   bool lastCrit = false;
   uint8_t hits = 0, guards = 0, firsts = 0;  // how the pet fought (battle::styleOf)
   uint8_t focus = battle::STYLE_NONE;        // the stat a win trained most, and by how much
@@ -327,18 +329,20 @@ uint8_t sparStreak = 0;  // sparring wins in a row (not kept over a restart)
 #endif
 
 #if HAS_GAME_MENU
-// The play button opens a menu of four minigames (minigames.h) instead of the
+// The play button opens a menu of five minigames (minigames.h) instead of the
 // ball game, and the expedition: a straight race run with the knob, Diglett to
-// tap, berries to catch and a balloon to blow up. The balloon trains DEFENCE,
-// the others SPEED (Pet::miniResult).
+// tap, berries to catch, a balloon to blow up and a Pokemon to pull out of a
+// river. The balloon trains DEFENCE, the rescue STRENGTH, the others SPEED
+// (Pet::miniResult).
 uint32_t gameMenuUntil = 0;     // the menu is open until this millis
-#define GM_Y 234                // its first row of three buttons...
-#define GM_Y2 300               // ...and the second: the balloon and the (wider) expedition
-#define GM_H 58
+#define GM_Y 178                // its rows: race, mole and catcher; the balloon and the rescue;
+#define GM_ROW 62               // the expedition across the whole menu
+#define GM_H 54
 #define GM_W 100
 #define GM_STEP 106
 #define GM_X0 (CX - 156)
-#define GM_ITEMS 5
+#define GM_SPAN (2 * GM_STEP + GM_W)  // the menu's width
+#define GM_ITEMS 6
 int8_t miniGame = -1;           // the MG_* on show, -1 none
 uint32_t miniT0 = 0, miniLast = 0, miniOverUntil = 0;
 uint16_t miniScore = 0;
@@ -355,6 +359,14 @@ uint8_t rcObsN = 0, rcFoeObsN = 0;
 uint32_t rcFoeRnd = 0;          // which of its rocks the rival trips over
 uint32_t rcFoeAirUntil = 0, rcFoeStumbleUntil = 0, rcAnimMe = 0, rcAnimFoe = 0;
 bool rcWon = false;
+// rescue (the Pokemon in the river is miniPmd[0], miniRivalDex)
+rescue::Rope rsRope;
+uint32_t rsSurgeAt = 0, rsSurgeEnd = 0;  // the current's next surge
+uint32_t rsEndAt = 0;           // decided: the last moment stays on show until this millis
+uint32_t rsPullAt = 0;          // the last detent reeled in: the pet leans back
+uint16_t rsTenths = 0;          // how long the rescue took
+bool rsWasSurge = false;
+static bool rsSurging(uint32_t now) { return now >= rsSurgeAt && now < rsSurgeEnd; }
 // mole
 struct MolePop {
   int8_t hole;                  // -1: none
@@ -1761,17 +1773,24 @@ void handleSerial() {
     Serial.println("DONE");
 #if HAS_GAME_MENU
   } else if (line.startsWith("MINI ")) {
-    // MINI 0|1|2|3: race, mole, catcher, balloon, as a trial (also asleep, and
-    // it gives nothing); MINI -1: away
+    // MINI 0|1|2|3|4: race, mole, catcher, balloon, rescue, as a trial (also
+    // asleep, and it gives nothing); MINI -1: away
     const int g = line.substring(5).toInt();
     if (g < 0) miniClose();
     else if (g < MG_COUNT) startMini((uint8_t)g, true);
     Serial.printf("MINI %d\n", miniGame);
     Serial.println("DONE");
+  } else if (line == "LEAGUE?") {
+    Serial.printf("LEAGUE badges=0x%02X next=%u rank=%u gen=%u fame=%u heir=%u\n", pet.badges,
+                  league::next(pet.badges), league::rank(pet.badges), pet.generation, pet.fameCount(),
+                  pet.heir.set);
+    Serial.println("DONE");
   } else if (line == "MINI?") {
     Serial.printf("MINI game=%d score=%u t=%lu race=%.0f/%.0f v=%.0f gear=%d heat=%.2f lives=%u\n", miniGame,
                   miniScore, (unsigned long)(millis() - miniT0), rcMe.pos, rcFoe.pos, rcMe.v, rcMe.gear, rcMe.heat,
                   ctLives);
+    Serial.printf("RESCUE dex=%d dist=%.1f tension=%.2f snapped=%d surge=%d\n", miniRivalDex, rsRope.dist,
+                  rsRope.tension, rsRope.snapped, rsSurging(millis()));
     Serial.println("DONE");
 #endif
   } else if (line == "SPAR") {
@@ -1821,8 +1840,8 @@ void handleSerial() {
     Serial.printf("shiny=%d streak=%u/%u bond=%u medals=0x%X(%u) nick=%s\n",
                   pet.shiny, pet.streak, pet.bestStreak, pet.bond, pet.medals,
                   pet.totalMedals, pet.nick);
-    Serial.printf("nature=%u wins=%u shieldHi=%u diary=%u race=%u mole=%u catch=%u\n", pet.nature, pet.wins,
-                  pet.shieldHi, pet.diaryCount(), pet.raceBest, pet.moleHi, pet.catchHi);
+    Serial.printf("nature=%u wins=%u shieldHi=%u diary=%u race=%u mole=%u catch=%u rescue=%u\n", pet.nature,
+                  pet.wins, pet.shieldHi, pet.diaryCount(), pet.raceBest, pet.moleHi, pet.catchHi, pet.rescueBest);
     Serial.println("DONE");
   }
 }
@@ -2194,10 +2213,15 @@ void openClock();  // prototipo
 // The card's pages: profile, battle, medals, progress and the diary (a second
 // diary page once it has more lines than one holds).
 // the diary's pages show up with its first line (a pet from before it has none)
-// the profile, stats, medals and progress, the bag (with the game menu's stones), then the diary
-#define CARD_DIARY0 (4 + HAS_GAME_MENU)
+// the profile, stats, medals and progress, the bag (with the game menu's stones), the league
+// and the hall of fame once someone is in it (with the battles), then the diary
+#define CARD_LEAGUE (4 + HAS_GAME_MENU)
+#define CARD_FAME0 (CARD_LEAGUE + HAS_ENCOUNTERS)
+#define FAME_PER_PAGE 4
+static int famePages() { return HAS_ENCOUNTERS ? (pet.fameCount() + FAME_PER_PAGE - 1) / FAME_PER_PAGE : 0; }
+static int cardDiary0() { return CARD_FAME0 + famePages(); }
 static int cardPages() {
-  return CARD_DIARY0 + (!pet.diaryCount() ? 0 : pet.diaryCount() > DIARY_PER_PAGE ? 2 : 1);
+  return cardDiary0() + (!pet.diaryCount() ? 0 : pet.diaryCount() > DIARY_PER_PAGE ? 2 : 1);
 }
 
 void onSwipeV(int dir) {
@@ -2302,6 +2326,12 @@ void cardTap(int16_t x, int16_t y) {
   if (cardPage == 1 && y >= 286 && y <= 354 && x >= 80 + UI_DX && x <= 386 + UI_DX) {
     cardOpen = false;
     startSack();
+    return;
+  }
+#endif
+#if HAS_ENCOUNTERS
+  if (cardPage == CARD_LEAGUE && y >= 280 && y <= 352 && abs(x - CX) <= 110) {
+    leagueStart();  // closes the card if the match starts
     return;
   }
 #endif
@@ -2429,7 +2459,7 @@ void onTap(int16_t x, int16_t y) {
     }
     return;
   }
-  if (gameMenuUntil) {  // the game menu: race | mole | catcher, then balloon | expedition
+  if (gameMenuUntil) {  // the game menu: race | mole | catcher, balloon | rescue, then the expedition
     int item = -1;
     if (timeLeft(gameMenuUntil)) {
       item = gameMenuAt(x, y);
@@ -3957,6 +3987,7 @@ void battleStart(uint32_t now) {
   bt.meHitAt = bt.foeHitAt = 0;
   bt.result = 0;
   bt.spar = bt.lastCrit = false;
+  bt.leader = -1;
   bt.hits = bt.guards = bt.firsts = bt.gain = 0;
   bt.focus = battle::STYLE_NONE;
   snprintf(btLine, sizeof(btLine), "%s", wildMsg);
@@ -3970,7 +4001,7 @@ static void battleFinish(int8_t result, uint32_t now) {
   bt.result = result;
   bt.phase = BP_END;
   bt.t0 = now;
-  if (bt.spar) sparStreak = result == 1 ? sparStreak + (sparStreak < 255) : 0;
+  if (bt.spar && bt.leader < 0) sparStreak = result == 1 ? sparStreak + (sparStreak < 255) : 0;
   if (result == 2) {
     snprintf(btLine, sizeof(btLine), "%s", T(S_BT_FLED));
     pet.markSeen(wildDex);
@@ -3986,6 +4017,8 @@ static void battleFinish(int8_t result, uint32_t now) {
   pet.battleEnd(result > 0, wildDex, bt.focus);  // battle::Style and TrainFocus share their order
   bt.gain = tr ? (uint8_t)(*tr - before) : 0;
   snprintf(btLine, sizeof(btLine), "%s", T(result > 0 ? S_BT_WON : S_BT_LOST));
+  if (result > 0 && bt.leader >= 0 && pet.leagueWin((uint8_t)bt.leader))
+    snprintf(btLine, sizeof(btLine), T(S_BADGE_WON_FMT), T((StrId)(S_LG_TYPE_0 + bt.leader)));
   sfxPlay(result > 0 ? SFX_MEDAL : SFX_BYE);
   hapticPlay(result > 0 ? HFX_HEART : HFX_TAP);
 }
@@ -4031,9 +4064,9 @@ static void stepBattle(uint32_t now) {
   if (bt.phase == BP_END && now - bt.t0 > (bt.spar ? 3800u : 3000u)) {
     battleOpen = false;
     wildLeave(now);
-    if (bt.spar) {  // back to the card's battle page, to see the stats it trained
+    if (bt.spar) {  // back to the card: the battle page, to see the stats it trained, or the league's
       cardOpen = true;
-      cardPage = 1;
+      cardPage = bt.leader >= 0 ? CARD_LEAGUE : 1;
     }
     return;
   }
@@ -4188,7 +4221,7 @@ void renderBattle() {
       setCur(centerX(g, 3), 356);
       printT(g);
     }
-    if (bt.spar && sparStreak >= 2) {
+    if (bt.spar && bt.leader < 0 && sparStreak >= 2) {
       char s[32];
       snprintf(s, sizeof(s), T(S_BT_STREAK_FMT), sparStreak);
       gfx->setTextColor(ink);
@@ -4244,6 +4277,41 @@ void sparStart() {
   bt.spar = true;
 }
 
+// The next league leader, from its page on the card: its Pokemon, a few levels
+// above the one it asks of the pet and well trained. Not before that level, nor
+// asleep or too tired (energy under 20).
+void leagueStart() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony || pet.away() || battleOpen || !pmd.loaded) return;
+  const uint8_t i = league::next(pet.badges);
+  if (!league::canChallenge(pet.badges, i, pet.level()) || pet.energy < 20) {
+    sfxPlay(SFX_DENY);
+    hapticPlay(HFX_TICK);
+    return;
+  }
+  const league::Leader &l = league::leader(i);
+  wildPmd.load((uint8_t)l.ace, false);
+  if (!wildPmd.loaded) {  // no sprite on the card for it
+    wildDex = 0;
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  const uint32_t now = millis();
+  wildDex = l.ace;
+  wildLv = league::foeLevel(i);
+  wildSince = now;
+  wildUntil = now + 45000;
+  char who[40];
+  snprintf(who, sizeof(who), T(S_LEADER_FMT), T((StrId)(S_LG_TYPE_0 + i)));
+  snprintf(wildMsg, sizeof(wildMsg), T(S_LEADER_SENDS_FMT), who, dexName(l.ace));
+  cardOpen = false;
+  battleStart(now);
+  const uint8_t tr = league::training(i);
+  bt.foe = battle::make(l.ace, wildLv, 110, tr, tr, tr);
+  bt.foeFrom = bt.foe.hp;
+  bt.spar = true;
+  bt.leader = (int8_t)i;
+}
+
 void battleTap(int16_t x, int16_t y) {
   if (bt.phase != BP_CHOOSE) return;
   int move = -1;
@@ -4263,12 +4331,12 @@ void drawGameMenu() {
     gameMenuUntil = 0;
     return;
   }
-  const char *label[GM_ITEMS] = { T(S_GM_RACE), dexName(50), T(S_GM_BERRY), T(S_GM_BALLOON), T(S_GM_TRIP) };
+  const char *label[GM_ITEMS] = { T(S_GM_RACE),    dexName(50),      T(S_GM_BERRY),
+                                  T(S_GM_BALLOON), T(S_GM_RESCUE), T(S_GM_TRIP) };
   static const uint16_t FILL[GM_ITEMS] = { UI_BAR_WARN, C565(0x9a, 0x6a, 0x3c), UI_BAR_BAD, C565(0xe0, 0x70, 0xa8),
-                                           C565(0x3a, 0x6f, 0xa0) };
-  const int w = 3 * GM_STEP - GM_STEP + GM_W + 16;
-  gfx->fillRoundRect(GM_X0 - 8, GM_Y - 8, w, GM_Y2 - GM_Y + GM_H + 16, 16, UI_WHITE);
-  gfx->drawRoundRect(GM_X0 - 8, GM_Y - 8, w, GM_Y2 - GM_Y + GM_H + 16, 16, inkColor());
+                                           C565(0x2c, 0x9c, 0x9c), C565(0x3a, 0x6f, 0xa0) };
+  gfx->fillRoundRect(GM_X0 - 8, GM_Y - 8, GM_SPAN + 16, 2 * GM_ROW + GM_H + 16, 16, UI_WHITE);
+  gfx->drawRoundRect(GM_X0 - 8, GM_Y - 8, GM_SPAN + 16, 2 * GM_ROW + GM_H + 16, 16, inkColor());
   for (int i = 0; i < GM_ITEMS; i++) {
     int bx, by, bw;
     gameMenuRect(i, bx, by, bw);
@@ -4284,11 +4352,22 @@ void drawGameMenu() {
 }
 
 // Where item i of the game menu sits: three in the first row, the balloon and
-// the expedition (two buttons wide) in the second.
+// the rescue (half the menu each) in the second, the expedition across the third.
 static void gameMenuRect(int i, int &x, int &y, int &w) {
-  y = i < 3 ? GM_Y : GM_Y2;
-  x = GM_X0 + (i < 3 ? i : i - 3) * GM_STEP;
-  w = i == GM_ITEMS - 1 ? GM_W + GM_STEP : GM_W;
+  const int half = (GM_SPAN - 6) / 2;
+  if (i < 3) {
+    y = GM_Y;
+    x = GM_X0 + i * GM_STEP;
+    w = GM_W;
+  } else if (i < 5) {
+    y = GM_Y + GM_ROW;
+    x = GM_X0 + (i - 3) * (half + 6);
+    w = half;
+  } else {
+    y = GM_Y + 2 * GM_ROW;
+    x = GM_X0;
+    w = GM_SPAN;
+  }
 }
 
 static int gameMenuAt(int x, int y) {
@@ -4351,6 +4430,18 @@ void startMini(uint8_t game, bool trial) {
     blNext = now + 2500;  // a moment to start blowing
     blHurtUntil = blStarUntil = 0;
     blLives = balloon::kLives;
+  } else if (game == MG_RESCUE) {
+    miniRivalDex = 0;
+    for (int k = 0; k < 5 && !miniPmd[0].loaded; k++) {  // one with a sprite on the card
+      miniRivalDex = battle::sparPick(pet.level(), (uint32_t)random(0x7FFFFFFF));
+      if (miniRivalDex) miniPmd[0].load((uint8_t)miniRivalDex, false);
+    }
+    rsRope = rescue::Rope();
+    rsSurgeAt = now + rescue::kCalmMs + rescue::surgeGapMs((uint32_t)random(0x7FFFFFFF));
+    rsSurgeEnd = rsSurgeAt + rescue::surgeLenMs((uint32_t)random(0x7FFFFFFF));
+    rsEndAt = rsPullAt = 0;
+    rsTenths = 0;
+    rsWasSurge = false;
   } else {
     for (CatchDrop &d : ctDrops) d.live = false;
     ctNext = now + 800;
@@ -4365,13 +4456,13 @@ void startMini(uint8_t game, bool trial) {
 
 // The end of a round: the pet's rewards, and the result on show for 4.5 s.
 static void miniFinish(uint16_t score, uint8_t effort, uint8_t food, uint32_t now) {
-  uint8_t &trained = miniGame == MG_BALLOON ? pet.trDef : pet.trSpe;
+  uint8_t &trained = miniGame == MG_BALLOON ? pet.trDef : miniGame == MG_RESCUE ? pet.trAtk : pet.trSpe;
   const uint8_t before = trained;
   miniNewHi = !miniTrial && pet.miniResult((uint8_t)miniGame, score, effort, food);
   miniGain = trained - before;
   miniScore = score;
-  // a good round: a won race, or the game's own mark
-  const bool worthy = miniGame == MG_RACE      ? score > 0
+  // a good round: a won race or rescue, or the game's own mark
+  const bool worthy = miniGame == MG_RACE || miniGame == MG_RESCUE ? score > 0
                       : miniGame == MG_MOLE    ? score >= mole::kStoneScore
                       : miniGame == MG_CATCH   ? score >= catcher::kStoneScore
                                                : score >= balloon::kStoneScore;
@@ -4389,6 +4480,13 @@ void miniKnobTurn(int steps) {
   else if (miniGame == MG_CATCH) {
     ctPetX += steps * 22;
     ctFacing = steps > 0 ? 1 : -1;
+  }
+  else if (miniGame == MG_RESCUE && !rsEndAt) {
+    const uint32_t now = millis();
+    const bool tight = rsRope.tension >= rescue::kTight;
+    rescue::reel(rsRope, steps, rsSurging(now));
+    if (steps > 0) rsPullAt = now;
+    if (!tight && rsRope.tension >= rescue::kTight) hapticPlay(HFX_TICK);  // into the red
   }
 }
 
@@ -4810,6 +4908,143 @@ void miniPress(int16_t x, int16_t y, bool first) {
   }
 }
 
+// ---- rescue
+
+#define RS_PET_X 150       // the pet on the near bank, pulling
+#define RS_PET_GROUND 410
+#define RS_FAR_Y 194       // the river, from the far bank...
+#define RS_BANK_Y 340      // ...to the near one
+#define RS_END_MS 1500     // the last moment on show before the result
+#define RS_GIFT_FOOD 10    // fullness from the fruit a rescued Pokemon gives
+
+static void stepRescue(uint32_t now, uint32_t dt) {
+  if (rsEndAt) {
+    if (now >= rsEndAt) {
+      const bool won = rescue::safe(rsRope);
+      if (won && !miniTrial) pet.markSeen(miniRivalDex);
+      miniFinish(won ? rsTenths : 0, rescue::effort(won, rsRope.dist), won ? RS_GIFT_FOOD : 0, now);
+    }
+    return;
+  }
+  if (now >= rsSurgeEnd) {
+    rsSurgeAt = now + rescue::surgeGapMs((uint32_t)random(0x7FFFFFFF));
+    rsSurgeEnd = rsSurgeAt + rescue::surgeLenMs((uint32_t)random(0x7FFFFFFF));
+  }
+  const bool surge = rsSurging(now);
+  if (surge && !rsWasSurge) hapticPlay(HFX_HATCH);  // the current tugs: felt before it is seen
+  rsWasSurge = surge;
+  rescue::step(rsRope, dt, surge);
+  if (rescue::safe(rsRope) || rescue::gone(rsRope)) {
+    const uint32_t tenths = (now - miniT0) / 100;
+    rsTenths = (uint16_t)(tenths > 65535 ? 65535 : tenths);
+    rsEndAt = now + RS_END_MS;
+    if (rsRope.snapped) {
+      sfxPlay(SFX_DENY);
+      hapticPlay(HFX_HATCH);
+    } else if (rescue::safe(rsRope)) {
+      hapticPlay(HFX_HEART);
+    }
+  }
+}
+
+// A rope from (x0, y0) to (x1, y1), sagging `sag` px in the middle.
+static void drawRescueRope(int x0, int y0, int x1, int y1, int sag, uint16_t col) {
+  const float mx = (x0 + x1) / 2.0f, my = (y0 + y1) / 2.0f + sag;
+  for (int i = 0; i <= 60; i++) {
+    const float t = i / 60.0f, u = 1 - t;
+    gfx->fillCircle((int)(u * u * x0 + 2 * u * t * mx + t * t * x1), (int)(u * u * y0 + 2 * u * t * my + t * t * y1),
+                    2, col);
+  }
+}
+
+static uint16_t tensionColor(float t) { return t < 0.5f ? UI_BAR_OK : t < rescue::kTight ? UI_BAR_WARN : UI_BAR_BAD; }
+
+// The tension in the sky: green, amber and red zones, filled up to it, and a knob.
+static void drawTensionGauge(float t) {
+  const int x0 = CX - 100, w = 200, y = 76, h = 14;
+  gfx->fillRoundRect(x0 - 3, y - h / 2 - 3, w + 6, h + 6, (h + 6) / 2, UI_INK);
+  gfx->fillRect(x0, y - h / 2, w / 2, h, C565(0xb4, 0xe0, 0xb8));
+  gfx->fillRect(x0 + w / 2, y - h / 2, (int)(w * (rescue::kTight - 0.5f)), h, C565(0xf4, 0xd8, 0xa8));
+  gfx->fillRect(x0 + (int)(w * rescue::kTight), y - h / 2, w - (int)(w * rescue::kTight), h, C565(0xf4, 0xb8, 0xb0));
+  gfx->fillRect(x0, y - h / 2, (int)(w * t), h, tensionColor(t));
+  const int mx = x0 + (int)(w * t);
+  gfx->fillCircle(mx, y, 10, UI_WHITE);
+  gfx->drawCircle(mx, y, 10, UI_INK);
+  gfx->drawCircle(mx, y, 9, UI_INK);
+}
+
+static void renderRescue(uint32_t now) {
+  const bool night = sceneHour() < 6 || sceneHour() >= 20;
+  const uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
+  const uint16_t sky = night ? C565(0x2a, 0x34, 0x5c) : C565(0xa8, 0xd8, 0xf0),
+                 grass = night ? C565(0x3c, 0x6a, 0x44) : C565(0x7c, 0xc0, 0x6a),
+                 bush = night ? C565(0x2c, 0x56, 0x38) : C565(0x5c, 0xa8, 0x58),
+                 sand = night ? C565(0x8a, 0x80, 0x64) : C565(0xdc, 0xca, 0x94),
+                 water = night ? C565(0x2c, 0x50, 0x84) : C565(0x58, 0x9c, 0xe0),
+                 light = night ? C565(0x48, 0x70, 0xa8) : C565(0x8c, 0xc4, 0xf0),
+                 foam = night ? C565(0xa0, 0xb8, 0xd8) : C565(0xe8, 0xf4, 0xff);
+  const bool surge = !rsEndAt && rsSurging(now);
+  const bool won = rsEndAt && rescue::safe(rsRope), lost = rsEndAt && !won;
+  const uint32_t beat = rsEndAt ? RS_END_MS - (uint32_t)timeLeft(rsEndAt) : 0;  // ms since it was decided
+  gfx->fillScreen(sky);
+  gfx->fillRect(0, 150, LCD_WIDTH, RS_FAR_Y - 150, grass);
+  for (int x = 40; x < LCD_WIDTH; x += 70) gfx->fillCircle(x, 162, 16, bush);
+  gfx->fillRect(0, RS_FAR_Y, LCD_WIDTH, RS_BANK_Y - RS_FAR_Y, water);
+  const int gap = 46, sh = (int)((now / (surge ? 1 : 3)) % gap);  // the current, quicker in a surge
+  for (int y = RS_FAR_Y + 12; y < RS_BANK_Y - 8; y += 28)
+    for (int x = -gap; x < LCD_WIDTH; x += gap) gfx->drawFastHLine(x + (sh + y * 7) % gap, y, surge ? 30 : 18, light);
+  gfx->fillRect(0, RS_BANK_Y, LCD_WIDTH, 10, sand);
+  gfx->fillRect(0, RS_BANK_Y + 10, LCD_WIDTH, LCD_HEIGHT - RS_BANK_Y - 10, grass);
+
+  // the Pokemon: in the current, out on the bank once safe, off the far bank or downstream once lost
+  int wx = 318 + (int)((surge ? 12 : 6) * sinf(now / (surge ? 120.0f : 300.0f))) + (surge ? 14 : 0);
+  const int wy = RS_BANK_Y - 10 - (int)(rsRope.dist * 6);  // its water line: 6 px a metre
+  PmdMon &w = miniPmd[0];
+  const bool inWater = !won && !(lost && !rsRope.snapped);
+  if (w.loaded && won) {
+    drawPmdActM(w, w.has(PMD_HOP) ? PMD_HOP : PMD_IDLE, 262, RS_PET_GROUND, now, true, false, 3);
+  } else if (w.loaded && !inWater) {
+    drawPmdActM(w, w.has(PMD_WALKR) ? PMD_WALKR : PMD_IDLE, 318 + (int)(beat / 8), RS_FAR_Y, now, true, false, 3);
+  } else if (w.loaded) {
+    if (rsRope.snapped) wx += (int)(beat / 6);
+    drawPmdActM(w, w.has(PMD_HURT) ? PMD_HURT : PMD_IDLE, wx, wy + 14, now, true, false, 3);
+    const int under = RS_BANK_Y - wy < 26 ? RS_BANK_Y - wy : 26;  // under the water line, not the bank
+    gfx->fillRect(wx - 46, wy, 92, under, water);
+    const int r = (int)((now / 60) % 8);
+    gfx->drawEllipse(wx, wy + 2, 46 + r, 6 + r / 3, foam);
+    gfx->drawEllipse(wx, wy + 2, 36, 4, foam);
+  }
+  if (!rsEndAt)
+    drawRescueRope(RS_PET_X + 18, RS_PET_GROUND - 42, wx - 18, wy - 30, (int)(30 * (1 - rsRope.tension)),
+                   tensionColor(rsRope.tension));
+  uint8_t act = PMD_IDLE;
+  if (rsRope.snapped && pmd.has(PMD_HURT)) act = PMD_HURT;
+  else if (won && pmd.has(PMD_HOP)) act = PMD_HOP;
+  else if (!rsEndAt && timeLeft(rsPullAt + 250) && pmd.has(PMD_WALKL)) act = PMD_WALKL;  // leaning back on the rope
+  if (pmd.loaded) drawPmdAct(act, RS_PET_X, RS_PET_GROUND, now, true, false, 3);
+
+  drawTensionGauge(rsRope.tension);
+  char b[48];
+  snprintf(b, sizeof(b), "%.1f m", rsRope.dist);
+  gfx->setTextColor(ink);
+  setSize(2);
+  setCur(centerX(b, 2), 98);
+  printT(b);
+  const char *say = nullptr;
+  if (surge) {
+    if ((now / 250) % 2) say = T(S_EASE_OFF);
+  } else if (!rsEndAt && now - miniT0 < 4000) {
+    say = T(S_RESCUE_HINT);
+  }
+  if (say) {
+    const uint8_t sz = textW(say, 2) <= 360 ? 2 : 1;
+    gfx->setTextColor(surge ? UI_BAR_BAD : ink);
+    setSize(sz);
+    setCur(centerX(say, sz), 122);
+    printT(say);
+  }
+}
+
 // the result, as the other games show theirs
 static void renderMiniResult(uint32_t now) {
   if (!timeLeft(miniOverUntil)) {
@@ -4821,14 +5056,20 @@ static void renderMiniResult(uint32_t now) {
   const bool night = sceneHour() < 6 || sceneHour() >= 20;
   const uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
   char b[48];
-  if (miniGame == MG_RACE) {
-    if (rcWon) snprintf(b, sizeof(b), "%s", T(S_BT_WON));
-    else snprintf(b, sizeof(b), T(S_RACE_LOST_FMT), dexName(miniRivalDex ? miniRivalDex : 19));
+  const bool timed = miniGame == MG_RACE || miniGame == MG_RESCUE;  // a time when won, and the quickest kept
+  if (timed) {
+    const bool won = miniGame == MG_RACE ? rcWon : miniScore > 0;
+    const char *who = dexName(miniRivalDex ? miniRivalDex : miniGame == MG_RACE ? 19 : 54);
+    if (miniGame == MG_RACE && won) snprintf(b, sizeof(b), "%s", T(S_BT_WON));
+    else if (miniGame == MG_RACE) snprintf(b, sizeof(b), T(S_RACE_LOST_FMT), who);
+    else if (won) snprintf(b, sizeof(b), T(S_RESCUE_WON_FMT), who);
+    else if (rsRope.snapped) snprintf(b, sizeof(b), "%s", T(S_ROPE_SNAPPED));
+    else snprintf(b, sizeof(b), T(S_RESCUE_LOST_FMT), who);
     gfx->setTextColor(ink);
     setSize(textW(b, 3) <= 380 ? 3 : 2);
     setCur(centerX(b, textW(b, 3) <= 380 ? 3 : 2), 130);
     printT(b);
-    if (rcWon) {
+    if (won) {
       snprintf(b, sizeof(b), T(S_TIME_FMT), miniScore / 10u, miniScore % 10u);
       setSize(4);
       setCur(centerX(b, 4), 172);
@@ -4847,16 +5088,19 @@ static void renderMiniResult(uint32_t now) {
     setCur(centerX(T(S_NEW_RECORD), 2), 222);
     printT(T(S_NEW_RECORD));
   } else {
-    if (miniGame == MG_RACE && pet.raceBest)
-      snprintf(b, sizeof(b), T(S_BEST_TIME_FMT), pet.raceBest / 10u, pet.raceBest % 10u);
-    else if (miniGame == MG_RACE) b[0] = 0;
+    const uint16_t quickest = miniGame == MG_RACE ? pet.raceBest : pet.rescueBest;
+    if (timed && quickest) snprintf(b, sizeof(b), T(S_BEST_TIME_FMT), quickest / 10u, quickest % 10u);
+    else if (timed) b[0] = 0;
     else snprintf(b, sizeof(b), T(S_RECORD_FMT),
                   miniGame == MG_MOLE ? pet.moleHi : miniGame == MG_CATCH ? pet.catchHi : pet.balloonHi);
     gfx->setTextColor(ink);
     setCur(centerX(b, 2), 222);
     printT(b);
   }
-  if (miniGain) snprintf(b, sizeof(b), T(miniGame == MG_BALLOON ? S_DEF_GAIN_FMT : S_SPE_GAIN_FMT), miniGain);
+  if (miniGain)
+    snprintf(b, sizeof(b),
+             T(miniGame == MG_BALLOON ? S_DEF_GAIN_FMT : miniGame == MG_RESCUE ? S_STR_GAIN_FMT : S_SPE_GAIN_FMT),
+             miniGain);
   else snprintf(b, sizeof(b), "%s", T(S_PLUS_JOY));
   gfx->setTextColor(miniGain ? UI_BAR_WARN : ink);
   setCur(centerX(b, 2), 256);
@@ -4869,6 +5113,11 @@ static void renderMiniResult(uint32_t now) {
     gfx->setTextColor(UI_BAR_OK);
     setCur(x + 60, 306);
     printT(b);
+  }
+  if (miniGame == MG_RESCUE && miniScore) {  // the thanks, eaten already
+    gfx->setTextColor(ink);
+    setCur(centerX(T(S_RESCUE_GIFT), 2), miniStoneGot >= 0 ? 360 : 300);
+    printT(T(S_RESCUE_GIFT));
   }
 }
 
@@ -4891,6 +5140,9 @@ void renderMini() {
   } else if (miniGame == MG_BALLOON) {
     stepBalloon(now, dt);
     if (!miniOverUntil) renderBalloon(now);
+  } else if (miniGame == MG_RESCUE) {
+    stepRescue(now, dt);
+    if (!miniOverUntil) renderRescue(now);
   } else {
     stepCatch(now, dt);
     if (!miniOverUntil) renderCatch(now);
@@ -6051,9 +6303,14 @@ void renderCardProfile() {
                       : pet.lovesBerry(0) ? T(S_BERRY_RED)
                       : pet.lovesBerry(1) ? T(S_BERRY_BLUE)
                                           : T(S_BERRY_GREEN);
-  char info[48];
+  char info[64];
   snprintf(info, sizeof(info), T(S_INFO_FMT), berry,
            (unsigned long)(pet.ageMinutes / 1440));
+  if (pet.generation > 1) {  // a line of pets that said goodbye: which one it is
+    const size_t n = strlen(info);
+    snprintf(info + n, sizeof(info) - n, "   ");
+    snprintf(info + strlen(info), sizeof(info) - strlen(info), T(S_GEN_FMT), pet.generation);
+  }
   gfx->setTextColor(UI_INK);
   setSize(2);
   setCur(centerX(info, 2), 280);
@@ -6256,6 +6513,10 @@ static void diaryLine(const DiaryEntry &e, char *out, size_t cap) {
     case DK_WEATHER:
       snprintf(line, sizeof(line), "%s", T(e.arg == 3 ? S_D_SNOW : e.arg == 4 ? S_D_STORM : S_D_RAIN));
       break;
+    case DK_HEIR: snprintf(line, sizeof(line), T(S_D_HEIR), dex ? dexName(dex) : "?"); break;
+    case DK_BADGE:
+      snprintf(line, sizeof(line), T(S_D_BADGE), e.arg < league::kLeaders ? T((StrId)(S_LG_TYPE_0 + e.arg)) : "?");
+      break;
     default: break;
   }
   snprintf(out, cap, "%s", line);
@@ -6295,6 +6556,114 @@ void renderCardDiary(int part) {
   }
 }
 
+#if HAS_ENCOUNTERS
+// A page title in size 3, or 2 where it would not fit the round top.
+static void cardTitle(const char *t) {
+  const uint8_t sz = textW(t, 3) <= 250 ? 3 : 2;
+  gfx->setTextColor(UI_INK);
+  setSize(sz);
+  setCur(centerX(t, sz), sz == 3 ? 44 : 50);
+  printT(t);
+}
+
+// each leader's colour, for its badge
+static const uint16_t LEAGUE_COL[league::kLeaders] = {
+  C565(0xb0, 0x98, 0x60), 0x4C98, C565(0xe8, 0xb8, 0x20), C565(0x58, 0xb0, 0x50),
+  C565(0xa0, 0x58, 0xb0), C565(0xe8, 0x60, 0x90), UI_BAR_BAD, C565(0xb8, 0x88, 0x48),
+};
+
+// The league: the trainer rank, the eight badges (the ones won in their
+// leader's colour, the next one ringed in it), and the next leader with the
+// button to challenge it, grey until the pet can.
+void renderCardLeague() {
+  cardTitle(T(S_LEAGUE));
+  char b[48];
+  snprintf(b, sizeof(b), T(S_RANK_FMT), T((StrId)(S_RANK_0 + league::rank(pet.badges))));
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(b, 2), 84);
+  printT(b);
+  const uint8_t nx = league::next(pet.badges);
+  for (uint8_t i = 0; i < league::kLeaders; i++) {
+    const int x = CX - 114 + (i % 4) * 76, y = 132 + (i / 4) * 58, r = 24;
+    if (pet.badges & (1 << i)) {
+      gfx->fillCircle(x, y, r, LEAGUE_COL[i]);
+      gfx->fillTriangle(x - 10, y, x + 10, y, x, y - 14, UI_WHITE);  // a little diamond on it
+      gfx->fillTriangle(x - 10, y, x + 10, y, x, y + 14, UI_WHITE);
+      gfx->drawCircle(x, y, r, UI_INK);
+    } else {
+      const uint16_t ring = i == nx ? LEAGUE_COL[i] : UI_TRACK;
+      for (int k = 0; k < (i == nx ? 4 : 2); k++) gfx->drawCircle(x, y, r - k, ring);
+    }
+  }
+  if (nx >= league::kLeaders) {
+    gfx->setTextColor(UI_BAR_OK);
+    setSize(2);
+    setCur(centerX(T(S_ALL_BADGES), 2), 254);
+    printT(T(S_ALL_BADGES));
+    return;
+  }
+  const league::Leader &l = league::leader(nx);
+  snprintf(b, sizeof(b), T(S_LEADER_FMT), T((StrId)(S_LG_TYPE_0 + nx)));
+  gfx->setTextColor(LEAGUE_COL[nx]);
+  setCur(centerX(b, 2), 228);
+  printT(b);
+  snprintf(b, sizeof(b), T(S_LEADER_FROM_FMT), l.lv);
+  gfx->setTextColor(UI_MUTED);
+  setCur(centerX(b, 2), 252);
+  printT(b);
+  const bool can = league::canChallenge(pet.badges, nx, pet.level()) && !pet.isEgg() && !pet.sleeping &&
+                   !pet.away() && pet.energy >= 20;
+  gfx->fillRoundRect(CX - 100, 288, 200, 54, 14, can ? LEAGUE_COL[nx] : UI_TRACK);
+  const uint8_t sz = textW(T(S_CHALLENGE), 2) <= 190 ? 2 : 1;
+  gfx->setTextColor(can ? UI_WHITE : UI_MUTED);
+  setSize(sz);
+  setCur(centerX(T(S_CHALLENGE), sz), 315 - (sz == 2 ? 8 : 4));
+  printT(T(S_CHALLENGE));
+}
+
+// The hall of fame, newest first: who, how far it got, and when and how it ended.
+void renderCardFame(int part) {
+  cardTitle(T(S_FAME));
+  const int n = pet.fameCount();
+  for (int i = 0; i < FAME_PER_PAGE; i++) {
+    const int k = n - 1 - part * FAME_PER_PAGE - i;
+    if (k < 0) break;
+    const FameEntry *f = pet.fameAt((uint8_t)k);
+    const int16_t dex = f->dex >= 1 && f->dex <= DEX_COUNT ? f->dex : 0;
+    char nk[sizeof(f->nick) + 1];
+    memcpy(nk, f->nick, sizeof(f->nick));
+    nk[sizeof(f->nick)] = 0;
+    char head[48], line[64], date[24] = "";
+    snprintf(head, sizeof(head), T(S_NAME_FMT), f->shiny ? "*" : "", nk[0] ? nk : dex ? dexName(dex) : "?", f->level);
+    const StrId end = f->end == CER_FAREWELL ? S_END_FAREWELL : f->end == CER_RUNAWAY ? S_END_RUNAWAY : S_END_RELEASE;
+    snprintf(line, sizeof(line), T(S_FAME_LINE_FMT), f->days, T(end));
+    if (f->gen > 1) {
+      snprintf(line + strlen(line), sizeof(line) - strlen(line), "  ");
+      snprintf(line + strlen(line), sizeof(line) - strlen(line), T(S_GEN_FMT), f->gen);
+    }
+    struct tm t = {};
+    if (f->when && clockLocalTime(f->when, t)) dateLabel(date, sizeof(date), -1, t.tm_mon + 1, t.tm_mday);
+    const int y = 94 + i * 64;
+    setSize(2);
+    gfx->setTextColor(dex ? DEX_TBL[dex].accent : UI_INK);
+    setCur(centerX(head, 2), y);
+    printT(head);
+    const int wd = date[0] ? textW(date, 2) + 14 : 0, wt = textW(line, 2);
+    int x = CX - (wd + wt) / 2;
+    if (wd) {
+      gfx->setTextColor(UI_MUTED);
+      setCur(x, y + 24);
+      printT(date);
+      x += wd;
+    }
+    gfx->setTextColor(UI_INK);
+    setCur(x, y + 24);
+    printT(line);
+  }
+}
+#endif
+
 void renderCard() {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
@@ -6307,7 +6676,11 @@ void renderCard() {
 #if HAS_GAME_MENU
   else if (cardPage == 4) renderCardBag();
 #endif
-  else renderCardDiary(cardPage - CARD_DIARY0);
+#if HAS_ENCOUNTERS
+  else if (cardPage == CARD_LEAGUE) renderCardLeague();
+  else if (cardPage < cardDiary0()) renderCardFame(cardPage - CARD_FAME0);
+#endif
+  else renderCardDiary(cardPage - cardDiary0());
 
   // a tap on either side turns the page: chevrons by the dots where there is one to go to
   const int dot0 = CX - (pages - 1) * 13;

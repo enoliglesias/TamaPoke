@@ -2,8 +2,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-// The P4 Knob's four minigames, picked from a menu on the play button. The
-// first three train SPEED, the balloon DEFENCE (Pet::miniResult):
+// The P4 Knob's five minigames, picked from a menu on the play button. The
+// first three train SPEED, the balloon DEFENCE and the rescue STRENGTH
+// (Pet::miniResult):
 //
 //  - race: the pet runs a straight track against a rival. The knob sets its
 //    speed in gears and the speed holds; the top two heat it up, and too long
@@ -16,8 +17,12 @@
 //  - balloon: the pet hangs from a balloon that rises while the player blows
 //    on the microphones and sinks when they stop. Stars score; a bird costs one
 //    of three lives.
+//  - rescue: a wild Pokemon is caught in a river's current, and the pet pulls
+//    it out with a rope. The knob reels it in (or lets rope out the other way);
+//    reeling tightens the rope, the current's surges pull on it by themselves,
+//    and too tight snaps it.
 //
-// A round good enough (kStoneScore, or a won race) earns an evolution stone
+// A round good enough (kStoneScore, a won race or a rescue) earns an evolution stone
 // once a day per game (Pet::miniStone).
 // Pure rules, no Arduino, covered by test/test_minigames.cpp; the sketch draws
 // the games and passes the random numbers and the time in.
@@ -329,3 +334,73 @@ inline bool touches(float bx, float by, float tx, float ty) {
 inline uint8_t effort(uint16_t score) { return score * 2 > 255 ? 255 : (uint8_t)(score * 2); }
 
 }  // namespace balloon
+
+namespace rescue {
+
+// Distances in metres from the pet's bank, tension from 0 (slack) to 1 (it
+// snaps). The current takes the Pokemon out all the time and more in a surge;
+// the rope sheds tension on its own, and a surge strains it by itself.
+constexpr float kStart = 10.0f;      // out this far when the round starts
+constexpr float kFar = 20.0f;        // out this far, it climbs out on the far bank
+constexpr float kReel = 0.12f;       // metres per detent, in or out
+constexpr float kDrift = 0.3f;       // m/s the current takes it out
+constexpr float kSurgeDrift = 0.8f;  // and in a surge
+constexpr float kPull = 0.04f;       // tension per detent reeled in
+constexpr float kSurgePull = 0.12f;  // per detent reeled in against a surge
+constexpr float kLetOut = 0.12f;     // tension shed per detent let out
+constexpr float kStrain = 0.6f;      // tension per second a surge adds by itself
+constexpr float kEase = 0.4f;        // tension the rope sheds per second
+constexpr float kTight = 0.8f;       // from here the gauge is red
+constexpr uint32_t kCalmMs = 3000;   // no surge in the first seconds
+
+struct Rope {
+  float dist = kStart;
+  float tension = 0;
+  bool snapped = false;
+};
+
+inline void tighten(Rope &r, float by) {
+  r.tension += by;
+  if (r.tension < 0) r.tension = 0;
+  if (r.tension >= 1) {
+    r.tension = 1;
+    r.snapped = true;
+  }
+}
+
+// The knob: `detents` reeled in (clockwise) or, negative, let out. Nothing
+// once the rope has snapped.
+inline void reel(Rope &r, int detents, bool surge) {
+  if (r.snapped || detents == 0) return;
+  r.dist -= detents * kReel;
+  if (r.dist < 0) r.dist = 0;
+  if (r.dist > kFar) r.dist = kFar;
+  tighten(r, detents > 0 ? detents * (surge ? kSurgePull : kPull) : detents * kLetOut);
+}
+
+// The rope after `dtMs`: the current's pull, and the tension it sheds or, in
+// a surge, gains. Nothing once it is over.
+inline void step(Rope &r, uint32_t dtMs, bool surge) {
+  if (r.snapped || r.dist <= 0) return;
+  const float dt = dtMs / 1000.0f;
+  r.dist += (surge ? kSurgeDrift : kDrift) * dt;
+  if (r.dist > kFar) r.dist = kFar;
+  tighten(r, ((surge ? kStrain : 0) - kEase) * dt);
+}
+
+inline bool safe(const Rope &r) { return !r.snapped && r.dist <= 0; }
+inline bool gone(const Rope &r) { return r.snapped || r.dist >= kFar; }
+
+// The calm before the next surge, and how long that surge lasts.
+inline uint32_t surgeGapMs(uint32_t rnd) { return 2500 + rnd % 2501; }
+inline uint32_t surgeLenMs(uint32_t rnd) { return 900 + (rnd >> 12) % 601; }
+
+// How hard the round worked the pet (Pet::miniResult): a rescue is worth more,
+// and a miss counts how close it got.
+inline uint8_t effort(bool won, float dist) {
+  if (won) return 18;
+  const float got = dist >= kStart ? 0 : (kStart - dist) / kStart;
+  return (uint8_t)(4 + 10 * got);
+}
+
+}  // namespace rescue

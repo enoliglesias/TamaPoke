@@ -72,6 +72,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "HACER VOLVER", "Llamar a %s?", "Vuelve ya, con menos", "de lo que encuentre",
     // the first birthday, which has no plural
     "Cumple 1 d\241a!", "Cumpli\242 1 d\241a",
+    // the river rescue
+    "RESCATE", "Gira para tirar de la cuerda", "Afloja!", "%s a salvo!", "%s lleg\242 a la otra orilla",
+    "Se rompi\242 la cuerda!", "Te regala una fruta!",
+    // the league, the hall of fame and heirs
+    "LIGA", "ROCA", "AGUA", "EL\220CTRICO", "PLANTA", "VENENO", "PSIQUICO", "FUEGO", "TIERRA", "NOVATO", "APRENDIZ",
+    "ENTRENADOR", "EXPERTO", "MAESTRO", "CAMPEON", "Rango: %s", "L\241der %s", "Desde Nv.%u", "RETAR",
+    "%s saca a %s!", "Insignia %s!", "Todas las insignias!", "Insignia %s", "SALON DE LA FAMA", "despedida",
+    "se escap\242", "liberado", "%ud  %s", "GEN %u", "Hered\242 de %s",
   },
   // ---------------- EN ----------------
   {
@@ -135,6 +143,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BRING BACK", "Call %s home?", "Back now, with less", "of what it finds",
     // the first birthday, which has no plural
     "1 day old!", "Turned 1 day",
+    // the river rescue
+    "RESCUE", "Turn to pull the rope", "Ease off!", "%s is safe!", "%s made the far bank",
+    "The rope snapped!", "A fruit, as thanks!",
+    // the league, the hall of fame and heirs
+    "LEAGUE", "ROCK", "WATER", "ELECTRIC", "GRASS", "POISON", "PSYCHIC", "FIRE", "GROUND", "ROOKIE", "APPRENTICE",
+    "TRAINER", "EXPERT", "MASTER", "CHAMPION", "Rank: %s", "%s leader", "From Lv.%u", "CHALLENGE", "%s sends out %s!",
+    "%s badge!", "Every badge won!", "%s badge", "HALL OF FAME", "said goodbye", "ran away", "released", "%ud  %s",
+    "GEN %u", "Heir of %s",
   },
   // ---------------- FR ----------------
   {
@@ -200,6 +216,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "FAIRE REVENIR", "Rappeler %s?", "Il revient, avec moins", "de ce qu\'il trouve",
     // the first birthday, which has no plural
     "1 jour!", "A eu 1 jour",
+    // the river rescue
+    "SAUVETAGE", "Tourne pour tirer la corde", "Rel\203che!", "%s est sauv\202!", "%s a gagn\202 l\'autre rive",
+    "La corde a cass\202!", "Un fruit pour te remercier!",
+    // the league, the hall of fame and heirs
+    "LIGUE", "ROCHE", "EAU", "\220LECTRIK", "PLANTE", "POISON", "PSY", "FEU", "SOL", "D\220BUTANT", "APPRENTI",
+    "DRESSEUR", "EXPERT", "MAITRE", "CHAMPION", "Rang: %s", "Chef %s", "D\212s niv.%u", "D\220FIER", "%s envoie %s!",
+    "Badge %s!", "Tous les badges!", "Badge %s", "PANTH\220ON", "adieux", "s\'est enfui", "rel\203ch\202", "%uj  %s",
+    "G\220N %u", "H\202rite de %s",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -269,6 +293,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "ZUR\201CKHOLEN", "%s zur\201ckrufen?", "Kommt jetzt, mit weniger", "von dem, was es findet",
     // the first birthday, which has no plural
     "1 Tag alt!", "Wurde 1 Tag alt",
+    // the river rescue
+    "RETTUNG", "Dreh, um am Seil zu ziehen", "Locker lassen!", "%s ist gerettet!", "%s schwamm ans andere Ufer",
+    "Das Seil ist gerissen!", "Eine Frucht als Dank!",
+    // the league, the hall of fame and heirs
+    "LIGA", "GESTEIN", "WASSER", "ELEKTRO", "PFLANZE", "GIFT", "PSYCHO", "FEUER", "BODEN", "NEULING", "LEHRLING",
+    "TRAINER", "EXPERTE", "MEISTER", "CHAMPION", "Rang: %s", "Leiter %s", "Ab Lv.%u", "FORDERN", "%s schickt %s!",
+    "%s-Orden!", "Alle Orden!", "%s-Orden", "RUHMESHALLE", "Abschied", "weggelaufen", "freigelassen", "%uT  %s",
+    "GEN %u", "Erbt von %s",
   },
   // ---------------- IT ----------------
   {
@@ -334,6 +366,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "FAI TORNARE", "Richiamare %s?", "Torna ora, con meno", "di quel che trova",
     // the first birthday, which has no plural
     "1 giorno!", "Ha compiuto 1 giorno",
+    // the river rescue
+    "SALVATAGGIO", "Gira per tirare la corda", "Molla un po\'!", "%s \212 salvo!", "%s ha raggiunto l\'altra riva",
+    "La corda si \212 rotta!", "Un frutto per ringraziarti!",
+    // the league, the hall of fame and heirs
+    "LEGA", "ROCCIA", "ACQUA", "ELETTRO", "ERBA", "VELENO", "PSICO", "FUOCO", "TERRA", "NOVELLINO", "APPRENDISTA",
+    "ALLENATORE", "ESPERTO", "MAESTRO", "CAMPIONE", "Grado: %s", "Capo %s", "Dal Lv.%u", "SFIDA", "%s manda %s!",
+    "Medaglia %s!", "Tutte le medaglie!", "Medaglia %s", "ALBO D\'ORO", "addio", "scappato", "liberato", "%ug  %s",
+    "GEN %u", "Eredita da %s",
   },
   // ---------------- PT ----------------
   {
@@ -398,6 +438,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "FAZER VOLTAR", "Chamar %s?", "Volta j\240, com menos", "do que encontrar",
     // the first birthday, which has no plural
     "1 dia!", "Fez 1 dia",
+    // the river rescue
+    "RESGATE", "Gira para puxar a corda", "Afrouxa!", "%s est\240 salvo!", "%s chegou \205 outra margem",
+    "A corda partiu!", "Uma fruta de presente!",
+    // the league, the hall of fame and heirs
+    "LIGA", "PEDRA", "AGUA", "EL\220TRICO", "PLANTA", "VENENO", "PSIQUICO", "FOGO", "TERRA", "NOVATO", "APRENDIZ",
+    "TREINADOR", "PERITO", "MESTRE", "CAMPEAO", "Posto: %s", "L\241der %s", "Do Nv.%u", "DESAFIAR", "%s envia %s!",
+    "Ins\241gnia %s!", "Todas as ins\241gnias!", "Ins\241gnia %s", "HALL DA FAMA", "despedida", "fugiu", "libertado",
+    "%ud  %s", "GER %u", "Herdou de %s",
   },
   // ---------------- JA ----------------
   {
@@ -480,6 +528,13 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "よびもどす", "%sを よびもどす？", "すぐ もどるけど", "みつけるものが へる",
     // the first birthday, which has no plural
     "1にちめ！", "1にちめの たんじょうび",
+    // the river rescue
+    "きゅうじょ", "まわして ロープを ひけ！", "ゆるめて！", "%sを たすけた！", "%sは むこうぎしへ",
+    "ロープが きれた！", "おれいに くだもの！",
+    // the league, the hall of fame and heirs
+    "リーグ", "いわ", "みず", "でんき", "くさ", "どく", "エスパー", "ほのお", "じめん", "しんまい", "みならい", "トレーナー", "エキスパート", "マスター", "チャンピオン",
+    "ランク: %s", "%sの リーダー", "Lv.%uから", "ちょうせん", "%sは %sを くりだした！", "%sバッジ ゲット！", "バッジ コンプリート！", "%sバッジ", "でんどういり",
+    "おわかれ", "にげた", "にがした", "%uにち %s", "%uだいめ", "%sから うけついだ",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -542,6 +597,13 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "돌아오게 하기", "%s 부를까요?", "바로 돌아오지만", "찾는 것이 줄어요",
     // the first birthday, which has no plural
     "1일째!", "1일째 생일",
+    // the river rescue
+    "구조", "돌려서 줄을 당겨요", "늦춰요!", "%s 구했어요!", "%s 건너편으로 갔어요",
+    "줄이 끊어졌어요!", "고맙다고 과일을 줬어요!",
+    // the league, the hall of fame and heirs
+    "리그", "바위", "물", "전기", "풀", "독", "에스퍼", "불꽃", "땅", "신참", "견습생", "트레이너", "전문가", "마스터", "챔피언", "랭크: %s", "%s 리더",
+    "Lv.%u부터", "도전", "%s: %s 등장!", "%s 배지 획득!", "배지를 모두 모았어요!", "%s 배지", "명예의 전당", "작별", "도망침", "놓아줌", "%u일 %s",
+    "%u대", "%s에게 물려받음",
   },
   // ---------------- NL ----------------
   {
@@ -606,6 +668,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "TERUGROEPEN", "%s terugroepen?", "Nu terug, met minder", "van wat het vindt",
     // the first birthday, which has no plural
     "1 dag oud!", "Werd 1 dag",
+    // the river rescue
+    "REDDING", "Draai om aan het touw te trekken", "Laat vieren!", "%s is gered!", "%s haalde de overkant",
+    "Het touw knapte!", "Een vrucht als dank!",
+    // the league, the hall of fame and heirs
+    "LIGA", "STEEN", "WATER", "ELEKTRISCH", "GRAS", "GIF", "PSYCHISCH", "VUUR", "GROND", "NIEUWELING", "LEERLING",
+    "TRAINER", "EXPERT", "MEESTER", "KAMPIOEN", "Rang: %s", "Leider %s", "Vanaf Lv.%u", "UITDAGEN", "%s stuurt %s!",
+    "%s-badge!", "Alle badges!", "%s-badge", "EREGALERIJ", "afscheid", "weggelopen", "vrijgelaten", "%ud  %s",
+    "GEN %u", "Erft van %s",
   },
 };
 

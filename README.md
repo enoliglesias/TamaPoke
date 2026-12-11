@@ -27,8 +27,11 @@ train it and complete them all (shinies included).
   microSD on slot 0 and serial through the CH343 bridge.
 - **[Knob and vibration](PORTING.md#knob-and-vibration-motor):** the knob moves through menus, the Pokédex,
   the clock and the games; the motor clicks, beats and buzzes with what happens.
-- **[Four minigames](PORTING.md#minigames)** on the play button instead of the ball game: a race, Diglett,
-  catching fruit and a balloon you lift by blowing at the board.
+- **[Five minigames](PORTING.md#minigames)** on the play button instead of the ball game: a race, Diglett,
+  catching fruit, a balloon you lift by blowing at the board and a river rescue reeled in with the knob.
+- **[The league](PORTING.md#the-league):** eight type leaders to beat in order for badges and a trainer rank;
+  a pet that says farewell leaves an [heir](PORTING.md#heirs-and-hall-of-fame) to the next egg, and the card
+  keeps a hall of fame.
 - **[Evolution stones](PORTING.md#evolution-stones)** won in the minigames, for the Pokémon that evolve with
   one, and **[expeditions](PORTING.md#expeditions)** of 1 to 8 hours that bring back stones and new species.
 - **[Microphone](PORTING.md#microphone):** the pet reacts to a double clap, dances to music and blows out the candles
@@ -77,7 +80,7 @@ On the P4 knob board, display, touch, PMU, RTC and microSD are tested on
 hardware, and the knob and the vibration motor are used (see its section);
 Wi-Fi/Bluetooth time sync is not supported yet.
 
-Pending: a trainer rank as the endgame, and a soak test. See **Roadmap**.
+Pending: a soak test. See **Roadmap**.
 
 ## Game manual (the actual numbers)
 
@@ -326,10 +329,11 @@ locked, when the DSI stream is stopped.
 - Ball minigame: turning moves your Pokémon, and the ball bounces off its head;
   tapping the ball still works.
 - Battle: turning highlights attack, guard or run; a tap off the buttons picks it.
-- Play button: a menu of four minigames and the expedition instead of the
+- Play button: a menu of five minigames and the expedition instead of the
   ball game. Turning highlights one. Race: turning shifts the speed up or down
   a gear, a tap jumps. Fruit: turning moves your Pokémon. Diglett: touch only.
-  Balloon: blow at the board. Expedition: turning picks the place.
+  Balloon: blow at the board. Rescue: turning reels the rope in or lets it out.
+  Expedition: turning picks the place.
 - Shield game: turning swings the shield, 15° a detent.
 
 **Also only on this board:** the minigames, stones, expeditions, microphone,
@@ -605,16 +609,15 @@ runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio tes
 `TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
 `LS` / `PUT` (SD files) · `BAUD <rate>` (faster serial for uploads on USB-UART boards, until reboot) ·
 `SHOT` (the screen as raw RGB565; `tools/shot.py --port <port> out.png` saves a PNG) · `TAP <x> <y>` /
-`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them) · `SKYDATE <month> <day>` / `SKYDATE` (P4: show another date's scene: season, moon, special days) · `SKYBIOME <0-5>` / `SKYBIOME` (P4: draw another biome's landscape) · `DESK 1` / `DESK 0` (P4: show the desk clock now, back to normal) · `WILD [dex]` / `WILD -1` / `BATTLE` / `SPAR` (P4: a wild Pokémon comes by, goes away, battle it; a sparring match) · `SHIELD` / `SHIELD?` (P4: start the shield game, its state) · `MINI 0|1|2` / `MINI -1` / `MINI?` (P4: try the race, Diglett or fruit without rewards or records, leave, its state) · `BACKUP` / `RESTORE [0|1]` (P4: copy the save to the SD card, put back the newest or the one before) · `DIARY` (the diary's lines) · `PMU?` (the battery, the charger's state and settings) · `BATLOG` / `BATLOG CLEAR` (P4: print or delete the battery log the board keeps on the SD card, a line a minute).
+`SWIPE L|R|U|D` / `KNOB <n>` (input without hands) · `VIB <0-3>` / `BUZZ <n>` (vibration level / play effect n) · `FX <n>` (P4: play a particle effect over the scene) · `SKY <h>[:<mm>] [<weather 0-4>] [<moon 0-1>]` / `SKY` / `SKY?` (P4: fix the scene's time, weather and moon phase, go back to the clock, show them) · `SKYDATE <month> <day>` / `SKYDATE` (P4: show another date's scene: season, moon, special days) · `SKYBIOME <0-5>` / `SKYBIOME` (P4: draw another biome's landscape) · `DESK 1` / `DESK 0` (P4: show the desk clock now, back to normal) · `WILD [dex]` / `WILD -1` / `BATTLE` / `SPAR` (P4: a wild Pokémon comes by, goes away, battle it; a sparring match) · `SHIELD` / `SHIELD?` (P4: start the shield game, its state) · `MINI 0-4` / `MINI -1` / `MINI?` (P4: try the race, Diglett, fruit, balloon or rescue without rewards or records, leave, its state) · `LEAGUE?` (P4: badges, next leader, rank, generation, hall of fame and heir) · `BACKUP` / `RESTORE [0|1]` (P4: copy the save to the SD card, put back the newest or the one before) · `DIARY` (the diary's lines) · `PMU?` (the battery, the charger's state and settings) · `BATLOG` / `BATLOG CLEAR` (P4: print or delete the battery log the board keeps on the SD card, a line a minute).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 
 ## Roadmap
 
-- **Trainer rank** as the endgame, on top of the P4 Knob's battles.
 - **Soak test** 24–48 h (instrumentation ready: `HEALTH` command/heartbeat).
 
-*(Done: 3D-printed case [published on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi); repo public with the browser installer + one-click sprite bundle.)*
+*(Done: trainer rank (the P4 Knob's league); 3D-printed case [published on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi); repo public with the browser installer + one-click sprite bundle.)*
 
 ## Community forks
 

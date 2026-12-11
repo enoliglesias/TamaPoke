@@ -88,6 +88,23 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   voltage, the PMU's own gauge, the percentage shown and the screen's state, to
   see how it really discharges away from the computer. `BATLOG` prints it over
   serial, and `PMU?` shows the charger's state and settings.
+- **River rescue (P4 Knob).** A fifth game on the play button: a wild Pokémon
+  is caught in a river's current, and your Pokémon reels it in to the bank with
+  the knob on a rope. Reeling against a surge strains the rope; ease off when the
+  gauge turns red, or it snaps. It trains STRENGTH, keeps the quickest rescue as
+  its record, can give a stone, and the one it saves counts as seen and leaves
+  some food behind.
+- **The league (P4 Knob).** Eight leaders, one per type, on a new page of the
+  card. Each lets a pet in from its own level (10, 18 … 66) and fields one
+  trained Pokémon a little above it; they are beaten in order for their badges.
+  The badges give the trainer rank shown on the card, a win brings joy and
+  bond, and the diary keeps each badge. A loss costs nothing.
+- **Heirs.** A Pokémon that says farewell at the end of its life leaves an
+  heir: the next egg starts with a quarter of its training, its best gene (if
+  higher) and, half the time, its nature. The card counts the generations and
+  the diary names the parent. A pet that runs away or is released leaves none.
+- **Hall of fame.** The card remembers the last 8 Pokémon that left: name,
+  level, days, how they left, medals and generation, newest first.
 
 ### Changed
 

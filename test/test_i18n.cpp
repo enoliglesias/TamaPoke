@@ -95,6 +95,17 @@ static const ExpectedFmt EXPECTED[] = {
   { S_D_TRIP,          "%s" },
   { S_D_BDAY,          "%u" },
   { S_RECALL_ASK_FMT,  "%s" },
+  { S_RESCUE_WON_FMT,  "%s" },
+  { S_RESCUE_LOST_FMT, "%s" },
+  { S_RANK_FMT,        "%s" },
+  { S_LEADER_FMT,      "%s" },
+  { S_LEADER_FROM_FMT, "%u" },
+  { S_LEADER_SENDS_FMT, "%s,%s" },
+  { S_BADGE_WON_FMT,   "%s" },
+  { S_D_BADGE,         "%s" },
+  { S_FAME_LINE_FMT,   "%u,%s" },
+  { S_GEN_FMT,         "%u" },
+  { S_D_HEIR,          "%s" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

@@ -282,3 +282,135 @@ TEST(Balloon, ThingsComeWithinReachAndTouchTheBalloonOrThePet) {
   CHECK(!balloon::touches(200, 200, 260, 200));  // beside it
   CHECK(!balloon::touches(200, 200, 200, 120));  // over it
 }
+
+// ---------------------------------------------------------------- rescue
+// A round with surges on the board's schedule, in steps of 50 ms. Each step the
+// player reels `calm` or `inSurge` detents a second (negative lets rope out),
+// and lets one detent out whenever the tension passes `easeAt`. Returns the
+// tenths of a second it took to end, the rope as it ended in `r`.
+static uint32_t playRescue(rescue::Rope &r, float calm, float inSurge, float easeAt, uint32_t seed) {
+  uint32_t rnd = seed, t = 0;
+  auto next = [&rnd]() { return rnd = rnd * 1664525u + 1013904223u; };
+  uint32_t at = rescue::kCalmMs + rescue::surgeGapMs(next()), end = at + rescue::surgeLenMs(next());
+  float owed = 0;
+  for (; t < 120000 && !rescue::safe(r) && !rescue::gone(r); t += 50) {
+    if (t >= end) {
+      at = t + rescue::surgeGapMs(next());
+      end = at + rescue::surgeLenMs(next());
+    }
+    const bool surge = t >= at;
+    owed += (surge ? inSurge : calm) * 0.05f;
+    const int whole = (int)owed;
+    owed -= whole;
+    rescue::reel(r, whole, surge);
+    if (r.tension > easeAt) rescue::reel(r, -1, surge);
+    rescue::step(r, 50, surge);
+  }
+  return t / 100;
+}
+
+TEST(Rescue, ReelingBringsItInAndTheCurrentTakesItOut) {
+  rescue::Rope r;
+  CHECK_EQ(r.dist, rescue::kStart);
+  rescue::reel(r, 5, false);
+  CHECK_RANGE(r.dist, rescue::kStart - 5 * rescue::kReel - 0.001f, rescue::kStart - 5 * rescue::kReel + 0.001f);
+  const float d = r.dist;
+  rescue::step(r, 1000, false);
+  CHECK_RANGE(r.dist, d + rescue::kDrift - 0.001f, d + rescue::kDrift + 0.001f);
+  rescue::Rope s;
+  rescue::step(s, 1000, true);
+  CHECK(s.dist - rescue::kStart > rescue::kDrift);  // a surge carries it further
+}
+
+TEST(Rescue, ReelingTightensTheRopeAndItEasesWhenLeftAlone) {
+  rescue::Rope r;
+  rescue::reel(r, 10, false);
+  CHECK(r.tension > 0.3f);
+  const float t = r.tension;
+  rescue::step(r, 500, false);
+  CHECK(r.tension < t);
+  rescue::step(r, 5000, false);
+  CHECK_EQ(r.tension, 0.0f);
+  CHECK(!r.snapped);
+}
+
+TEST(Rescue, LettingRopeOutLoosensItButGivesGround) {
+  rescue::Rope r;
+  rescue::reel(r, 10, false);
+  const float t = r.tension, d = r.dist;
+  rescue::reel(r, -2, false);
+  CHECK(r.tension < t);
+  CHECK(r.dist > d);
+  rescue::reel(r, -50, false);
+  CHECK_EQ(r.tension, 0.0f);
+  CHECK(r.dist <= rescue::kFar);
+}
+
+TEST(Rescue, ASurgeStrainsTheRopeOnItsOwnAndReelingInOneSnapsIt) {
+  rescue::Rope r;
+  rescue::step(r, 1000, true);
+  CHECK(r.tension > 0.0f);  // nobody reels, and still it pulls
+  rescue::Rope s, c;
+  rescue::reel(s, 4, true);
+  rescue::reel(c, 4, false);
+  CHECK(s.tension > c.tension);  // reeling against the surge costs more
+  rescue::reel(s, 20, true);
+  CHECK(s.snapped);
+  CHECK(rescue::gone(s));
+  CHECK(!rescue::safe(s));
+  const float d = s.dist;
+  rescue::reel(s, 10, false);  // a snapped rope reels nothing
+  rescue::step(s, 1000, false);
+  CHECK_EQ(s.dist, d);
+}
+
+TEST(Rescue, SurgesComeEveryFewSecondsAndLastAboutOne) {
+  for (uint32_t k = 0; k < 500; k++) {
+    const uint32_t rnd = k * 2654435761u;
+    CHECK_RANGE(rescue::surgeGapMs(rnd), 2500u, 5000u);
+    CHECK_RANGE(rescue::surgeLenMs(rnd), 900u, 1500u);
+  }
+}
+
+TEST(Rescue, APatientPlayerBringsItHome) {
+  for (uint32_t seed = 1; seed <= 20; seed++) {
+    rescue::Rope r;
+    const uint32_t tenths = playRescue(r, 8, 0, 0.7f, seed);
+    CHECK(rescue::safe(r));
+    CHECK(tenths <= 450);
+  }
+}
+
+TEST(Rescue, AQuickHandThatEasesOffInTheSurgesIsFaster) {
+  uint32_t slow = 0, quick = 0;
+  for (uint32_t seed = 1; seed <= 20; seed++) {
+    rescue::Rope a, b;
+    slow += playRescue(a, 8, 0, 0.7f, seed);
+    quick += playRescue(b, 12, -2, 0.7f, seed);
+    CHECK(rescue::safe(b));
+  }
+  CHECK(quick * 10 < slow * 7);
+}
+
+TEST(Rescue, ReelingFlatOutSnapsTheRope) {
+  for (uint32_t seed = 1; seed <= 20; seed++) {
+    rescue::Rope r;
+    playRescue(r, 16, 16, 2.0f, seed);
+    CHECK(r.snapped);
+  }
+}
+
+TEST(Rescue, LeftAloneItReachesTheFarBank) {
+  rescue::Rope r;
+  const uint32_t tenths = playRescue(r, 0, 0, 2.0f, 7);
+  CHECK(rescue::gone(r));
+  CHECK(!r.snapped);
+  CHECK_EQ(r.dist, rescue::kFar);
+  CHECK(tenths <= 400);
+}
+
+TEST(Rescue, ARescueWorksThePetHarderThanAMiss) {
+  CHECK(rescue::effort(true, 0) > rescue::effort(false, 1.0f));
+  CHECK(rescue::effort(false, 2.0f) > rescue::effort(false, rescue::kStart));
+  CHECK_EQ(rescue::effort(false, rescue::kFar), rescue::effort(false, rescue::kStart));
+}

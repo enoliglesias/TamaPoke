@@ -49,7 +49,7 @@ enum Nature : uint8_t { NAT_CALM, NAT_SLEEPY, NAT_GLUTTON, NAT_PLAYFUL, NAT_VAIN
 // What a diary line records; `arg` says which (species, medal, score...).
 enum DiaryKind : uint8_t {
   DK_NONE, DK_HATCH, DK_EVOLVE, DK_MEDAL, DK_GAME_HI, DK_SACK_HI, DK_SHIELD_HI,
-  DK_STREAK, DK_BERRY, DK_WIN, DK_WEATHER, DK_TRIP, DK_BIRTHDAY, DK_COUNT
+  DK_STREAK, DK_BERRY, DK_WIN, DK_WEATHER, DK_TRIP, DK_BIRTHDAY, DK_HEIR, DK_BADGE, DK_COUNT
 };
 struct DiaryEntry {
   uint32_t when;  // UTC epoch, 0 with no clock
@@ -59,9 +59,35 @@ struct DiaryEntry {
 };
 #define DIARY_LEN 12
 
+// What a pet that said goodbye leaves to the next egg: a quarter of its
+// training, its best gene (geneStat 0 ATK, 1 DEF, 2 SPE), a chance of its
+// nature, and its line (its generation, the next one's less one).
+struct Heir {
+  uint8_t trAtk, trDef, trSpe;
+  uint8_t geneStat, geneVal;
+  uint8_t nature;
+  int16_t dex;      // the parent, for the diary
+  uint16_t gen;
+  uint8_t set;      // 0: nothing to pass on
+  uint8_t pad;
+};
+
+// A pet gone, in the hall of fame: how far it got and how it ended.
+struct FameEntry {
+  uint32_t when;    // UTC epoch of its end, 0 with no clock
+  int16_t dex;
+  uint16_t level, days, gen;
+  uint8_t end;      // CER_FAREWELL, CER_RUNAWAY or CER_RELEASE
+  uint8_t shiny;
+  uint8_t medals;   // how many it earned
+  uint8_t pad;
+  char nick[12];
+};
+#define FAME_LEN 8
+
 // How the weather sits with the pet, set by the scene every minute.
 // The P4 Knob's minigames (minigames.h), for Pet::miniResult.
-enum MiniGame : uint8_t { MG_RACE, MG_MOLE, MG_CATCH, MG_BALLOON, MG_COUNT };
+enum MiniGame : uint8_t { MG_RACE, MG_MOLE, MG_CATCH, MG_BALLOON, MG_RESCUE, MG_COUNT };
 // The stat a battle won trains most (in the order of battle::Style).
 enum TrainFocus : uint8_t { TF_ATK, TF_DEF, TF_SPE, TF_NONE };
 enum WeatherFeel : int8_t { WF_DISLIKES = -1, WF_NONE = 0, WF_LIKES = 1 };
@@ -131,6 +157,7 @@ public:
   // records of the P4 Knob's minigames (the player's): the race's best winning
   // time in tenths of a second (0: never won), and the best scores
   uint16_t raceBest = 0, moleHi = 0, catchHi = 0, balloonHi = 0;
+  uint16_t rescueBest = 0;  // the quickest rescue, in tenths of a second
   uint8_t stones[ST_COUNT] = {};  // the player's bag of evolution stones
   uint8_t stoneGames = 0;         // bit per MiniGame that has given a stone today...
   uint32_t stoneDay = 0;          // ...this day (clockLocalDay)
@@ -146,7 +173,11 @@ public:
   uint16_t wins = 0;       // wild encounters won (this pet's)
   uint8_t weatherSeen = 0; // bit per skymath::Weather this pet has lived through
   uint8_t dexSeen[19] = { 0 };  // met in the wild (the player's): 151 bits
+  uint16_t generation = 1;  // of its line: 1, or one more than the pet it inherited from
+  uint8_t badges = 0;       // the league's leaders beaten (the player's): a bit each, in order
   DiaryEntry diary[DIARY_LEN] = {};  // oldest first; unused ones have kind DK_NONE
+  FameEntry fame[FAME_LEN] = {};     // oldest first; unused ones have dex 0
+  Heir heir = {};                    // what the egg on its way inherits
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -160,10 +191,11 @@ public:
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   // The end of a round of one of the P4 Knob's minigames (MG_RACE, MG_MOLE,
-  // MG_CATCH, MG_BALLOON): the rewards of the ball game for `effort` (0-255),
-  // `food` points of fullness, and the game's record from `score` (for the race,
-  // the winning time in tenths of a second; 0 when it lost). The balloon trains
-  // the defence, the others the speed. Returns true on a new record.
+  // MG_CATCH, MG_BALLOON, MG_RESCUE): the rewards of the ball game for `effort`
+  // (0-255), `food` points of fullness, and the game's record from `score` (for
+  // the race and the rescue, the winning time in tenths of a second; 0 when it
+  // lost). The balloon trains the defence, the rescue the strength, the others
+  // the speed. Returns true on a new record.
   bool miniResult(uint8_t game, uint16_t score, uint8_t effort, uint8_t food);
   // A round good enough (`worthy`) earns a random stone, once a day per game.
   // Returns the Stone put in the bag, or -1 for none.
@@ -219,6 +251,13 @@ public:
   // Diary lines in order, oldest first; `n` from 0. Null past the last one.
   const DiaryEntry *diaryAt(uint8_t n) const;
   uint8_t diaryCount() const;
+  // The hall of fame: the last FAME_LEN pets gone, oldest first; `n` from 0.
+  // Null past the last one.
+  const FameEntry *fameAt(uint8_t n) const;
+  uint8_t fameCount() const;
+  // The league's leader `leader` (0-7) beaten: its badge, a diary line and
+  // bond. False if it is not the next one in order, or for an egg etc.
+  bool leagueWin(uint8_t leader);
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;
@@ -352,6 +391,7 @@ private:
 
   uint32_t today() const { return clockLocalDay(lastSeenEpoch); }
   void diaryAdd(uint8_t kind, uint16_t arg);
+  void fameAdd(uint8_t end);  // the pet that ends now, into the hall of fame
   void playReward(uint8_t score, uint8_t *train = nullptr);  // a round of play; trains speed unless told
   void becomes(int16_t next);  // the evolution itself, by level or by stone
   void endTrip(uint16_t share = 1000);  // home from the expedition, with `share` per mille of its loot

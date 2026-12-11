@@ -1419,14 +1419,30 @@ TEST(minigames, the_race_record_is_the_quickest_win) {
   CHECK(!p.miniResult(MG_COUNT, 50, 18, 0));
 }
 
+TEST(minigames, a_rescue_trains_strength_and_keeps_the_quickest) {
+  Pet p;
+  makePet(p, 25);
+  const uint8_t spe = p.trSpe;
+  CHECK(!p.miniResult(MG_RESCUE, 0, 8, 0));  // it got away: no record
+  CHECK_EQ(p.rescueBest, (uint16_t)0);
+  CHECK(p.trAtk > 0);
+  CHECK_EQ(p.trSpe, spe);
+  CHECK(p.miniResult(MG_RESCUE, 240, 18, 10));
+  CHECK(!p.miniResult(MG_RESCUE, 300, 18, 10));
+  CHECK(p.miniResult(MG_RESCUE, 190, 18, 10));
+  CHECK_EQ(p.rescueBest, (uint16_t)190);
+}
+
 TEST(minigames, records_survive_a_restart) {
   Pet p;
   makePet(p, 25);
   p.miniResult(MG_RACE, 90, 18, 0);
   p.miniResult(MG_MOLE, 41, 18, 0);
   p.miniResult(MG_CATCH, 17, 8, 0);
+  p.miniResult(MG_RESCUE, 215, 18, 10);
   Pet q;
   q.begin();
+  CHECK_EQ(q.rescueBest, (uint16_t)215);
   CHECK_EQ(q.raceBest, (uint16_t)90);
   CHECK_EQ(q.moleHi, (uint16_t)41);
   CHECK_EQ(q.catchHi, (uint16_t)17);
@@ -1772,4 +1788,177 @@ TEST(minigames, the_balloon_trains_defence) {
   CHECK_EQ(p.trSpe, (uint8_t)0);
   CHECK_EQ(p.balloonHi, (uint16_t)12);
   CHECK(!p.miniResult(MG_BALLOON, 11, 40, 0));
+}
+
+// ---------------------------------------------------------------- heirs
+// Ends the pet's life with `end` and hatches the egg it leaves.
+static void endAndHatch(Pet &p, void (Pet::*end)()) {
+  (p.*end)();
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  p.eggTap();
+  p.eggTap();
+  p.eggTap();
+}
+
+TEST(heir, a_farewell_passes_on_a_quarter_of_the_training_and_the_best_gene) {
+  Pet p;
+  makePet(p, 6);
+  p.ageMinutes = FAREWELL_AGE_MIN;
+  p.trAtk = 80;
+  p.trDef = 40;
+  p.trSpe = 9;
+  p.geneAtk = 95;
+  p.geneDef = 110;
+  p.geneSpe = 100;
+  const int16_t parent = p.speciesId;
+  CHECK_EQ(p.generation, (uint16_t)1);
+  endAndHatch(p, &Pet::startFarewell);
+  CHECK(!p.isEgg());
+  CHECK_EQ(p.trAtk, (uint8_t)20);
+  CHECK_EQ(p.trDef, (uint8_t)10);
+  CHECK_EQ(p.trSpe, (uint8_t)2);
+  CHECK_EQ(p.geneDef, (uint8_t)110);  // never below the parent's best
+  CHECK_EQ(p.generation, (uint16_t)2);
+  const DiaryEntry *e = p.diaryAt(p.diaryCount() - 1);
+  CHECK_EQ(e->kind, (uint8_t)DK_HEIR);
+  CHECK_EQ(e->arg, (uint16_t)parent);
+}
+
+TEST(heir, the_line_goes_on_generation_after_generation) {
+  Pet p;
+  makePet(p, 6);
+  for (int g = 2; g <= 4; g++) {
+    p.ageMinutes = FAREWELL_AGE_MIN;
+    endAndHatch(p, &Pet::startFarewell);
+    CHECK_EQ(p.generation, (uint16_t)g);
+  }
+}
+
+TEST(heir, the_nature_passes_on_about_half_the_time) {
+  Pet p;
+  makePet(p, 6);
+  int same = 0;
+  for (int i = 0; i < 60; i++) {
+    p.nature = NAT_VAIN;
+    p.ageMinutes = FAREWELL_AGE_MIN;
+    endAndHatch(p, &Pet::startFarewell);
+    same += p.nature == NAT_VAIN;
+  }
+  CHECK_RANGE(same, 24, 48);  // a half, plus a fifth of the other half by chance
+}
+
+TEST(heir, a_runaway_or_a_release_breaks_the_line) {
+  Pet p;
+  makePet(p, 6);
+  p.ageMinutes = FAREWELL_AGE_MIN;
+  endAndHatch(p, &Pet::startFarewell);
+  CHECK_EQ(p.generation, (uint16_t)2);
+  p.trAtk = 80;
+  endAndHatch(p, &Pet::startRunaway);
+  CHECK_EQ(p.generation, (uint16_t)1);
+  CHECK_EQ(p.trAtk, (uint8_t)0);
+  p.ageMinutes = FAREWELL_AGE_MIN;
+  endAndHatch(p, &Pet::startFarewell);
+  p.trAtk = 80;
+  endAndHatch(p, &Pet::release);
+  CHECK_EQ(p.generation, (uint16_t)1);
+  CHECK_EQ(p.trAtk, (uint8_t)0);
+}
+
+TEST(heir, the_egg_keeps_its_inheritance_over_a_restart) {
+  Pet p;
+  makePet(p, 6);
+  p.ageMinutes = FAREWELL_AGE_MIN;
+  p.trSpe = 60;
+  p.startFarewell();
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  CHECK(p.isEgg());
+  Pet q;
+  q.begin();
+  q.eggTap();
+  q.eggTap();
+  q.eggTap();
+  CHECK_EQ(q.trSpe, (uint8_t)15);
+  CHECK_EQ(q.generation, (uint16_t)2);
+}
+
+// ---------------------------------------------------------------- hall of fame
+TEST(fame, every_end_goes_into_the_hall) {
+  Pet p;
+  makePet(p, 6);
+  CHECK_EQ(p.fameCount(), (uint8_t)0);
+  p.ageMinutes = FAREWELL_AGE_MIN + 1440;
+  strcpy(p.nick, "Chispa");
+  p.medals = 0x0B;
+  const int16_t first = p.speciesId;
+  const uint16_t lv = p.level();
+  endAndHatch(p, &Pet::startFarewell);
+  CHECK_EQ(p.fameCount(), (uint8_t)1);
+  const FameEntry *f = p.fameAt(0);
+  CHECK_EQ(f->dex, first);
+  CHECK_EQ(f->level, lv);
+  CHECK_EQ(f->days, (uint16_t)4);
+  CHECK_EQ(f->medals, (uint8_t)3);
+  CHECK_EQ(f->end, (uint8_t)CER_FAREWELL);
+  CHECK_EQ(f->gen, (uint16_t)1);
+  CHECK_STREQ(f->nick, "Chispa");
+  endAndHatch(p, &Pet::startRunaway);
+  endAndHatch(p, &Pet::release);
+  CHECK_EQ(p.fameCount(), (uint8_t)3);
+  CHECK_EQ(p.fameAt(1)->end, (uint8_t)CER_RUNAWAY);
+  CHECK_EQ(p.fameAt(1)->gen, (uint16_t)2);
+  CHECK_EQ(p.fameAt(2)->end, (uint8_t)CER_RELEASE);
+}
+
+TEST(fame, the_hall_keeps_the_last_ones) {
+  Pet p;
+  makePet(p, 6);
+  for (int i = 0; i < FAME_LEN + 2; i++) {
+    snprintf(p.nick, sizeof(p.nick), "P%d", i);
+    endAndHatch(p, &Pet::release);
+  }
+  CHECK_EQ(p.fameCount(), (uint8_t)FAME_LEN);
+  CHECK_STREQ(p.fameAt(0)->nick, "P2");
+  CHECK_STREQ(p.fameAt(FAME_LEN - 1)->nick, "P9");
+  CHECK(p.fameAt(FAME_LEN) == nullptr);
+}
+
+TEST(fame, the_hall_survives_a_restart) {
+  Pet p;
+  makePet(p, 6);
+  strcpy(p.nick, "Lumo");
+  endAndHatch(p, &Pet::release);
+  Pet q;
+  q.begin();
+  CHECK_EQ(q.fameCount(), (uint8_t)1);
+  CHECK_STREQ(q.fameAt(0)->nick, "Lumo");
+}
+
+// ---------------------------------------------------------------- the league
+TEST(league, a_leader_beaten_gives_its_badge_once_and_in_order) {
+  Pet p;
+  makePet(p, 25);
+  CHECK(!p.leagueWin(1));  // the first one first
+  CHECK(p.leagueWin(0));
+  CHECK_EQ(p.badges, (uint8_t)0x01);
+  const DiaryEntry *e = p.diaryAt(p.diaryCount() - 1);
+  CHECK_EQ(e->kind, (uint8_t)DK_BADGE);
+  CHECK_EQ(e->arg, (uint16_t)0);
+  CHECK(!p.leagueWin(0));
+  CHECK(p.leagueWin(1));
+  CHECK_EQ(p.badges, (uint8_t)0x03);
+  CHECK(!p.leagueWin(8));
+}
+
+TEST(league, the_badges_are_the_players_and_outlive_the_pet) {
+  Pet p;
+  makePet(p, 25);
+  p.leagueWin(0);
+  endAndHatch(p, &Pet::release);
+  CHECK_EQ(p.badges, (uint8_t)0x01);
+  Pet q;
+  q.begin();
+  CHECK_EQ(q.badges, (uint8_t)0x01);
 }

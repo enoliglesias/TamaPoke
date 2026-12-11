@@ -420,6 +420,21 @@ bool Pet::canRunawayNow() const {
 
 void Pet::startFarewell() {
   if (isEgg() || ceremony != CER_NONE) return;
+  fameAdd(CER_FAREWELL);
+  const uint8_t genes[3] = { geneAtk, geneDef, geneSpe };
+  uint8_t best = 0;
+  for (uint8_t i = 1; i < 3; i++)
+    if (genes[i] > genes[best]) best = i;
+  heir = {};
+  heir.trAtk = trAtk / 4;
+  heir.trDef = trDef / 4;
+  heir.trSpe = trSpe / 4;
+  heir.geneStat = best;
+  heir.geneVal = genes[best];
+  heir.nature = nature;
+  heir.dex = speciesId;
+  heir.gen = generation;
+  heir.set = 1;
   lastEnd = CER_FAREWELL;
   ceremony = CER_FAREWELL;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -430,6 +445,8 @@ void Pet::startFarewell() {
 
 void Pet::startRunaway() {
   if (isEgg() || ceremony != CER_NONE) return;
+  fameAdd(CER_RUNAWAY);
+  heir = {};  // a pet that ran off leaves nothing behind
   lastEnd = CER_RUNAWAY;
   ceremony = CER_RUNAWAY;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -439,6 +456,8 @@ void Pet::startRunaway() {
 
 void Pet::release() {
   if (isEgg() || ceremony != CER_NONE || away()) return;
+  fameAdd(CER_RELEASE);
+  heir = {};  // only a goodbye passes anything on
   lastEnd = CER_RELEASE;
   ceremony = CER_RELEASE;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -475,6 +494,17 @@ void Pet::hatch() {
   geneSpe = 90 + random(21);
   trAtk = trDef = trSpe = 0;
   nature = (uint8_t)random(NAT_COUNT);
+  const bool heirs = heir.set;
+  generation = 1;
+  if (heirs) {  // the pet that said goodbye passes some of itself on
+    trAtk = heir.trAtk;
+    trDef = heir.trDef;
+    trSpe = heir.trSpe;
+    uint8_t &g = heir.geneStat == 0 ? geneAtk : heir.geneStat == 1 ? geneDef : geneSpe;
+    if (heir.geneVal > g) g = heir.geneVal;
+    if (random(100) < 50) nature = heir.nature < NAT_COUNT ? heir.nature : nature;
+    generation = heir.gen < 65535 ? heir.gen + 1 : heir.gen;
+  }
   berryKnown = false;
   bond = 0;          // vinculo, medallas y nombre son del individuo
   bondToday = 0;
@@ -486,6 +516,8 @@ void Pet::hatch() {
   birthdays = 0;
   memset(diary, 0, sizeof(diary));
   diaryAdd(DK_HATCH, (uint16_t)speciesId);
+  if (heirs) diaryAdd(DK_HEIR, (uint16_t)heir.dex);
+  heir = {};
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
   sfxPlay(SFX_HATCH);
@@ -732,12 +764,13 @@ void Pet::playResult(uint16_t fullScore) {
 
 bool Pet::miniResult(uint8_t game, uint16_t score, uint8_t effort, uint8_t food) {
   if (ceremony != CER_NONE || isEgg() || away() || game >= MG_COUNT) return false;
-  playReward(effort, game == MG_BALLOON ? &trDef : &trSpe);
+  playReward(effort, game == MG_BALLOON ? &trDef : game == MG_RESCUE ? &trAtk : &trSpe);
   fullness = clamp100(fullness + food);
   bool best = false;
-  if (game == MG_RACE) {  // the quickest win: lower is better, and 0 is a loss
-    best = score && (!raceBest || score < raceBest);
-    if (best) raceBest = score;
+  if (game == MG_RACE || game == MG_RESCUE) {  // the quickest win: lower is better, and 0 is a loss
+    uint16_t &quickest = game == MG_RACE ? raceBest : rescueBest;
+    best = score && (!quickest || score < quickest);
+    if (best) quickest = score;
   } else {
     uint16_t &hi = game == MG_MOLE ? moleHi : game == MG_CATCH ? catchHi : balloonHi;
     best = score > hi;
@@ -860,6 +893,44 @@ void Pet::diaryAdd(uint8_t kind, uint16_t arg) {
   diary[n].arg = arg;
 }
 
+void Pet::fameAdd(uint8_t end) {
+  uint8_t n = fameCount();
+  if (n == FAME_LEN) {  // full: the oldest goes
+    memmove(fame, fame + 1, sizeof(FameEntry) * (FAME_LEN - 1));
+    n--;
+  }
+  FameEntry &f = fame[n];
+  f = {};
+  f.when = lastSeenEpoch;
+  f.dex = speciesId;
+  f.level = level();
+  f.days = ageDays();
+  f.gen = generation;
+  f.end = end;
+  f.shiny = shiny;
+  for (uint16_t m = medals; m; m &= m - 1) f.medals++;
+  strncpy(f.nick, nick, sizeof(f.nick) - 1);
+}
+
+uint8_t Pet::fameCount() const {
+  uint8_t n = 0;
+  while (n < FAME_LEN && fame[n].dex > 0) n++;
+  return n;
+}
+
+const FameEntry *Pet::fameAt(uint8_t n) const { return n < fameCount() ? &fame[n] : nullptr; }
+
+bool Pet::leagueWin(uint8_t leader) {
+  if (leader >= 8 || isEgg() || ceremony != CER_NONE || away()) return false;
+  if ((badges & (1 << leader)) || (leader && !(badges & (1 << (leader - 1))))) return false;
+  badges |= 1 << leader;
+  diaryAdd(DK_BADGE, leader);
+  joy = clamp100(joy + 20);
+  addBond(5);
+  save();
+  return true;
+}
+
 uint8_t Pet::diaryCount() const {
   uint8_t n = 0;
   while (n < DIARY_LEN && diary[n].kind != DK_NONE) n++;
@@ -962,6 +1033,7 @@ void Pet::save() {
   prefs.putString("nick", nick);
   prefs.putUShort("dhi", shieldHi);
   prefs.putUShort("rbest2", raceBest);
+  prefs.putUShort("rsbest", rescueBest);
   prefs.putUShort("mhi", moleHi);
   prefs.putUShort("chi", catchHi);
   prefs.putUShort("bhi", balloonHi);
@@ -981,6 +1053,10 @@ void Pet::save() {
   prefs.putUChar("wseen", weatherSeen);
   prefs.putBytes("dexseen", dexSeen, sizeof(dexSeen));
   prefs.putBytes("diary", diary, sizeof(diary));
+  prefs.putUShort("gen", generation);
+  prefs.putUChar("badges", badges);
+  prefs.putBytes("fame", fame, sizeof(fame));
+  prefs.putBytes("heir", &heir, sizeof(heir));
 }
 
 void Pet::load() {
@@ -1036,6 +1112,7 @@ void Pet::load() {
   shieldHi = prefs.getUShort("dhi", 0);
   // "rbest2": the times of the straight race, which the lap race's ("rbest") do not compare with
   raceBest = prefs.getUShort("rbest2", 0);
+  rescueBest = prefs.getUShort("rsbest", 0);
   moleHi = prefs.getUShort("mhi", 0);
   catchHi = prefs.getUShort("chi", 0);
   balloonHi = prefs.getUShort("bhi", 0);
@@ -1060,6 +1137,10 @@ void Pet::load() {
   weatherSeen = prefs.getUChar("wseen", 0);
   prefs.getBytes("dexseen", dexSeen, sizeof(dexSeen));
   prefs.getBytes("diary", diary, sizeof(diary));
+  generation = prefs.getUShort("gen", 1);
+  badges = prefs.getUChar("badges", 0);
+  prefs.getBytes("fame", fame, sizeof(fame));
+  prefs.getBytes("heir", &heir, sizeof(heir));
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
 }
@@ -1110,6 +1191,7 @@ template <class V> void Pet::saveFields(V &v) {
   v.str("nick", nick, sizeof(nick));
   v.num("dhi", shieldHi);
   v.num("rbest2", raceBest);
+  v.num("rsbest", rescueBest);
   v.num("mhi", moleHi);
   v.num("chi", catchHi);
   v.num("bhi", balloonHi);
@@ -1129,6 +1211,10 @@ template <class V> void Pet::saveFields(V &v) {
   v.num("wseen", weatherSeen);
   v.bytes("dexseen", dexSeen, sizeof(dexSeen));
   v.bytes("diary", diary, sizeof(diary));
+  v.num("gen", generation);
+  v.num("badges", badges);
+  v.bytes("fame", fame, sizeof(fame));
+  v.bytes("heir", &heir, sizeof(heir));
 }
 
 namespace {

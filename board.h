@@ -284,7 +284,7 @@
 // Wild encounters with short battles (battle.h) and the shield game (shield.h)
 #define HAS_ENCOUNTERS 1
 #define HAS_SHIELD_GAME 1
-// The play button opens a menu of four minigames and the expedition instead of the ball game (minigames.h)
+// The play button opens a menu of five minigames and the expedition instead of the ball game (minigames.h)
 #define HAS_GAME_MENU 1
 // The ES7210's microphones: the pet reacts to claps, music and a blow, and the balloon game (micdetect.h)
 #define HAS_MIC 1
