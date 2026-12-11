@@ -2,8 +2,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-// The P4 Knob's three minigames, picked from a menu on the play button. All of
-// them train SPEED (Pet::miniResult):
+// The P4 Knob's four minigames, picked from a menu on the play button. The
+// first three train SPEED, the balloon DEFENCE (Pet::miniResult):
 //
 //  - race: the pet runs a straight track against a rival. The knob sets its
 //    speed in gears and the speed holds; the top two heat it up, and too long
@@ -13,7 +13,12 @@
 //    leave the Voltorb alone. A golden one is worth three.
 //  - catcher: berries fall and the pet catches them, moved by the knob or a
 //    finger. Missing a berry or catching a rock costs one of three lives.
+//  - balloon: the pet hangs from a balloon that rises while the player blows
+//    on the microphones and sinks when they stop. Stars score; a bird costs one
+//    of three lives.
 //
+// A round good enough (kStoneScore, or a won race) earns an evolution stone
+// once a day per game (Pet::miniStone).
 // Pure rules, no Arduino, covered by test/test_minigames.cpp; the sketch draws
 // the games and passes the random numbers and the time in.
 
@@ -214,6 +219,8 @@ inline int points(uint8_t kind, uint8_t combo) {
 
 inline uint8_t effort(uint16_t score) { return score / 2 > 255 ? 255 : (uint8_t)(score / 2); }
 
+constexpr uint16_t kStoneScore = 25;
+
 }  // namespace mole
 
 namespace catcher {
@@ -261,4 +268,64 @@ inline uint8_t effort(uint16_t score) { return score / 2 > 255 ? 255 : (uint8_t)
 // Fullness from a round: a berry is food after all (a point per four, up to 15).
 inline uint8_t food(uint16_t berries) { return berries / 4 > 15 ? 15 : (uint8_t)(berries / 4); }
 
+constexpr uint16_t kStoneScore = 20;
+
 }  // namespace catcher
+
+namespace balloon {
+
+constexpr uint32_t kRoundMs = 45000;
+constexpr uint8_t kLives = 3;
+constexpr float kTop = 110.0f, kBottom = 300.0f;  // the balloon's centre on the screen
+constexpr float kFall = 160.0f;   // px/s^2 down with no blowing
+constexpr float kLift = 480.0f;   // px/s^2 up at a full blow
+constexpr float kMaxV = 170.0f;
+constexpr float kHangTop = 46.0f, kHangBottom = 190.0f;  // the balloon and the pet under it, from the centre
+constexpr float kHalfW = 46.0f;
+constexpr uint16_t kStoneScore = 10;
+enum Kind : uint8_t { STAR, BIRD };
+
+// One step of the balloon for `blow` (0 to 1): the fall, the lift, and the top
+// and bottom it cannot pass, where it stops.
+inline void step(float &y, float &v, float blow, uint32_t dtMs) {
+  const float dt = dtMs / 1000.0f;
+  v += (kFall - kLift * blow) * dt;
+  if (v > kMaxV) v = kMaxV;
+  if (v < -kMaxV) v = -kMaxV;
+  y += v * dt;
+  if (y < kTop) { y = kTop; v = 0; }
+  if (y > kBottom) { y = kBottom; v = 0; }
+}
+
+// Time to the next thing and its speed in px/s: from 1100 to 600 ms and from
+// 110 to 210 as the round goes on.
+inline uint32_t gapMs(uint32_t elapsed) {
+  const uint32_t e = elapsed > kRoundMs ? kRoundMs : elapsed;
+  return 1100 - 500 * e / kRoundMs;
+}
+inline float speed(uint32_t elapsed) {
+  const uint32_t e = elapsed > kRoundMs ? kRoundMs : elapsed;
+  return 110.0f + 100.0f * e / kRoundMs;
+}
+
+// What comes: a bird one time in four at first, two in five by the end.
+inline uint8_t kindOf(uint32_t rnd, uint32_t elapsed) {
+  const uint32_t e = elapsed > kRoundMs ? kRoundMs : elapsed;
+  return rnd % 100 < 25 + 15 * e / kRoundMs ? BIRD : STAR;
+}
+
+// The height it comes at: anywhere the balloon or the pet can reach.
+inline float rowY(uint32_t rnd) {
+  const float lo = kTop - kHangTop + 20.0f, hi = kBottom + kHangBottom - 20.0f;
+  return lo + (float)(rnd % 1000) / 999.0f * (hi - lo);
+}
+
+// Whether a thing at (tx, ty) touches the balloon or the pet hanging from it,
+// centred at (bx, by).
+inline bool touches(float bx, float by, float tx, float ty) {
+  return tx > bx - kHalfW && tx < bx + kHalfW && ty > by - kHangTop && ty < by + kHangBottom;
+}
+
+inline uint8_t effort(uint16_t score) { return score * 2 > 255 ? 255 : (uint8_t)(score * 2); }
+
+}  // namespace balloon

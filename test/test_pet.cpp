@@ -1453,3 +1453,284 @@ TEST(battle, the_shield_trains_defence) {
   CHECK_EQ(p.diaryAt(p.diaryCount() - 1)->kind, (uint8_t)DK_SHIELD_HI);
   CHECK_EQ(p.trainDefense(200), (uint8_t)18);  // capped per round, like the bag
 }
+
+// ---------------------------------------------------------------- stones
+TEST(stones, the_table_matches_the_dex) {
+  for (int16_t d = 1; d <= 151; d++)
+    for (uint8_t st = 0; st < ST_COUNT; st++) {
+      const int16_t to = stoneEvolution(d, st);
+      if (to && d != 133) CHECK_EQ(to, (int16_t)DEX_TBL[d].evolvesTo);
+    }
+  CHECK_EQ(stoneEvolution(4, ST_FIRE), (int16_t)0);  // Charmander levels up
+  CHECK_EQ(stoneEvolution(25, ST_COUNT), (int16_t)0);
+}
+
+TEST(stones, a_stone_evolves_from_level_16_when_well_cared_for) {
+  Pet p;
+  makePet(p, 25);  // Pikachu, thunder stone
+  p.ageMinutes = 14 * 60;  // level 15
+  CHECK(!p.canStoneEvolve(ST_THUNDER));  // no stone yet
+  p.stones[ST_THUNDER] = 1;
+  p.stones[ST_FIRE] = 1;
+  CHECK(!p.canStoneEvolve(ST_THUNDER));  // too young
+  p.ageMinutes = 15 * 60;  // level 16
+  CHECK(p.canStoneEvolve(ST_THUNDER));
+  CHECK(!p.canStoneEvolve(ST_FIRE));  // the wrong stone
+  CHECK_EQ(p.stoneToOffer(), (int8_t)ST_THUNDER);
+  p.careMistakes = 1;  // each slip-up holds it back a level, as by level
+  CHECK(!p.canStoneEvolve());
+  p.careMistakes = 0;
+  p.fullness = 39;
+  CHECK(!p.canStoneEvolve());
+  p.fullness = 80;
+  CHECK(p.wantStoneButton());
+  CHECK(!p.evolveWithStone(ST_FIRE));
+  CHECK(p.evolveWithStone(ST_THUNDER));
+  CHECK_EQ(p.speciesId, (int16_t)26);
+  CHECK_EQ(p.prevSpeciesId, (int16_t)25);
+  CHECK_EQ(p.stones[ST_THUNDER], (uint8_t)0);
+  CHECK_EQ(p.stones[ST_FIRE], (uint8_t)1);
+  CHECK(p.isRegistered(26));
+  CHECK(p.evolving());
+}
+
+TEST(stones, eevee_takes_the_branch_of_its_stone) {
+  static const uint8_t st[3] = { ST_WATER, ST_THUNDER, ST_FIRE };
+  for (int i = 0; i < 3; i++) {
+    Pet p;
+    makePet(p, 133);
+    p.ageMinutes = 20 * 60;
+    p.stones[st[i]] = 1;
+    CHECK(p.evolveWithStone(st[i]));
+    CHECK_EQ(p.speciesId, (int16_t)(134 + i));
+  }
+}
+
+TEST(stones, the_button_waits_for_the_level_only_with_eevee) {
+  Pet p;
+  makePet(p, 25);
+  p.stones[ST_THUNDER] = 1;
+  p.ageMinutes = 40 * 60;  // past Pikachu's level: it evolves for free, the stone is kept
+  CHECK(p.canEvolveNow());
+  CHECK(!p.wantStoneButton());
+  Pet e;
+  makePet(e, 133);
+  e.stones[ST_WATER] = 1;
+  e.ageMinutes = 40 * 60;  // Eevee: the stone picks the branch, so it is offered anyway
+  CHECK(e.wantStoneButton());
+  e.declineEvolve();
+  CHECK(!e.wantStoneButton());
+}
+
+TEST(stones, a_good_round_gives_one_a_day_per_game) {
+  Pet p;
+  makePet(p, 25);
+  p.lastSeenEpoch = 1000u * 86400 + 3600;
+  CHECK_EQ(p.miniStone(MG_MOLE, false), (int8_t)-1);
+  const int8_t st = p.miniStone(MG_MOLE, true);
+  CHECK_RANGE(st, (int8_t)0, (int8_t)(ST_COUNT - 1));
+  CHECK_EQ(p.stones[st], (uint8_t)1);
+  CHECK_EQ(p.miniStone(MG_MOLE, true), (int8_t)-1);  // that game, already today
+  CHECK(p.miniStone(MG_RACE, true) >= 0);             // another game still can
+  p.lastSeenEpoch += 86400;
+  CHECK(p.miniStone(MG_MOLE, true) >= 0);  // a new day
+  CHECK_EQ(p.miniStone(MG_COUNT, true), (int8_t)-1);
+}
+
+TEST(stones, a_full_bag_takes_no_more) {
+  Pet p;
+  makePet(p, 25);
+  p.lastSeenEpoch = 1000u * 86400;
+  for (uint8_t &s : p.stones) s = STONE_MAX;
+  CHECK_EQ(p.miniStone(MG_CATCH, true), (int8_t)-1);
+}
+
+TEST(stones, the_bag_is_kept_across_pets_and_restarts) {
+  Pet p;
+  makePet(p, 25);
+  p.stones[ST_MOON] = 2;
+  p.lastSeenEpoch = 1000u * 86400;
+  p.miniStone(MG_RACE, true);
+  uint8_t total = 0;
+  for (uint8_t s : p.stones) total += s;
+  CHECK_EQ(total, (uint8_t)3);
+  p.release();
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  Pet q;
+  q.begin();
+  uint8_t after = 0;
+  for (uint8_t s : q.stones) after += s;
+  CHECK_EQ(after, (uint8_t)3);
+  CHECK_EQ(q.stones[ST_MOON] >= 2, true);
+}
+
+// ---------------------------------------------------------------- expeditions
+static const uint32_t T0 = 1000u * 86400 + 12 * 3600;
+
+TEST(trip, it_goes_only_fed_rested_awake_and_with_a_clock) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 80, 80, 80, 80);
+  CHECK(!p.canTrip());  // no clock yet
+  p.setClock(T0);
+  CHECK(p.canTrip());
+  p.energy = 49;
+  CHECK(!p.canTrip());
+  p.energy = 80;
+  p.fullness = 39;
+  CHECK(!p.canTrip());
+  p.fullness = 80;
+  p.toggleLight();
+  CHECK(!p.canTrip());
+  p.toggleLight();
+  CHECK(!p.startTrip(6, 0));  // no such place
+  CHECK(!p.startTrip(2, TRIP_CHOICES));
+  CHECK(p.startTrip(2, 1));
+  CHECK(p.away());
+  CHECK_EQ(p.tripBack, T0 + 3u * 3600);
+  CHECK(!p.canTrip());  // already away
+}
+
+TEST(trip, away_its_needs_wait_and_nothing_reaches_it) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 80, 80, 80, 80);
+  p.setClock(T0);
+  p.startTrip(0, 0);
+  const uint32_t age = p.ageMinutes;
+  advance(p, 30);
+  CHECK_EQ(p.ageMinutes, age + 30);  // it still grows
+  CHECK_EQ(p.fullness, (uint8_t)80);
+  CHECK_EQ(p.energy, (uint8_t)80);
+  CHECK_EQ(p.poops, (uint8_t)0);
+  p.feedCandy();
+  p.play();
+  p.clean();
+  CHECK_EQ(p.joy, (uint8_t)80);
+  CHECK(!p.battleEnd(true, 19));
+  CHECK(!p.miniResult(MG_RACE, 90, 18, 0));
+  p.release();
+  CHECK_EQ(p.ceremony, (uint8_t)CER_NONE);
+  CHECK(!p.canAdopt(1));
+}
+
+TEST(trip, it_comes_home_at_its_time_with_loot) {
+  for (int seed = 1; seed <= 8; seed++) {
+    randomSeed(seed);
+    Pet p;
+    makePet(p, 25);
+    setStats(p, 80, 80, 80, 80);
+    p.setClock(T0);
+    p.startTrip(2, 2);  // the forest, 8 h: a stone for sure
+    p.lastSeenEpoch = T0 + 8u * 3600 - 60;
+    p.update(millis());
+    CHECK(p.away());
+    p.lastSeenEpoch = T0 + 8u * 3600;
+    p.update(millis());
+    CHECK(!p.away());
+    CHECK(p.tripReport);
+    CHECK_EQ(p.tripLoot.place, (uint8_t)2);
+    CHECK_EQ(p.tripLoot.hours, (uint8_t)8);
+    CHECK(p.tripLoot.stone >= 0);
+    CHECK_EQ(p.stones[p.tripLoot.stone], (uint8_t)1);
+    CHECK(p.tripLoot.seen[0] > 0);
+    CHECK(p.isSeen(p.tripLoot.seen[0]));
+    CHECK_EQ(DEX_TBL[p.tripLoot.seen[0]].biome, (uint8_t)2);
+    CHECK_EQ(p.tripLoot.trained, (uint8_t)6);
+    CHECK_EQ(p.energy, (uint8_t)40);  // tired
+    CHECK(!p.canTrip());  // not before its report is seen
+    CHECK_EQ(p.diaryAt(p.diaryCount() - 1)->kind, (uint8_t)DK_TRIP);
+    p.tripSeen();
+    CHECK(!p.tripReport);
+  }
+}
+
+TEST(trip, switched_off_the_trip_minutes_only_age_it) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 80, 80, 80, 80);
+  p.setClock(T0);
+  p.startTrip(0, 0);  // 1 h
+  const uint32_t age = p.ageMinutes;
+  p.syncClock(T0 + 3 * 3600);  // off for 3 h: 1 away, 2 at home
+  CHECK(!p.away());
+  CHECK(p.tripReport);
+  CHECK_EQ(p.ageMinutes, age + 180);
+  CHECK(p.fullness < 80 - 15);  // its trip's hunger, then two hours at home
+}
+
+TEST(trip, the_trip_survives_a_restart) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 80, 80, 80, 80);
+  p.setClock(T0);
+  p.startTrip(4, 1);
+  Pet q;
+  q.begin();
+  CHECK(q.away());
+  CHECK_EQ(q.tripBack, T0 + 3u * 3600);
+  CHECK_EQ(q.tripPlace, (uint8_t)4);
+}
+
+// ---------------------------------------------------------------- birthdays, dances
+TEST(birthday, one_a_day_of_life_blown_out_once) {
+  Pet p;
+  makePet(p, 25);
+  CHECK(!p.birthdayDue());
+  p.ageMinutes = 1440;
+  CHECK(p.birthdayDue());
+  const uint8_t joy = p.joy;
+  CHECK(p.blowCandles());
+  CHECK(p.joy > joy);
+  CHECK(!p.birthdayDue());
+  CHECK(!p.blowCandles());
+  CHECK_EQ(p.diaryAt(p.diaryCount() - 1)->kind, (uint8_t)DK_BIRTHDAY);
+  p.ageMinutes = 4 * 1440;  // days missed: one cake, for the age it is
+  CHECK(p.blowCandles());
+  CHECK_EQ(p.birthdays, (uint16_t)4);
+  CHECK(!p.birthdayDue());
+  p.ageMinutes = 5 * 1440;
+  p.toggleLight();
+  CHECK(!p.birthdayDue());  // not asleep
+}
+
+TEST(birthday, a_new_pet_starts_from_zero) {
+  Pet p;
+  makePet(p, 25);
+  p.ageMinutes = 3 * 1440;
+  p.blowCandles();
+  p.release();
+  mockAdvanceMillis(CEREMONY_MS + 1);
+  p.update(millis());
+  p.eggTap();
+  p.eggTap();
+  p.eggTap();
+  CHECK_EQ(p.birthdays, (uint16_t)0);
+}
+
+TEST(dance, five_count_a_day) {
+  Pet p;
+  makePet(p, 25);
+  p.lastSeenEpoch = T0;
+  p.joy = 10;
+  for (int i = 0; i < DANCE_PER_DAY; i++) CHECK(p.danceReward());
+  CHECK_EQ(p.dancesToday(), (uint8_t)DANCE_PER_DAY);
+  CHECK_EQ(p.joy, (uint8_t)(10 + 6 * DANCE_PER_DAY));
+  CHECK(!p.danceReward());
+  p.lastSeenEpoch += 86400;
+  CHECK_EQ(p.dancesToday(), (uint8_t)0);
+  CHECK(p.danceReward());
+  p.toggleLight();
+  CHECK(!p.danceReward());
+}
+
+TEST(minigames, the_balloon_trains_defence) {
+  Pet p;
+  makePet(p, 25);
+  CHECK(p.miniResult(MG_BALLOON, 12, 40, 0));
+  CHECK(p.trDef > 0);
+  CHECK_EQ(p.trSpe, (uint8_t)0);
+  CHECK_EQ(p.balloonHi, (uint16_t)12);
+  CHECK(!p.miniResult(MG_BALLOON, 11, 40, 0));
+}

@@ -70,7 +70,7 @@
 // generated prototypes before the first function, ahead of later definitions.
 // Where the knob acts: the screen on show, or nothing (locked, dialogs, keyboard...)
 enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME, KC_BATTLE, KC_SHIELD,
-                         KC_GAMEMENU, KC_MINI };
+                         KC_GAMEMENU, KC_MINI, KC_TRIP, KC_STONE };
 // One pill of the settings row (clock screen); w = 0 when the board has no such setting
 #define PILL_H 30
 enum SettingPill : uint8_t { PILL_SND, PILL_VIB, PILL_BRI, PILL_LANG, PILL_COUNT };
@@ -326,15 +326,18 @@ uint8_t sparStreak = 0;  // sparring wins in a row (not kept over a restart)
 #endif
 
 #if HAS_GAME_MENU
-// The play button opens a menu of three minigames (minigames.h) instead of the
-// ball game: a race round the screen run with the knob, Diglett to tap, and
-// berries to catch. All train SPEED (Pet::miniResult).
+// The play button opens a menu of four minigames (minigames.h) instead of the
+// ball game, and the expedition: a straight race run with the knob, Diglett to
+// tap, berries to catch and a balloon to blow up. The balloon trains DEFENCE,
+// the others SPEED (Pet::miniResult).
 uint32_t gameMenuUntil = 0;     // the menu is open until this millis
-#define GM_Y 288                // its three buttons
+#define GM_Y 234                // its first row of three buttons...
+#define GM_Y2 300               // ...and the second: the balloon and the (wider) expedition
 #define GM_H 58
 #define GM_W 100
 #define GM_STEP 106
 #define GM_X0 (CX - 156)
+#define GM_ITEMS 5
 int8_t miniGame = -1;           // the MG_* on show, -1 none
 uint32_t miniT0 = 0, miniLast = 0, miniOverUntil = 0;
 uint16_t miniScore = 0;
@@ -376,6 +379,37 @@ uint8_t ctLives = catcher::kLives;
 float ctPetX = 0;
 int ctLastX = 0;
 int8_t ctFacing = 1;
+// balloon
+struct BalloonThing {
+  float x, y;
+  uint8_t kind;
+  bool live;
+};
+BalloonThing blThings[6];
+float blY = 0, blV = 0;
+uint32_t blNext = 0, blHurtUntil = 0, blStarUntil = 0;
+uint8_t blLives = balloon::kLives;
+int8_t miniStoneGot = -1;       // the stone the round earned, -1 none
+static const uint8_t EEVEE_STONES[3] = { ST_WATER, ST_THUNDER, ST_FIRE };  // Vaporeon, Jolteon, Flareon
+
+// The expedition's setup screen (from the play menu): where and for how long.
+bool tripOpen = false;
+uint8_t tripPlace = 0, tripDur = 1;
+// Evolving with a stone: Eevee's picker (the others ask in the choice dialog).
+bool stonePick = false;
+#define TRIP_WIN_Y 88           // the window on the place
+#define TRIP_WIN_H 116
+#define TRIP_DUR_Y 262          // the three lengths
+#define TRIP_GO_Y 350           // the button
+#endif
+
+#if HAS_MIC
+// The microphones' reactions on the main screen: a clap makes the pet jump to
+// it, music makes it dance, and a blow puts its birthday candles out.
+micdet::Detector micDet;
+uint32_t clapUntil = 0, lastClapJoy = 0;
+bool dancing = false, danceCounted = false;
+uint32_t danceSince = 0, danceTagUntil = 0, bdayDoneUntil = 0;
 #endif
 
 #if HAS_SHIELD_GAME
@@ -969,6 +1003,9 @@ void setup() {
   startBootTimeSync();  // background: Wi-Fi NTP, else the paired phone over BLE
 
   audioBegin();  // ES8311 + I2S + amplificador (suena un jingle de arranque)
+#if HAS_MIC
+  micBegin();
+#endif
   hapticBegin();
   knobBegin();
 
@@ -1021,7 +1058,7 @@ void loop() {
   // avisa con un sonido cuando el bicho pasa a estar listo para evolucionar
   // (incluye el caso de cumplir al despertar). canEvolveNow es false durmiendo.
   static bool wasEvoReady = false;
-  bool evoReady = pet.wantEvolveButton();
+  bool evoReady = pet.wantEvolveButton() || pet.wantStoneButton();
   if (evoReady && !wasEvoReady) {
     sfxPlay(SFX_MEDAL);
     hapticPlay(HFX_ALERT_EVOLVE);
@@ -1037,6 +1074,9 @@ void loop() {
   }
   wasRunReady = runReady;
   hapticEvents(now);
+#if HAS_MIC
+  micTick(now);
+#endif
   fxEvents(now);
 #if HAS_SKY_DETAIL
   petRoutine(now);
@@ -1445,7 +1485,7 @@ void petRoutine(uint32_t now) {
   static bool sleptAtNight = false;
   static uint32_t nextNod = 0;
   const int h = clockHour();
-  if (pet.isEgg() || pet.ceremony || pet.evolving() || h < 0) return;
+  if (pet.isEgg() || pet.ceremony || pet.evolving() || pet.away() || h < 0) return;
   const bool sleepyhead = pet.nature == NAT_SLEEPY;
   if (!pet.sleeping) sleptAtNight = false;
   else if (daylife::drowsyHour(h, sleepyhead)) sleptAtNight = true;
@@ -1711,8 +1751,8 @@ void handleSerial() {
     Serial.println("DONE");
 #if HAS_GAME_MENU
   } else if (line.startsWith("MINI ")) {
-    // MINI 0|1|2: race, mole, catcher, as a trial (also asleep, and it gives
-    // nothing); MINI -1: away
+    // MINI 0|1|2|3: race, mole, catcher, balloon, as a trial (also asleep, and
+    // it gives nothing); MINI -1: away
     const int g = line.substring(5).toInt();
     if (g < 0) miniClose();
     else if (g < MG_COUNT) startMini((uint8_t)g, true);
@@ -1863,6 +1903,7 @@ static KnobCtx knobCtx() {
 #endif
 #if HAS_GAME_MENU
   if (miniGame >= 0) return miniOverUntil ? KC_NONE : KC_MINI;
+  if (tripOpen) return KC_TRIP;
 #endif
 #if HAS_ENCOUNTERS
   if (battleOpen) return KC_BATTLE;
@@ -1875,6 +1916,7 @@ static KnobCtx knobCtx() {
   if (cardOpen) return KC_CARD;
   if (pet.ceremony || choiceKind || confirmUntil) return KC_NONE;
 #if HAS_GAME_MENU
+  if (stonePick) return KC_STONE;
   if (gameMenuUntil) return KC_GAMEMENU;
 #endif
   return feedMenuUntil ? KC_FEED : KC_NONE;
@@ -1966,8 +2008,21 @@ void handleKnob() {
       break;
     case KC_GAMEMENU:
 #if HAS_GAME_MENU
-      knobSel = knobMove(knobSel, steps, 3);
+      knobSel = knobMove(knobSel, steps, GM_ITEMS);
       gameMenuUntil = millis() + 6000;  // turning keeps the menu open
+#endif
+      break;
+    case KC_TRIP:
+#if HAS_GAME_MENU
+      {
+        const int p = (int)tripPlace + steps;
+        tripPlace = (uint8_t)(p < 0 ? 0 : p > 5 ? 5 : p);
+      }
+#endif
+      break;
+    case KC_STONE:
+#if HAS_GAME_MENU
+      knobSel = knobMove(knobSel, steps, 3);
 #endif
       break;
     case KC_MINI:
@@ -2125,7 +2180,11 @@ void openClock();  // prototipo
 // The card's pages: profile, battle, medals, progress and the diary (a second
 // diary page once it has more lines than one holds).
 // the diary's pages show up with its first line (a pet from before it has none)
-static int cardPages() { return !pet.diaryCount() ? 4 : pet.diaryCount() > DIARY_PER_PAGE ? 6 : 5; }
+// the profile, stats, medals and progress, the bag (with the game menu's stones), then the diary
+#define CARD_DIARY0 (4 + HAS_GAME_MENU)
+static int cardPages() {
+  return CARD_DIARY0 + (!pet.diaryCount() ? 0 : pet.diaryCount() > DIARY_PER_PAGE ? 2 : 1);
+}
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
@@ -2290,6 +2349,12 @@ void onTap(int16_t x, int16_t y) {
     gameTap(x, y);
     return;
   }
+#if HAS_GAME_MENU
+  if (tripOpen) {
+    tripTap(x, y);
+    return;
+  }
+#endif
 #if HAS_ENCOUNTERS
   if (battleOpen) {
     battleTap(x, y);
@@ -2314,6 +2379,16 @@ void onTap(int16_t x, int16_t y) {
     if (choiceKind == 1) {                 // evolucion
       if (b1) { int16_t old = pet.speciesId; pet.evolve(); evoPmd.load(old, pet.shiny); }
       else if (b2) pet.declineEvolve();
+#if HAS_GAME_MENU
+    } else if (choiceKind == 3) {          // with a stone
+      const int8_t st = pet.stoneToOffer();
+      if (b1 && st >= 0) {
+        const int16_t old = pet.speciesId;
+        if (pet.evolveWithStone((uint8_t)st)) evoPmd.load(old, pet.shiny);
+      } else if (b2) {
+        pet.declineEvolve();
+      }
+#endif
     } else if (choiceKind == 2) {          // despedida
       if (b1) pet.startFarewell();
       else if (b2) pet.declineFarewell();
@@ -2329,20 +2404,28 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
 #if HAS_GAME_MENU
-  if (gameMenuUntil) {  // the game menu: race | mole | catcher
+  if (stonePick) {  // Eevee's stones: a tap on one, or off them for the knob's
+    int item = stonePickAt(x, y);
+    if (item == -1) item = knobSel;  // -2: a stone it does not have
+    stonePick = false;
+    for (PmdMon &m : miniPmd) m.unload();
+    if (item >= 0) {
+      const int16_t old = pet.speciesId;
+      if (pet.evolveWithStone(EEVEE_STONES[item])) evoPmd.load(old, pet.shiny);
+    }
+    return;
+  }
+  if (gameMenuUntil) {  // the game menu: race | mole | catcher, then balloon | expedition
     int item = -1;
     if (timeLeft(gameMenuUntil)) {
-      if (y >= GM_Y - 6 && y <= GM_Y + GM_H + 8 && abs(x - CX) <= 162) {
-        item = (x - GM_X0 + (GM_STEP - GM_W) / 2) / GM_STEP;
-        item = item < 0 ? 0 : item > 2 ? 2 : item;
-      } else {
-        item = knobSel;  // a tap off the menu confirms the knob's highlight (none: closes it)
-      }
+      item = gameMenuAt(x, y);
+      if (item < 0) item = knobSel;  // a tap off the menu confirms the knob's highlight (none: closes it)
     }
     gameMenuUntil = 0;
     if (item >= 0) {
       sfxPlay(SFX_TAP);
-      startMini((uint8_t)item, false);
+      if (item == GM_ITEMS - 1) openTrip();
+      else startMini((uint8_t)item, false);
     }
     return;
   }
@@ -2372,6 +2455,30 @@ void onTap(int16_t x, int16_t y) {
   if (wildHit(x, y)) {  // the wild one passing by: a battle
     hapticPlay(HFX_TICK);
     battleStart(millis());
+    return;
+  }
+#endif
+#if HAS_GAME_MENU
+  if (pet.tripReport && !pet.away()) {  // the return's loot: any tap puts it away
+    pet.tripSeen();
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (pet.away()) {  // nobody home: the buttons do nothing
+    if (y > 312) sfxPlay(SFX_DENY);
+    return;
+  }
+  // the stone button: Eevee picks one, the others are asked
+  if (pet.wantStoneButton() && x >= EVO_BTN_X && x <= EVO_BTN_X + EVO_BTN_W &&
+      y >= EVO_BTN_Y && y <= EVO_BTN_Y + EVO_BTN_H) {
+    if (pet.speciesId == DEX_EEVEE) {
+      stonePick = true;
+      knobSel = -1;
+      for (int i = 0; i < 3; i++) miniPmd[i].load((uint8_t)stoneEvolution(DEX_EEVEE, EEVEE_STONES[i]), pet.shiny);
+    } else {
+      choiceKind = 3;
+      choiceUntil = millis() + 12000;
+    }
     return;
   }
 #endif
@@ -2790,6 +2897,9 @@ static uint32_t screenKey() {
 #endif
   h = mixKey(h, sdEpoch);
   h = mixKey(h, (uint32_t)(knobSel + 1));
+#if HAS_GAME_MENU
+  for (uint8_t s : pet.stones) h = mixKey(h, s);  // the bag page
+#endif
   if (kbOpen) {
     h = mixKey(h, nameLen);
     for (int i = 0; i < nameLen; i++) h = mixKey(h, (uint8_t)nameBuf[i]);
@@ -2923,6 +3033,10 @@ bool render() {
     renderMini();
     return true;
   }
+  if (tripOpen) {
+    renderTripSetup();
+    return true;
+  }
 #endif
 #if HAS_ENCOUNTERS
   if (battleOpen) {
@@ -2999,21 +3113,46 @@ bool render() {
     snprintf(name, sizeof(name), T(S_NAME_FMT), pet.shiny ? "*" : "", base, pet.level());
     drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
     drawStreakBadge();
-#if HAS_ENCOUNTERS
-    drawWild(millis());
+#if HAS_GAME_MENU
+    const bool away = pet.away();  // on an expedition: its place is empty, with a sign
+#else
+    const bool away = false;
 #endif
-    drawPet();
-    drawBath();
-    drawPoops();
-    fxDraw(millis(), PET_GROUND);
+    if (away) {
+#if HAS_GAME_MENU
+      drawAwaySign(millis());
+#endif
+    } else {
+#if HAS_ENCOUNTERS
+      drawWild(millis());
+#endif
+#if HAS_MIC
+      drawMicBehind(millis());
+#endif
+      drawPet();
+      drawBath();
+      drawPoops();
+#if HAS_MIC
+      drawMicFront(millis());
+#endif
+      fxDraw(millis(), PET_GROUND);
+    }
     // panel inferior: base limpia para barras y botones sobre el paisaje
     gfx->fillRect(0, 312, LCD_WIDTH, LCD_HEIGHT - 312, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     drawBars();
     drawButtons();
     drawCelebration();
+#if HAS_GAME_MENU
+    if (away) drawTripArc();
+    else if (pet.wantStoneButton()) drawStoneButton();     // CTA: evolve with a stone
+    else
+#endif
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
     else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
+#if HAS_GAME_MENU
+    if (pet.tripReport && !away) drawTripReport();
+#endif
   }
 
 #if !HAS_PARTICLES  // with particles, fxEvents() floats Zs up from the pet instead
@@ -3027,6 +3166,7 @@ bool render() {
 
 #if HAS_GAME_MENU
   if (gameMenuUntil) drawGameMenu();
+  if (stonePick) drawStonePicker();
 #endif
   // selector de comida
   if (feedMenuUntil) {
@@ -3707,13 +3847,14 @@ void wildArrive(int16_t dex, uint32_t now) {
 void encounterTick(uint32_t now) {
   if (battleOpen) return;
   if (wildDex) {
-    if ((int32_t)(now - wildUntil) >= 0 || pet.sleeping || pet.isEgg() || pet.ceremony || dimStage != DIM_AWAKE)
+    if ((int32_t)(now - wildUntil) >= 0 || pet.sleeping || pet.isEgg() || pet.ceremony || pet.away() ||
+        dimStage != DIM_AWAKE)
       wildLeave(now);
     return;
   }
   if ((int32_t)(now - wildNext) < 0) return;
   wildNext = now + 60000;
-  if (!sceneLooked() || pet.isEgg() || pet.sleeping || pet.mood() != MOOD_HAPPY || pet.energy < 20) return;
+  if (!sceneLooked() || pet.isEgg() || pet.sleeping || pet.away() || pet.mood() != MOOD_HAPPY || pet.energy < 20) return;
   if (random(8)) return;
   wildArrive(0, now);
 }
@@ -4092,25 +4233,46 @@ void drawGameMenu() {
     gameMenuUntil = 0;
     return;
   }
-  const char *label[3] = { T(S_GM_RACE), dexName(50), T(S_GM_BERRY) };
-  static const uint16_t FILL[3] = { UI_BAR_WARN, C565(0x9a, 0x6a, 0x3c), UI_BAR_BAD };
-  gfx->fillRoundRect(GM_X0 - 8, GM_Y - 8, 3 * GM_STEP - GM_STEP + GM_W + 16, GM_H + 16, 16, UI_WHITE);
-  gfx->drawRoundRect(GM_X0 - 8, GM_Y - 8, 3 * GM_STEP - GM_STEP + GM_W + 16, GM_H + 16, 16, inkColor());
-  for (int i = 0; i < 3; i++) {
-    const int bx = GM_X0 + i * GM_STEP;
-    if (knobSel == i) drawKnobFocus(bx - 3, GM_Y - 3, GM_W + 6, GM_H + 6, 14, true);
-    gfx->fillRoundRect(bx, GM_Y, GM_W, GM_H, 12, FILL[i]);
-    const uint8_t sz = textW(label[i], 2) <= GM_W - 8 ? 2 : 1;
+  const char *label[GM_ITEMS] = { T(S_GM_RACE), dexName(50), T(S_GM_BERRY), T(S_GM_BALLOON), T(S_GM_TRIP) };
+  static const uint16_t FILL[GM_ITEMS] = { UI_BAR_WARN, C565(0x9a, 0x6a, 0x3c), UI_BAR_BAD, C565(0xe0, 0x70, 0xa8),
+                                           C565(0x3a, 0x6f, 0xa0) };
+  const int w = 3 * GM_STEP - GM_STEP + GM_W + 16;
+  gfx->fillRoundRect(GM_X0 - 8, GM_Y - 8, w, GM_Y2 - GM_Y + GM_H + 16, 16, UI_WHITE);
+  gfx->drawRoundRect(GM_X0 - 8, GM_Y - 8, w, GM_Y2 - GM_Y + GM_H + 16, 16, inkColor());
+  for (int i = 0; i < GM_ITEMS; i++) {
+    int bx, by, bw;
+    gameMenuRect(i, bx, by, bw);
+    if (knobSel == i) drawKnobFocus(bx - 3, by - 3, bw + 6, GM_H + 6, 14, true);
+    gfx->fillRoundRect(bx, by, bw, GM_H, 12, FILL[i]);
+    const uint8_t sz = textW(label[i], 2) <= bw - 8 ? 2 : 1;
     gfx->setTextColor(UI_WHITE);
     setSize(sz);
-    setCur(bx + GM_W / 2 - textW(label[i], sz) / 2, GM_Y + GM_H / 2 - (sz == 2 ? 8 : 4));
+    setCur(bx + bw / 2 - textW(label[i], sz) / 2, by + GM_H / 2 - (sz == 2 ? 8 : 4));
     printT(label[i]);
-    if (knobSel == i) drawKnobFocus(bx - 3, GM_Y - 3, GM_W + 6, GM_H + 6, 14, false);
+    if (knobSel == i) drawKnobFocus(bx - 3, by - 3, bw + 6, GM_H + 6, 14, false);
   }
+}
+
+// Where item i of the game menu sits: three in the first row, the balloon and
+// the expedition (two buttons wide) in the second.
+static void gameMenuRect(int i, int &x, int &y, int &w) {
+  y = i < 3 ? GM_Y : GM_Y2;
+  x = GM_X0 + (i < 3 ? i : i - 3) * GM_STEP;
+  w = i == GM_ITEMS - 1 ? GM_W + GM_STEP : GM_W;
+}
+
+static int gameMenuAt(int x, int y) {
+  for (int i = 0; i < GM_ITEMS; i++) {
+    int bx, by, bw;
+    gameMenuRect(i, bx, by, bw);
+    if (x >= bx - 3 && x <= bx + bw + 3 && y >= by - 4 && y <= by + GM_H + 4) return i;
+  }
+  return -1;
 }
 
 void miniClose() {
   miniGame = -1;
+  miniStoneGot = -1;
   miniOverUntil = 0;
   for (PmdMon &m : miniPmd) m.unload();
 }
@@ -4152,6 +4314,13 @@ void startMini(uint8_t game, bool trial) {
     mlNext = now + 900;
     mlFlashUntil = mlPetUntil = 0;
     mlCombo = 0;
+  } else if (game == MG_BALLOON) {
+    for (BalloonThing &b : blThings) b.live = false;
+    blY = (balloon::kTop + balloon::kBottom) / 2;
+    blV = 0;
+    blNext = now + 2500;  // a moment to start blowing
+    blHurtUntil = blStarUntil = 0;
+    blLives = balloon::kLives;
   } else {
     for (CatchDrop &d : ctDrops) d.live = false;
     ctNext = now + 800;
@@ -4166,12 +4335,19 @@ void startMini(uint8_t game, bool trial) {
 
 // The end of a round: the pet's rewards, and the result on show for 4.5 s.
 static void miniFinish(uint16_t score, uint8_t effort, uint8_t food, uint32_t now) {
-  const uint8_t before = pet.trSpe;
+  uint8_t &trained = miniGame == MG_BALLOON ? pet.trDef : pet.trSpe;
+  const uint8_t before = trained;
   miniNewHi = !miniTrial && pet.miniResult((uint8_t)miniGame, score, effort, food);
-  miniGain = pet.trSpe - before;
+  miniGain = trained - before;
   miniScore = score;
-  miniOverUntil = now + 4500;
-  sfxPlay(miniNewHi ? SFX_MEDAL : SFX_LEVEL);
+  // a good round: a won race, or the game's own mark
+  const bool worthy = miniGame == MG_RACE      ? score > 0
+                      : miniGame == MG_MOLE    ? score >= mole::kStoneScore
+                      : miniGame == MG_CATCH   ? score >= catcher::kStoneScore
+                                               : score >= balloon::kStoneScore;
+  miniStoneGot = miniTrial ? -1 : pet.miniStone((uint8_t)miniGame, worthy);
+  miniOverUntil = now + (miniStoneGot >= 0 ? 6000 : 4500);
+  sfxPlay(miniNewHi || miniStoneGot >= 0 ? SFX_MEDAL : SFX_LEVEL);
 }
 
 void miniKnobTurn(int steps) {
@@ -4644,16 +4820,26 @@ static void renderMiniResult(uint32_t now) {
     if (miniGame == MG_RACE && pet.raceBest)
       snprintf(b, sizeof(b), T(S_BEST_TIME_FMT), pet.raceBest / 10u, pet.raceBest % 10u);
     else if (miniGame == MG_RACE) b[0] = 0;
-    else snprintf(b, sizeof(b), T(S_RECORD_FMT), miniGame == MG_MOLE ? pet.moleHi : pet.catchHi);
+    else snprintf(b, sizeof(b), T(S_RECORD_FMT),
+                  miniGame == MG_MOLE ? pet.moleHi : miniGame == MG_CATCH ? pet.catchHi : pet.balloonHi);
     gfx->setTextColor(ink);
     setCur(centerX(b, 2), 222);
     printT(b);
   }
-  if (miniGain) snprintf(b, sizeof(b), T(S_SPE_GAIN_FMT), miniGain);
+  if (miniGain) snprintf(b, sizeof(b), T(miniGame == MG_BALLOON ? S_DEF_GAIN_FMT : S_SPE_GAIN_FMT), miniGain);
   else snprintf(b, sizeof(b), "%s", T(S_PLUS_JOY));
   gfx->setTextColor(miniGain ? UI_BAR_WARN : ink);
   setCur(centerX(b, 2), 256);
   printT(b);
+  if (miniStoneGot >= 0) {  // the stone it earned, in a white pill so it reads on any sky
+    snprintf(b, sizeof(b), T(S_NEW_STONE_FMT), T((StrId)(S_STONE_FIRE + miniStoneGot)));
+    const int w = 48 + 12 + textW(b, 2), x = CX - w / 2;
+    gfx->fillRoundRect(x - 14, 282, w + 28, 64, 18, UI_WHITE);
+    drawMap(SPR_STONES[miniStoneGot], 16, x, 290, 3, false);
+    gfx->setTextColor(UI_BAR_OK);
+    setCur(x + 60, 306);
+    printT(b);
+  }
 }
 
 void renderMini() {
@@ -4672,12 +4858,608 @@ void renderMini() {
   } else if (miniGame == MG_MOLE) {
     stepMole(now);
     if (!miniOverUntil) renderMole(now);
+  } else if (miniGame == MG_BALLOON) {
+    stepBalloon(now, dt);
+    if (!miniOverUntil) renderBalloon(now);
   } else {
     stepCatch(now, dt);
     if (!miniOverUntil) renderCatch(now);
   }
   if (miniOverUntil) renderMiniResult(now);
   flushUI();
+}
+#endif
+
+#if HAS_GAME_MENU
+// ---------- evolution stones, the expedition and the balloon ----------
+
+// A window on a biome for the expedition's setup: its sky, its ground and what
+// stands out there.
+static void drawBiomeWindow(uint8_t b, int x, int y, int w, int h) {
+  const uint16_t sky = C565(0xa8, 0xd8, 0xf0), soil = BIOME_SOIL[b < 6 ? b : 0];
+  const int skyH = h * 11 / 20, hor = y + skyH;
+  gfx->fillRoundRect(x, y, w, h, 18, soil);
+  gfx->fillRoundRect(x, y, w, skyH, 18, sky);
+  gfx->fillRect(x, hor - 18, w, 18, sky);
+  if (b == 0) {  // meadow: tufts and flowers
+    for (int k = 0; k < 7; k++) {
+      const int tx = x + 24 + k * (w - 48) / 6, ty = hor + 14 + (k % 3) * 14;
+      gfx->drawLine(tx, ty, tx - 5, ty - 9, C565(0x3c, 0x8a, 0x4c));
+      gfx->drawLine(tx, ty, tx + 5, ty - 9, C565(0x3c, 0x8a, 0x4c));
+      if (k % 2) gfx->fillCircle(tx + 10, ty - 4, 3, k % 4 == 1 ? UI_WHITE : C565(0xff, 0xd9, 0x5e));
+    }
+  } else if (b == 1) {  // beach: the sea before the sand
+    gfx->fillRect(x, hor - 16, w, 18, C565(0x4f, 0x93, 0xc4));
+    for (int k = 0; k < 6; k++) gfx->drawFastHLine(x + 16 + k * (w - 32) / 6, hor - 8 + (k % 2) * 5, 18, UI_WHITE);
+  } else if (b == 2) {  // forest
+    for (int k = 0; k < 5; k++) {
+      const int tx = x + 30 + k * (w - 60) / 4;
+      gfx->fillTriangle(tx, y + 14 + (k % 2) * 10, tx - 22, hor + 10, tx + 22, hor + 10, C565(0x2e, 0x6b, 0x3c));
+    }
+  } else if (b == 3) {  // volcano: a cone with fire on top and smoke
+    const int vx = x + w / 2;
+    gfx->fillTriangle(vx - 26, y + 26, vx + 26, y + 26, vx - 90, hor + 6, C565(0x6a, 0x46, 0x36));
+    gfx->fillTriangle(vx + 26, y + 26, vx + 90, hor + 6, vx - 90, hor + 6, C565(0x6a, 0x46, 0x36));
+    gfx->fillRect(vx - 26, y + 22, 52, 8, C565(0xe8, 0x50, 0x3a));
+    for (int k = 0; k < 3; k++) gfx->fillCircle(vx - 8 + k * 12, y + 14 - k * 4, 7 - k, UI_TRACK);
+  } else if (b == 4) {  // mountains with snowy tops
+    for (int k = 0; k < 3; k++) {
+      const int px = x + w / 4 + k * w / 4, top = y + 14 + (k % 2) * 16;
+      gfx->fillTriangle(px, top, px - 60, hor + 8, px + 60, hor + 8, C565(0x78, 0x7e, 0x8c));
+      gfx->fillTriangle(px, top, px - 14, top + 16, px + 14, top + 16, UI_WHITE);
+    }
+  } else {  // snow: white hills and snowy pines
+    for (int k = 0; k < 4; k++) {
+      const int tx = x + 40 + k * (w - 80) / 3;
+      gfx->fillTriangle(tx, y + 24 + (k % 2) * 8, tx - 16, hor + 6, tx + 16, hor + 6, C565(0x2e, 0x6b, 0x3c));
+      gfx->fillTriangle(tx, y + 24 + (k % 2) * 8, tx - 7, y + 38 + (k % 2) * 8, tx + 7, y + 38 + (k % 2) * 8, UI_WHITE);
+    }
+  }
+}
+
+// The expedition's setup: the place (knob or the arrows), the length and off it goes.
+void openTrip() {
+  tripOpen = true;
+  tripPlace = pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome;
+  tripDur = 1;
+}
+
+void renderTripSetup() {
+  gfx->fillScreen(RGB565_BLACK);
+  fillBackdrop(UI_BG_DAY);
+  gfx->setTextColor(UI_INK);
+  setSize(3);
+  setCur(centerX(T(S_GM_TRIP), 3), 40);
+  printT(T(S_GM_TRIP));
+  drawBiomeWindow(tripPlace, CX - 150, TRIP_WIN_Y, 300, TRIP_WIN_H);
+  gfx->drawRoundRect(CX - 150, TRIP_WIN_Y, 300, TRIP_WIN_H, 18, UI_INK);
+  setSize(3);
+  gfx->setTextColor(tripPlace > 0 ? UI_INK : UI_TRACK);
+  setCur(CX - 194, TRIP_WIN_Y + TRIP_WIN_H / 2 - 11);
+  printT("<");
+  gfx->setTextColor(tripPlace < 5 ? UI_INK : UI_TRACK);
+  setCur(CX + 178, TRIP_WIN_Y + TRIP_WIN_H / 2 - 11);
+  printT(">");
+  const char *place = T((StrId)(S_BIOME_0 + tripPlace));
+  gfx->setTextColor(UI_INK);
+  setCur(centerX(place, 3), TRIP_WIN_Y + TRIP_WIN_H + 14);
+  printT(place);
+  for (int i = 0; i < TRIP_CHOICES; i++) {
+    const int x = CX - 150 + i * 104;
+    const bool sel = i == tripDur;
+    gfx->fillRoundRect(x, TRIP_DUR_Y, 92, 46, 12, sel ? C565(0x3a, 0x6f, 0xa0) : UI_TRACK);
+    char d[8];
+    snprintf(d, sizeof(d), "%u h", TRIP_HOURS[i]);
+    gfx->setTextColor(UI_WHITE);
+    setCur(x + 46 - textW(d, 3) / 2, TRIP_DUR_Y + 12);
+    printT(d);
+  }
+  struct tm back = {};
+  char b[40] = "";
+  if (pet.lastSeenEpoch && clockLocalTime(pet.lastSeenEpoch + TRIP_HOURS[tripDur] * 3600UL, back))
+    snprintf(b, sizeof(b), T(S_TRIP_BACK_FMT), (unsigned)back.tm_hour, (unsigned)back.tm_min);
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(b, 2), TRIP_DUR_Y + 60);
+  printT(b);
+  if (pet.canTrip()) {
+    gfx->fillRoundRect(CX - 110, TRIP_GO_Y, 220, 52, 16, UI_BAR_OK);
+    gfx->setTextColor(UI_WHITE);
+    setCur(centerX(T(S_TRIP_GO), 2), TRIP_GO_Y + 18);
+    printT(T(S_TRIP_GO));
+  } else {
+    gfx->setTextColor(UI_BAR_BAD);
+    setCur(centerX(T(S_TRIP_NOT_NOW), 2), TRIP_GO_Y + 18);
+    printT(T(S_TRIP_NOT_NOW));
+  }
+  flushUI();
+}
+
+void tripTap(int16_t x, int16_t y) {
+  if (y < TRIP_WIN_Y - 8) {  // the title: back
+    tripOpen = false;
+    return;
+  }
+  if (y <= TRIP_WIN_Y + TRIP_WIN_H + 40) {  // the window, its arrows and its name
+    if (x < CX - 60 && tripPlace > 0) tripPlace--;
+    else if (x > CX + 60 && tripPlace < 5) tripPlace++;
+    hapticPlay(HFX_TICK);
+    return;
+  }
+  if (y >= TRIP_DUR_Y - 6 && y <= TRIP_DUR_Y + 52) {
+    const int i = (x - (CX - 150) + 6) / 104;
+    tripDur = (uint8_t)(i < 0 ? 0 : i >= TRIP_CHOICES ? TRIP_CHOICES - 1 : i);
+    hapticPlay(HFX_TICK);
+    return;
+  }
+  if (y >= TRIP_GO_Y - 6 && abs(x - CX) <= 116) {
+    if (pet.startTrip(tripPlace, tripDur)) {
+      tripOpen = false;
+      sfxPlay(SFX_PLAY);
+      hapticPlay(HFX_HEART);
+    } else {
+      sfxPlay(SFX_DENY);
+    }
+  }
+}
+
+// While it is away: a signpost where it stood with where it went and when it
+// comes back, and its tracks going off.
+void drawAwaySign(uint32_t now) {
+  (void)now;
+  const int px = CX, gy = PET_GROUND;
+  const uint16_t wood = C565(0x9a, 0x6a, 0x3c), dark = C565(0x6a, 0x46, 0x26);
+  const char *place = T((StrId)(S_BIOME_0 + (pet.tripPlace % 6)));
+  char back[40] = "";
+  struct tm t = {};
+  if (clockLocalTime(pet.tripBack, t)) snprintf(back, sizeof(back), T(S_TRIP_BACK_FMT), (unsigned)t.tm_hour, (unsigned)t.tm_min);
+  setSize(2);
+  int w = max(textW(place, 2), textW(back, 2)) + 28;
+  if (w < 150) w = 150;
+  gfx->fillRect(px - 5, gy - 110, 10, 112, dark);
+  gfx->fillRoundRect(px - w / 2, gy - 150, w, 64, 8, wood);
+  gfx->drawRoundRect(px - w / 2, gy - 150, w, 64, 8, dark);
+  gfx->setTextColor(UI_WHITE);
+  setCur(px - textW(place, 2) / 2, gy - 140);
+  printT(place);
+  setCur(px - textW(back, 2) / 2, gy - 114);
+  printT(back);
+  for (int k = 0; k < 4; k++) gfx->fillEllipse(px + 60 + k * 34, gy - 6 - (k % 2) * 8, 6, 3, dark);
+}
+
+// The trip's progress on the screen's rim, under the buttons, filling from left to right.
+void drawTripArc() {
+  const uint32_t len = pet.tripHours * 3600UL, start = pet.tripBack - len;
+  float done = len && pet.lastSeenEpoch > start ? (float)(pet.lastSeenEpoch - start) / len : 0.0f;
+  if (done > 1.0f) done = 1.0f;
+  for (int k = 0; k <= 60; k++) {
+    const float t = k / 60.0f, rad = (235.0f - 110.0f * t) * 0.0174533f;  // degrees from the top, clockwise
+    const uint16_t c = t <= done ? C565(0x3a, 0x6f, 0xa0) : UI_TRACK;
+    gfx->fillCircle(CX + (int)(sinf(rad) * 222), CY - (int)(cosf(rad) * 222), 3, c);
+  }
+}
+
+// Home again: what it brought, until a tap.
+void drawTripReport() {
+  const TripLoot &l = pet.tripLoot;
+  gfx->fillRoundRect(CX - 190, 104, 380, 252, 20, UI_WHITE);
+  gfx->drawRoundRect(CX - 190, 104, 380, 252, 20, UI_INK);
+  char b[64];
+  snprintf(b, sizeof(b), T(S_TRIP_HOME_FMT), T((StrId)(S_BIOME_0 + (l.place % 6))));
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(b, 2), 118);
+  printT(b);
+  if (l.stone >= 0 && l.stone < ST_COUNT) {
+    drawMap(SPR_STONES[l.stone], 16, CX - 160, 148, 3, false);
+    snprintf(b, sizeof(b), T(S_NEW_STONE_FMT), T((StrId)(S_STONE_FIRE + l.stone)));
+    gfx->setTextColor(UI_BAR_OK);
+    setCur(CX - 100, 164);
+  } else {
+    snprintf(b, sizeof(b), "%s", T(S_TRIP_NO_STONE));
+    gfx->setTextColor(UI_TRACK);
+    setCur(centerX(b, 2), 164);
+  }
+  printT(b);
+  // who it met: the first in the line, the rest under it
+  char rest[48] = "";
+  for (int i = 1; i < 3; i++)
+    if (l.seen[i] > 0) {
+      if (rest[0]) strncat(rest, ", ", sizeof(rest) - strlen(rest) - 1);
+      strncat(rest, dexName(l.seen[i]), sizeof(rest) - strlen(rest) - 1);
+    }
+  if (l.seen[0] > 0) {
+    snprintf(b, sizeof(b), T(S_TRIP_SEEN_FMT), dexName(l.seen[0]));
+    gfx->setTextColor(UI_INK);
+    setCur(centerX(b, 2), 218);
+    printT(b);
+    setCur(centerX(rest, 2), 244);
+    printT(rest);
+  }
+  if (l.trained) {
+    snprintf(b, sizeof(b), T(S_SPE_GAIN_FMT), l.trained);
+    gfx->setTextColor(UI_BAR_WARN);
+    setCur(centerX(b, 2), 280);
+    printT(b);
+  }
+  gfx->setTextColor(UI_TRACK);
+  setCur(centerX(T(S_TAP_ON), 2), 318);
+  printT(T(S_TAP_ON));
+}
+
+// The evolve button, with the stone it would use.
+void drawStoneButton() {
+  const int8_t st = pet.stoneToOffer();
+  if (st < 0) return;
+  const uint32_t now = millis();
+  const int p = (int)(5 * sinf(now * 0.006f));
+  const int x = EVO_BTN_X - p, y = EVO_BTN_Y - p, w = EVO_BTN_W + 2 * p, h = EVO_BTN_H + 2 * p;
+  gfx->fillRoundRect(x, y, w, h, 18, UI_BAR_BAD);
+  gfx->drawRoundRect(x, y, w, h, 18, UI_WHITE);
+  gfx->drawRoundRect(x + 2, y + 2, w - 4, h - 4, 16, UI_WHITE);
+  drawMap(SPR_STONES[st], 16, x + 14, y + h / 2 - 24, 3, false);
+  gfx->setTextColor(UI_WHITE);
+  setSize(2);
+  setCur(x + 72, y + h / 2 - 18);
+  printT(T(S_USE_STONE));
+  setCur(x + 72, y + h / 2 + 4);
+  printT(pet.speciesId == DEX_EEVEE ? "?" : T((StrId)(S_STONE_FIRE + st)));
+}
+
+// Eevee's stones, in the order of its branches (Vaporeon, Jolteon, Flareon).
+#define STONE_PICK_Y 254
+static int stonePickAt(int16_t x, int16_t y) {
+  if (y < STONE_PICK_Y - 6 || y > STONE_PICK_Y + 64) return -1;
+  for (int i = 0; i < 3; i++)
+    if (abs(x - (CX - 120 + i * 120)) <= 42) return pet.stones[EEVEE_STONES[i]] ? i : -2;
+  return -1;
+}
+
+void drawStonePicker() {
+  const uint32_t now = millis();
+  gfx->fillRoundRect(CX - 196, 118, 392, 236, 20, UI_WHITE);
+  gfx->drawRoundRect(CX - 196, 118, 392, 236, 20, UI_INK);
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(T(S_WHICH_STONE), 2), 134);
+  printT(T(S_WHICH_STONE));
+  for (int i = 0; i < 3; i++) {
+    const int x = CX - 120 + i * 120;
+    const bool have = pet.stones[EEVEE_STONES[i]] > 0, sel = knobSel == i;
+    if (miniPmd[i].loaded) drawPmdActM(miniPmd[i], PMD_IDLE, x, 240, now, true, !have, 2);
+    if (sel) drawKnobFocus(x - 40, STONE_PICK_Y - 4, 80, 66, 12, true);
+    gfx->fillRoundRect(x - 36, STONE_PICK_Y, 72, 58, 10, sel ? UI_BAR_OK : have ? UI_BG_DAY : UI_TRACK);
+    drawMap(SPR_STONES[EEVEE_STONES[i]], 16, x - 24, STONE_PICK_Y + 5, 3, !have);
+    if (sel) drawKnobFocus(x - 40, STONE_PICK_Y - 4, 80, 66, 12, false);
+  }
+  if (knobSel >= 0) {
+    const char *n = dexName(stoneEvolution(DEX_EEVEE, EEVEE_STONES[knobSel]));
+    gfx->setTextColor(UI_BAR_OK);
+    setSize(2);
+    setCur(centerX(n, 2), 322);
+    printT(n);
+  }
+}
+
+// The card's bag: each stone and how many, the ones its species takes in green.
+void renderCardBag() {
+  gfx->setTextColor(UI_INK);
+  setSize(3);
+  setCur(centerX(T(S_BAG), 3), 48);
+  printT(T(S_BAG));
+  int8_t fits = -1;
+  for (int i = 0; i < ST_COUNT; i++) {
+    const int x = CX - 2 * 76 + i * 76, y = 118;
+    const bool have = pet.stones[i] > 0, fit = !pet.isEgg() && stoneEvolution(pet.speciesId, i);
+    if (fit && fits < 0) fits = (int8_t)i;
+    gfx->fillRoundRect(x - 34, y - 6, 68, 104, 12, fit ? UI_BAR_OK : (have ? UI_WHITE : UI_TRACK));
+    drawMap(SPR_STONES[i], 16, x - 24, y, 3, !have);
+    char n[6];
+    snprintf(n, sizeof(n), "x%u", pet.stones[i]);
+    gfx->setTextColor(fit ? UI_WHITE : (have ? UI_INK : 0x8410));
+    setSize(2);
+    setCur(x - textW(n, 2) / 2, y + 62);
+    printT(n);
+  }
+  char b[48];
+  setSize(2);
+  if (fits >= 0) {
+    gfx->setTextColor(UI_INK);
+    setCur(centerX(T((StrId)(S_STONE_FIRE + fits)), 2), 238);
+    printT(T((StrId)(S_STONE_FIRE + fits)));
+    snprintf(b, sizeof(b), T(S_STONE_FITS_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
+    gfx->setTextColor(UI_BAR_OK);
+    setCur(centerX(b, 2), 266);
+    printT(b);
+  }
+  snprintf(b, sizeof(b), T(S_STONE_HINT_FMT), STONE_MIN_LEVEL);
+  gfx->setTextColor(UI_TRACK);
+  setCur(centerX(b, 2), 296);
+  printT(b);
+}
+
+// ---- balloon
+
+#define BL_X (CX - 60)  // where the balloon flies: things come from the right
+
+static void stepBalloon(uint32_t now, uint32_t dt) {
+  const uint32_t el = now - miniT0;
+#if HAS_MIC
+  const float blow = micDet.blow();
+#else
+  const float blow = 0.0f;
+#endif
+  balloon::step(blY, blV, blow, dt > 100 ? 100 : dt);
+  if ((int32_t)(now - blNext) >= 0) {
+    for (BalloonThing &b : blThings)
+      if (!b.live) {
+        b.kind = balloon::kindOf((uint32_t)random(0x7FFFFFFF), el);
+        b.y = balloon::rowY((uint32_t)random(0x7FFFFFFF));
+        b.x = LCD_WIDTH + 30;
+        b.live = true;
+        break;
+      }
+    blNext = now + balloon::gapMs(el);
+  }
+  const float sp = balloon::speed(el) * dt / 1000.0f;
+  for (BalloonThing &b : blThings) {
+    if (!b.live) continue;
+    b.x -= sp;
+    if (b.x < -30) {
+      b.live = false;
+    } else if (balloon::touches(BL_X, blY, b.x, b.y)) {
+      b.live = false;
+      // no sounds here: the microphones would take them for a blow
+      if (b.kind == balloon::STAR) {
+        miniScore++;
+        blStarUntil = now + 300;
+        hapticPlay(HFX_TICK);
+      } else {
+        if (blLives) blLives--;
+        blHurtUntil = now + 700;
+        hapticPlay(HFX_HATCH);
+      }
+    }
+  }
+  if (!blLives || el >= balloon::kRoundMs) miniFinish(miniScore, balloon::effort(miniScore), 0, now);
+}
+
+static void renderBalloon(uint32_t now) {
+  const bool night = sceneHour() < 6 || sceneHour() >= 20;
+  const uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
+  gfx->fillScreen(night ? C565(0x2a, 0x34, 0x5c) : C565(0xa8, 0xd8, 0xf0));
+  drawClouds(now, night ? C565(0x4a, 0x54, 0x7c) : UI_WHITE);
+  const int bx = BL_X, by = (int)blY;
+#if HAS_MIC
+  if (micDet.blow() > 0.1f)  // the air from below
+    for (int k = 0; k < 4; k++) {
+      const int wx = bx - 45 + k * 30, wy = by + balloon::kHangBottom + 6 + (int)((now / 40 + k * 9) % 24);
+      gfx->drawFastVLine(wx, wy, 26, UI_WHITE);
+      gfx->drawFastVLine(wx + 1, wy, 26, UI_WHITE);
+    }
+#endif
+  gfx->drawLine(bx, by + 46, bx, by + 100, ink);
+  const bool hurt = timeLeft(blHurtUntil);
+  gfx->fillCircle(bx, by, 46, hurt && (now / 100) % 2 ? UI_WHITE : C565(0xf0, 0x8a, 0xa4));
+  gfx->fillCircle(bx - 16, by - 18, 10, C565(0xff, 0xc8, 0xd8));
+  gfx->fillTriangle(bx - 6, by + 52, bx + 6, by + 52, bx, by + 44, C565(0xc7, 0x5f, 0x80));
+  if (pmd.loaded) {
+    uint8_t act = hurt && pmd.has(PMD_HURT) ? PMD_HURT : timeLeft(blStarUntil) && pmd.has(PMD_EAT) ? PMD_EAT : PMD_IDLE;
+    drawPmdAct(act, bx, by + (int)balloon::kHangBottom, now, true, false, 3);
+  }
+  for (const BalloonThing &b : blThings) {
+    if (!b.live) continue;
+    const int x = (int)b.x, y = (int)b.y;
+    if (b.kind == balloon::STAR) {
+      gfx->fillCircle(x, y, 6, UI_BAR_WARN);
+      gfx->drawFastHLine(x - 12, y, 25, UI_BAR_WARN);
+      gfx->drawFastVLine(x, y - 12, 25, UI_BAR_WARN);
+    } else {
+      const bool up = (now / 160) % 2;
+      gfx->fillEllipse(x, y, 16, 8, ink);
+      gfx->fillTriangle(x - 10, y, x + 6, y, x - 2, up ? y - 18 : y + 16, ink);
+      gfx->fillTriangle(x - 16, y - 2, x - 26, y - 6, x - 26, y + 2, ink);  // the beak, to the left
+    }
+  }
+  char s[8];
+  snprintf(s, sizeof(s), "%u", miniScore);
+  gfx->setTextColor(ink);
+  setSize(3);
+  setCur(centerX(s, 3), 22);
+  printT(s);
+  for (int i = 0; i < balloon::kLives; i++) {
+    if (i < blLives) gfx->fillCircle(CX - 28 + i * 28, 64, 7, UI_BAR_BAD);
+    else gfx->drawCircle(CX - 28 + i * 28, 64, 7, UI_TRACK);
+  }
+  // how hard the player blows, on the right
+  const int mx = LCD_WIDTH - 66, my0 = 150, mh = 170;
+#if HAS_MIC
+  const int fill = (int)((mh - 8) * micDet.blow());
+#else
+  const int fill = 0;
+#endif
+  gfx->fillRoundRect(mx, my0, 22, mh, 11, UI_WHITE);
+  gfx->drawRoundRect(mx, my0, 22, mh, 11, ink);
+  if (fill > 4) gfx->fillRoundRect(mx + 4, my0 + mh - 4 - fill, 14, fill, 7, UI_BAR_OK);
+  gfx->setTextColor(ink);
+  setSize(1);
+  setCur(mx + 11 - textW(T(S_BLOW), 1) / 2, my0 + mh + 8);
+  printT(T(S_BLOW));
+  if (now - miniT0 < 4000) {
+    setSize(2);
+    setCur(centerX(T(S_BALLOON_HINT), 2), 96);
+    printT(T(S_BALLOON_HINT));
+  }
+}
+#endif
+
+#if HAS_MIC
+// ---------- the microphones' reactions ----------
+
+// Nothing else on top of the scene: the main screen as it is.
+static bool mainScreenShown() {
+  if (pet.awaitingStarter() || galleryOpen || gameOpen || sackOpen || kbOpen || clockOpen || cardOpen) return false;
+#if HAS_SHIELD_GAME
+  if (shieldOpen) return false;
+#endif
+#if HAS_GAME_MENU
+  if (miniGame >= 0 || tripOpen || stonePick || gameMenuUntil || pet.tripReport) return false;
+#endif
+#if HAS_ENCOUNTERS
+  if (battleOpen) return false;
+#endif
+#if HAS_DESK_CLOCK
+  if (deskClockShown()) return false;
+#endif
+  return !choiceKind && !confirmUntil && !feedMenuUntil;
+}
+
+// Listens while the pet can react (awake on the main screen, or the balloon
+// game) and turns the sound into what it does: a clap, a dance, the candles.
+void micTick(uint32_t now) {
+  const bool looking = !screenOff && dimStage == DIM_AWAKE && !screenIsLocked();
+  const bool game = miniGame == MG_BALLOON && !miniOverUntil;
+  const bool scene = mainScreenShown() && !pet.isEgg() && !pet.sleeping && !pet.away() && !pet.ceremony &&
+                     !pet.evolving();
+  micSetActive(looking && (game || scene));
+  if (!micActive()) {
+    micDet = micdet::Detector();
+    dancing = false;
+    return;
+  }
+  micdet::Window w;
+  while (micTake(w)) {
+    if (audioPlaying() || hapticBusy()) {  // its own sounds are not the room's
+      micDet.hold();
+      continue;
+    }
+    const micdet::Event ev = micDet.feed(w);
+    if (game) continue;  // the balloon reads the level itself
+    if (ev == micdet::EV_BLOW && pet.birthdayDue()) {
+      if (pet.blowCandles()) {
+        bdayDoneUntil = now + 5000;
+        sfxPlay(SFX_MEDAL);
+        hapticPlay(HFX_HEART);
+      }
+    } else if (ev == micdet::EV_CLAP) {
+      clapUntil = now + 2500;
+      if (!lastClapJoy || now - lastClapJoy > 10000) {  // joy now and then, not per clap
+        lastClapJoy = now;
+        pet.caress();
+      }
+      hapticPlay(HFX_HEART);
+    } else if (ev == micdet::EV_MUSIC_ON) {
+      dancing = true;
+      danceCounted = false;
+      danceSince = now;
+    } else if (ev == micdet::EV_MUSIC_OFF) {
+      dancing = false;
+    }
+  }
+  if (dancing && !danceCounted && now - danceSince > 4000) {
+    danceCounted = true;
+    if (pet.danceReward()) danceTagUntil = now + 4000;
+  }
+}
+
+static void drawCake(int cx, int top, bool lit, uint16_t candles) {
+  const uint16_t cream = C565(0xff, 0xf4, 0xe0), pink = C565(0xf0, 0x8a, 0xa4), base = C565(0xb0, 0x7a, 0x45);
+  gfx->fillRoundRect(cx - 56, top + 28, 112, 36, 6, base);
+  gfx->fillRoundRect(cx - 56, top + 22, 112, 16, 6, cream);
+  for (int k = 0; k < 6; k++) gfx->fillCircle(cx - 46 + k * 18, top + 38, 5, cream);
+  gfx->fillRoundRect(cx - 40, top, 80, 26, 6, pink);
+  gfx->fillRoundRect(cx - 40, top - 4, 80, 10, 5, cream);
+  const int n = candles < 1 ? 1 : candles > 5 ? 5 : candles, step = 16;
+  for (int k = 0; k < n; k++) {
+    const int x = cx - (n - 1) * step / 2 + k * step;
+    gfx->fillRect(x - 3, top - 28, 6, 24, k % 2 ? UI_BAR_OK : C565(0x7c, 0xc4, 0xea));
+    if (lit) {
+      const int f = (int)((millis() / 120 + k) % 3);  // the flame flickers
+      gfx->fillTriangle(x - 5, top - 30, x + 5, top - 30, x, top - 46 - f, UI_BAR_WARN);
+      gfx->fillCircle(x, top - 33, 4, C565(0xff, 0xd9, 0x5e));
+    } else {
+      for (int s = 0; s < 3; s++) gfx->fillCircle(x + (s % 2 ? 3 : -3), top - 36 - s * 10, 3, UI_TRACK);
+    }
+  }
+}
+
+static void drawPill(const char *t, int y, uint16_t col) {
+  setSize(2);
+  const int w = textW(t, 2) + 32;
+  gfx->fillRoundRect(CX - w / 2, y, w, 40, 14, UI_WHITE);
+  gfx->drawRoundRect(CX - w / 2, y, w, 40, 14, UI_INK);
+  gfx->setTextColor(col);
+  setCur(CX - textW(t, 2) / 2, y + 12);
+  printT(t);
+}
+
+// Behind the pet: the dance's lights and the birthday cake.
+void drawMicBehind(uint32_t now) {
+  if (dancing) {
+    static const uint16_t LIGHTS[3] = { C565(0xf0, 0x8a, 0xa4), C565(0x7c, 0xc4, 0xea), C565(0xff, 0xd9, 0x5e) };
+    for (int k = 0; k < 3; k++) {
+      const int bx = CX - 140 + k * 140, sway = (int)(40 * sinf(now * 0.002f + k * 2.1f));
+      const uint16_t c = LIGHTS[(k + now / 700) % 3];
+      gfx->drawLine(bx, 110, (int)beh.x - 60 + k * 60 + sway, PET_GROUND, c);
+      gfx->drawLine(bx + 1, 110, (int)beh.x - 59 + k * 60 + sway, PET_GROUND, c);
+    }
+  }
+  const bool done = timeLeft(bdayDoneUntil);
+  if (done || (micActive() && pet.birthdayDue()))
+    drawCake(beh.x < CX ? CX + 100 : CX - 100, PET_GROUND - 62, !done, pet.ageDays());
+}
+
+// In front of it: the "!" and the rings of a clap, the notes, and the banners.
+void drawMicFront(uint32_t now) {
+  const int x = (int)beh.x;
+  if (timeLeft(clapUntil)) {  // a "!" by its head, clear of the header
+    const int bx = x + 62, by = PET_GROUND - 196;
+    gfx->fillRoundRect(bx - 22, by, 44, 54, 12, UI_WHITE);
+    gfx->drawRoundRect(bx - 22, by, 44, 54, 12, UI_INK);
+    gfx->fillTriangle(bx - 16, by + 46, bx - 2, by + 53, bx - 30, by + 70, UI_WHITE);
+    gfx->setTextColor(UI_BAR_BAD);
+    setSize(4);
+    setCur(bx - 11, by + 10);
+    printT("!");
+    const int grow = (int)((2500 - timeLeft(clapUntil)) / 40);
+    for (int k = 0; k < 3; k++) {
+      const int r = 20 + k * 22 + grow % 22;
+      for (int a = -50; a <= 50; a += 3) {
+        const float rad = a * 0.0174533f;
+        gfx->fillCircle(LCD_WIDTH - 40 - (int)(cosf(rad) * r), 200 + (int)(sinf(rad) * r), 2, UI_WHITE);
+      }
+    }
+    drawHeart(x - 70, PET_GROUND - 120, 12, UI_BAR_BAD);
+    drawHeart(x + 74, PET_GROUND - 150, 9, UI_BAR_BAD);
+  }
+  if (dancing) {
+    static const uint16_t NOTES[3] = { C565(0xf0, 0x8a, 0xa4), C565(0x7c, 0xc4, 0xea), C565(0xff, 0xd9, 0x5e) };
+    for (int k = 0; k < 4; k++) {
+      const int rise = (int)((now / 18 + k * 55) % 220);
+      const int nx = x + (k % 2 ? 70 : -80) + (int)(10 * sinf(now * 0.004f + k)), ny = PET_GROUND - 60 - rise;
+      const uint16_t c = NOTES[k % 3];
+      gfx->fillEllipse(nx, ny, 7, 5, c);
+      gfx->fillRect(nx + 5, ny - 26, 3, 26, c);
+      gfx->fillTriangle(nx + 7, ny - 26, nx + 7, ny - 16, nx + 17, ny - 14, c);
+    }
+  }
+  if (timeLeft(danceTagUntil)) {
+    char b[24];
+    snprintf(b, sizeof(b), T(S_DANCE_FMT), pet.dancesToday(), DANCE_PER_DAY);
+    drawPill(b, 268, UI_BAR_OK);
+  }
+  if (timeLeft(bdayDoneUntil)) {
+    static const uint16_t CONF[4] = { C565(0xf0, 0x8a, 0xa4), C565(0x7c, 0xc4, 0xea), C565(0xff, 0xd9, 0x5e),
+                                      C565(0x58, 0xb8, 0x68) };
+    const int fall = (int)((5000 - timeLeft(bdayDoneUntil)) / 25);
+    for (int k = 0; k < 40; k++) {
+      const int cx = 60 + (k * 97) % 346, cy = 110 + ((k * 53) % 170 + fall) % 190;
+      gfx->fillRect(cx, cy, 6, 4 + (k % 3) * 2, CONF[k % 4]);
+    }
+    drawPill(T(S_BDAY_GIFT), 120, UI_BAR_OK);
+  } else if (micActive() && pet.birthdayDue()) {
+    drawPill(T(S_BLOW_CANDLES), 120, UI_BAR_BAD);
+  }
 }
 #endif
 
@@ -5399,6 +6181,8 @@ static void diaryLine(const DiaryEntry &e, char *out, size_t cap) {
     case DK_STREAK: snprintf(line, sizeof(line), T(S_D_STREAK), e.arg); break;
     case DK_BERRY: snprintf(line, sizeof(line), T(S_D_BERRY), T((StrId)(S_BERRY_RED + (e.arg % 3)))); break;
     case DK_WIN: snprintf(line, sizeof(line), T(S_D_WIN), dex ? dexName(dex) : "?"); break;
+    case DK_TRIP: snprintf(line, sizeof(line), T(S_D_TRIP), T((StrId)(S_BIOME_0 + (e.arg % 6)))); break;
+    case DK_BIRTHDAY: snprintf(line, sizeof(line), T(S_D_BDAY), e.arg); break;
     case DK_WEATHER:
       snprintf(line, sizeof(line), "%s", T(e.arg == 3 ? S_D_SNOW : e.arg == 4 ? S_D_STORM : S_D_RAIN));
       break;
@@ -5450,7 +6234,10 @@ void renderCard() {
   else if (cardPage == 1) renderCardStats();
   else if (cardPage == 2) renderCardMedals();
   else if (cardPage == 3) renderCardProgress();
-  else renderCardDiary(cardPage - 4);
+#if HAS_GAME_MENU
+  else if (cardPage == 4) renderCardBag();
+#endif
+  else renderCardDiary(cardPage - CARD_DIARY0);
 
   // a tap on either side turns the page: chevrons by the dots where there is one to go to
   const int dot0 = CX - (pages - 1) * 13;
@@ -5892,9 +6679,17 @@ void drawCeremony() {
 void drawChoiceDialog() {
   const char *q, *o1, *o2;
   uint16_t c1, c2, t1, t2;
+  static char ask[40];
   if (choiceKind == 1) {  // evolucion
     q = T(S_EVO_Q); o1 = T(S_EVO_TAP); o2 = T(S_EVO_KEEP);
     c1 = UI_BAR_BAD; t1 = UI_WHITE; c2 = UI_TRACK; t2 = UI_INK;
+#if HAS_GAME_MENU
+  } else if (choiceKind == 3) {  // with a stone
+    const int8_t st = pet.stoneToOffer();
+    snprintf(ask, sizeof(ask), T(S_STONE_ASK_FMT), st >= 0 ? T((StrId)(S_STONE_FIRE + st)) : "?");
+    q = ask; o1 = T(S_EVO_TAP); o2 = T(S_EVO_KEEP);
+    c1 = UI_BAR_BAD; t1 = UI_WHITE; c2 = UI_TRACK; t2 = UI_INK;
+#endif
   } else {                // despedida
     q = T(S_FAR_Q); o1 = T(S_FAR_GO); o2 = T(S_FAR_STAY);
     c1 = UI_BAR_WARN; t1 = UI_INK; c2 = UI_BAR_OK; t2 = UI_WHITE;
@@ -6246,7 +7041,17 @@ void drawPetPMD() {
     if (!pmd.has(act)) act = PMD_IDLE;
   }
 
-  drawPmdAct(act, (int)beh.x, PET_GROUND, now - beh.t0, loop || act == PMD_IDLE, false, 5);
+  int lift = 0;
+#if HAS_MIC
+  if (m == MOOD_HAPPY && (timeLeft(clapUntil) || dancing)) {  // it turns to the sound
+    const bool clap = timeLeft(clapUntil);
+    act = !clap && (now / 900) % 2 ? PMD_POSE : PMD_IDLE;  // the hop's frames are drawn smaller: a bounce instead
+    if (!pmd.has(act)) act = PMD_IDLE;
+    loop = true;
+    lift = (int)((clap ? 26 : 12) * fabsf(sinf(now * (clap ? 0.008f : 0.0065f))));
+  }
+#endif
+  drawPmdAct(act, (int)beh.x, PET_GROUND - lift, now - beh.t0, loop || act == PMD_IDLE, false, 5);
 
 #if !HAS_PARTICLES  // with particles, fxEvents() sends up a stream of hearts instead
   if (pet.showHeart()) drawMap(SPR_HEART, 32, (int)beh.x + 50, PET_GROUND - 190, 2, false);
@@ -6349,10 +7154,10 @@ void drawBar(int x, int y, const char *label, uint8_t val) {
 
 void drawButtons() {
   for (int i = 0; i < 4; i++) {
-    bool off = pet.sleeping && i != 2;  // durmiendo solo funciona LUZ
+    bool off = (pet.sleeping && i != 2) || pet.away();  // durmiendo solo funciona LUZ; de expedicion, nada
     int bx = buttons[i].cx - BTN_HALF, by = buttons[i].cy - BTN_HALF;
     // durmiendo, con suelo de brillo (Guition) LUZ conserva su relleno claro: es el unico modo de despertar
-    if (!pet.sleeping || (i == 2 && BRIGHTNESS_FLOOR > 0)) gfx->fillRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, UI_WHITE);
+    if ((!pet.sleeping || (i == 2 && BRIGHTNESS_FLOOR > 0)) && !pet.away()) gfx->fillRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, UI_WHITE);
     gfx->drawRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, inkColor());
     if (!off) drawMap(buttons[i].icon, 16, buttons[i].cx - 16, buttons[i].cy - 16, 2, false);
   }
@@ -6368,6 +7173,19 @@ const char *eggMsg() {
 
 const char *statusMsg() {
   if (pet.evolving()) return T(S_EVOLVING);
+#if HAS_GAME_MENU
+  if (pet.away()) return T(S_AWAY);
+#endif
+#if HAS_MIC
+  static char bday[32];
+  if (timeLeft(bdayDoneUntil)) return T(S_HAPPY_BDAY);
+  if (micActive() && pet.birthdayDue()) {
+    snprintf(bday, sizeof(bday), T(S_BIRTHDAY_FMT), pet.ageDays());
+    return bday;
+  }
+  if (timeLeft(clapUntil)) return T(S_HEARD_YOU);
+  if (dancing) return T(S_DANCING);
+#endif
 #if HAS_SKY_DETAIL
   if (timeLeft(goodMorningUntil)) return T(S_GOOD_MORNING);
 #endif

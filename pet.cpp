@@ -1,6 +1,7 @@
 #include "pet.h"
 #include "dex.h"
 #include "audio.h"
+#include "battle.h"
 #include <limits>
 #include <stdarg.h>
 #include <stdio.h>
@@ -90,7 +91,16 @@ void Pet::syncClock(uint32_t nowEpoch) {
   }
   if (mins > 14UL * 24 * 60) mins = 14UL * 24 * 60;  // tope: 2 semanas
 
+  uint32_t homeMins = 0;
   for (uint32_t i = 0; i < mins; i++) {
+    if (away()) {  // the minutes on the trip only age it; it comes home at its time
+      if (nowEpoch - (mins - 1 - i) * 60 < tripBack) {
+        ageMinutes++;
+        continue;
+      }
+      endTrip();
+    }
+    homeMins++;
     ageMinutes++;
     if (isEgg()) {
       if (ageMinutes >= 3) hatch();  // eclosiona en tu ausencia
@@ -112,12 +122,13 @@ void Pet::syncClock(uint32_t nowEpoch) {
   }
   if (!isEgg()) {
     if (!sleeping) {  // durmiendo no ensucia
-      uint8_t p = poops + mins / 240;
+      uint8_t p = poops + homeMins / 240;
       poops = p > 3 ? 3 : p;
     }
     // la evolucion NO se aplica offline: queda lista y la dispara el usuario
     // tocando al bicho cuando vuelve (para que vea la transformacion)
   }
+  if (away() && nowEpoch >= tripBack) endTrip();
   Serial.printf("offline: %u min aplicados (nv.%u)\n", mins, level());
   save();
 }
@@ -132,6 +143,7 @@ void Pet::update(uint32_t nowMs) {
     lastTick += PET_TICK_MS;
     tick();
   }
+  if (away() && lastSeenEpoch >= tripBack) endTrip();
 }
 
 void Pet::tick() {
@@ -144,6 +156,10 @@ void Pet::tick() {
 
   if (isEgg()) {
     if (ageMinutes >= 3) hatch();  // si no lo tocas, eclosiona solo a los 3 min
+    return;
+  }
+  if (away()) {  // on an expedition its needs wait: it only ages
+    if (++ticksSinceSave >= 5) pendingSave = true;
     return;
   }
 
@@ -392,14 +408,14 @@ uint16_t Pet::registeredCount() const {
 // forma final que ya cumplio su ciclo (7 dias): lista para despedirse. La
 // despedida la dispara el usuario con el boton (no salta sola, para que la vea)
 bool Pet::canFarewellNow() const {
-  return !isEgg() && !sleeping && ceremony == CER_NONE &&
+  return !isEgg() && !sleeping && ceremony == CER_NONE && !away() &&
          DEX_TBL[speciesId].evolvesTo == 0 && ageMinutes >= FAREWELL_AGE_MIN;
 }
 
 // abandono total durante 1h: lista para escaparse. La dispara el usuario con el
 // boton (final triste); cuidarla un solo tick la salva (neglectTicks se resetea)
 bool Pet::canRunawayNow() const {
-  return !isEgg() && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
+  return !isEgg() && !sleeping && ceremony == CER_NONE && !away() && neglectTicks >= RUNAWAY_TICKS;
 }
 
 void Pet::startFarewell() {
@@ -422,7 +438,7 @@ void Pet::startRunaway() {
 }
 
 void Pet::release() {
-  if (isEgg() || ceremony != CER_NONE) return;
+  if (isEgg() || ceremony != CER_NONE || away()) return;
   lastEnd = CER_RELEASE;
   ceremony = CER_RELEASE;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -432,7 +448,7 @@ void Pet::release() {
 }
 
 bool Pet::canAdopt(int16_t dex) const {
-  if (dex < 1 || dex > 151 || ceremony != CER_NONE || starterPick) return false;
+  if (dex < 1 || dex > 151 || ceremony != CER_NONE || starterPick || away()) return false;
   if (!isRegistered(dex) && !isSeen(dex)) return false;
   return isEgg() || dex != speciesId;  // an egg's own species is hidden: swapping to it is harmless
 }
@@ -467,6 +483,7 @@ void Pet::hatch() {
   nick[0] = 0;
   wins = 0;
   weatherSeen = 0;
+  birthdays = 0;
   memset(diary, 0, sizeof(diary));
   diaryAdd(DK_HATCH, (uint16_t)speciesId);
   registerSpecies(speciesId);  // criado = registrado en la pokedex
@@ -480,7 +497,7 @@ void Pet::hatch() {
 // (ninguna estadistica por debajo de 40). NO evoluciona sola: la dispara el
 // usuario tocando al bicho (evolve()), para que vea la transformacion.
 bool Pet::canEvolveNow() const {
-  if (isEgg() || sleeping || ceremony != CER_NONE) return false;
+  if (isEgg() || sleeping || ceremony != CER_NONE || away()) return false;
   const DexEntry &d = DEX_TBL[speciesId];
   if (d.evolvesTo == 0) return false;
   return level() >= (uint16_t)d.evolveLevel + careMistakes && lowestStat() >= 40;
@@ -499,6 +516,11 @@ void Pet::evolve() {
       if (!isRegistered(b)) opts[n++] = b;
     next = n > 0 ? opts[random(n)] : (int16_t)(134 + random(3));
   }
+  becomes(next);
+}
+
+void Pet::becomes(int16_t next) {
+  prevSpeciesId = speciesId;
   speciesId = next;
   registerSpecies(speciesId);
   diaryAdd(DK_EVOLVE, (uint16_t)speciesId);
@@ -507,12 +529,157 @@ void Pet::evolve() {
   save();
 }
 
+// The gen 1 stone evolutions (Eevee three times, one per branch).
+static const struct { uint8_t dex, stone, to; } STONE_EVO[] = {
+  { 25, ST_THUNDER, 26 }, { 30, ST_MOON, 31 }, { 33, ST_MOON, 34 }, { 35, ST_MOON, 36 },
+  { 37, ST_FIRE, 38 }, { 39, ST_MOON, 40 }, { 44, ST_LEAF, 45 }, { 58, ST_FIRE, 59 },
+  { 61, ST_WATER, 62 }, { 70, ST_LEAF, 71 }, { 90, ST_WATER, 91 }, { 102, ST_LEAF, 103 },
+  { 120, ST_WATER, 121 }, { 133, ST_WATER, 134 }, { 133, ST_THUNDER, 135 }, { 133, ST_FIRE, 136 },
+};
+
+int16_t stoneEvolution(int16_t dex, uint8_t st) {
+  for (const auto &e : STONE_EVO)
+    if (e.dex == dex && e.stone == st) return e.to;
+  return 0;
+}
+
+bool Pet::canStoneEvolve(uint8_t st) const {
+  if (isEgg() || sleeping || ceremony != CER_NONE || away() || st >= ST_COUNT || !stones[st]) return false;
+  if (!stoneEvolution(speciesId, st)) return false;
+  return level() >= (uint16_t)STONE_MIN_LEVEL + careMistakes && lowestStat() >= 40;
+}
+
+bool Pet::canStoneEvolve() const { return stoneToOffer() >= 0; }
+
+bool Pet::wantStoneButton() const {
+  return canStoneEvolve() && (!canEvolveNow() || speciesId == DEX_EEVEE) && level() > evoDeclinedLv;
+}
+
+int8_t Pet::stoneToOffer() const {
+  for (uint8_t st = 0; st < ST_COUNT; st++)
+    if (canStoneEvolve(st)) return (int8_t)st;
+  return -1;
+}
+
+bool Pet::evolveWithStone(uint8_t st) {
+  if (!canStoneEvolve(st)) return false;
+  stones[st]--;
+  becomes(stoneEvolution(speciesId, st));
+  return true;
+}
+
+int8_t Pet::miniStone(uint8_t game, bool worthy) {
+  if (!worthy || game >= MG_COUNT || isEgg() || ceremony != CER_NONE) return -1;
+  const uint32_t d = today();
+  if (d != stoneDay) {
+    stoneDay = d;
+    stoneGames = 0;
+  }
+  if (stoneGames & (1 << game)) return -1;
+  uint8_t room[ST_COUNT], n = 0;
+  for (uint8_t st = 0; st < ST_COUNT; st++)
+    if (stones[st] < STONE_MAX) room[n++] = st;
+  if (!n) return -1;  // the bag is full
+  stoneGames |= 1 << game;
+  const uint8_t st = room[random(n)];
+  stones[st]++;
+  save();
+  return (int8_t)st;
+}
+
+bool Pet::canTrip() const {
+  return !isEgg() && !sleeping && ceremony == CER_NONE && !away() && !tripReport && lastSeenEpoch &&
+         energy >= 50 && fullness >= 40;
+}
+
+bool Pet::startTrip(uint8_t place, uint8_t choice) {
+  if (!canTrip() || place > 5 || choice >= TRIP_CHOICES) return false;
+  tripPlace = place;
+  tripHours = TRIP_HOURS[choice];
+  tripBack = lastSeenEpoch + tripHours * 3600UL;
+  poops = 0;  // it leaves its corner clean behind
+  registerCare();
+  save();
+  return true;
+}
+
+// Home: a stone more likely the longer the trip (30%, 70%, always), one to
+// three species met in its biome, some speed, and it comes back tired and hungry.
+void Pet::endTrip() {
+  const uint8_t k = tripHours >= 8 ? 2 : tripHours >= 3 ? 1 : 0;
+  static const uint8_t STONE_PCT[3] = { 30, 70, 100 }, TRAIN[3] = { 1, 3, 6 }, TIRE[3] = { 20, 30, 40 };
+  TripLoot l;
+  l.place = tripPlace;
+  l.hours = tripHours;
+  if ((uint8_t)random(100) < STONE_PCT[k]) {
+    uint8_t room[ST_COUNT], n = 0;
+    for (uint8_t st = 0; st < ST_COUNT; st++)
+      if (stones[st] < STONE_MAX) room[n++] = st;
+    if (n) {
+      l.stone = (int8_t)room[random(n)];
+      stones[l.stone]++;
+    }
+  }
+  for (uint8_t i = 0; i <= k; i++) {
+    const int16_t d = battle::wildPick(tripPlace, level(), (uint32_t)random(0x7FFFFFFF));
+    bool dup = !d;
+    for (uint8_t j = 0; j < i && !dup; j++) dup = l.seen[j] == d;
+    if (dup) continue;
+    l.seen[i] = d;
+    markSeen(d);
+  }
+  const uint8_t before = trSpe;
+  trSpe = trSpe + TRAIN[k] > 100 ? 100 : trSpe + TRAIN[k];
+  l.trained = trSpe - before;
+  energy = dropTo(energy, TIRE[k], 10);
+  fullness = dropTo(fullness, TIRE[k] - 5, 15);
+  tripLoot = l;
+  tripBack = 0;
+  tripReport = true;
+  addBond(3);
+  diaryAdd(DK_TRIP, tripPlace);
+  save();
+}
+
+bool Pet::birthdayDue() const {
+  return !isEgg() && !sleeping && ceremony == CER_NONE && !away() && ageDays() > birthdays;
+}
+
+bool Pet::blowCandles() {
+  if (!birthdayDue()) return false;
+  birthdays = ageDays();
+  joy = clamp100(joy + 20);
+  heartUntil = millis() + HEART_MS;
+  addBond(5);
+  diaryAdd(DK_BIRTHDAY, birthdays);
+  registerCare();
+  save();
+  return true;
+}
+
+bool Pet::danceReward() {
+  if (isEgg() || sleeping || ceremony != CER_NONE || away()) return false;
+  const uint32_t d = today();
+  if (d != danceDay) {
+    danceDay = d;
+    dances = 0;
+  }
+  if (dances >= DANCE_PER_DAY) return false;
+  dances++;
+  joy = clamp100(joy + 6);
+  heartUntil = millis() + HEART_MS;
+  addBond(1);
+  registerCare();
+  pendingSave = true;
+  return true;
+}
+
 void Pet::feed() {
   feedBerry(0);
 }
 
 void Pet::feedBerry(uint8_t color) {
-  if (ceremony != CER_NONE) return;
+  if (ceremony != CER_NONE || away()) return;
   if (isEgg() || sleeping) return;
   if (lovesBerry(color)) {
     fullness = clamp100(fullness + 35);
@@ -531,7 +698,7 @@ void Pet::feedBerry(uint8_t color) {
 }
 
 void Pet::feedCandy() {
-  if (ceremony != CER_NONE) return;
+  if (ceremony != CER_NONE || away()) return;
   if (isEgg() || sleeping) return;
   fullness = clamp100(fullness + 10);
   joy = clamp100(joy + (nature == NAT_GLUTTON ? 17 : 12));
@@ -553,15 +720,15 @@ void Pet::playResult(uint16_t fullScore) {
 }
 
 bool Pet::miniResult(uint8_t game, uint16_t score, uint8_t effort, uint8_t food) {
-  if (ceremony != CER_NONE || isEgg() || game >= MG_COUNT) return false;
-  playReward(effort);
+  if (ceremony != CER_NONE || isEgg() || away() || game >= MG_COUNT) return false;
+  playReward(effort, game == MG_BALLOON ? &trDef : &trSpe);
   fullness = clamp100(fullness + food);
   bool best = false;
   if (game == MG_RACE) {  // the quickest win: lower is better, and 0 is a loss
     best = score && (!raceBest || score < raceBest);
     if (best) raceBest = score;
   } else {
-    uint16_t &hi = game == MG_MOLE ? moleHi : catchHi;
+    uint16_t &hi = game == MG_MOLE ? moleHi : game == MG_CATCH ? catchHi : balloonHi;
     best = score > hi;
     if (best) hi = score;
   }
@@ -569,10 +736,11 @@ bool Pet::miniResult(uint8_t game, uint16_t score, uint8_t effort, uint8_t food)
   return best;
 }
 
-void Pet::playReward(uint8_t score) {
+void Pet::playReward(uint8_t score, uint8_t *train) {
   // jugar entrena la velocidad, and a playful one learns from it a quarter faster
-  uint16_t v = trSpe + (nature == NAT_PLAYFUL ? score / 4 : score / 5);
-  trSpe = v > 100 ? 100 : (uint8_t)v;
+  uint8_t &tr = train ? *train : trSpe;
+  uint16_t v = tr + (nature == NAT_PLAYFUL ? score / 4 : score / 5);
+  tr = v > 100 ? 100 : (uint8_t)v;
   joy = clamp100(joy + 5 + (score > 15 ? 30 : score * 2) + (nature == NAT_PLAYFUL ? 10 : 0));
   energy = dropTo(energy, 10 + score / 2, 5);
   fullness = dropTo(fullness, 5, 5);
@@ -634,7 +802,7 @@ uint8_t Pet::trainDefense(uint16_t blocks) {
 }
 
 bool Pet::battleEnd(bool won, int16_t wildDex, uint8_t focus) {
-  if (ceremony != CER_NONE || isEgg() || sleeping) return false;
+  if (ceremony != CER_NONE || isEgg() || sleeping || away()) return false;
   const bool newFoe = !isSeen(wildDex);
   markSeen(wildDex);
   energy = dropTo(energy, 8, 5);
@@ -692,7 +860,7 @@ const DiaryEntry *Pet::diaryAt(uint8_t n) const {
 }
 
 void Pet::play() {
-  if (ceremony != CER_NONE) return;
+  if (ceremony != CER_NONE || away()) return;
   if (isEgg() || sleeping) return;
   joy = clamp100(joy + 25);
   energy = clamp100(energy - 10);
@@ -704,14 +872,14 @@ void Pet::play() {
 }
 
 void Pet::toggleLight() {
-  if (ceremony != CER_NONE) return;
+  if (ceremony != CER_NONE || away()) return;
   if (isEgg()) return;
   sleeping = !sleeping;
   save();
 }
 
 void Pet::clean() {
-  if (ceremony != CER_NONE) return;
+  if (ceremony != CER_NONE || away()) return;
   poops = 0;
   hygiene = 100;
   if (nature == NAT_VAIN && !isEgg()) joy = clamp100(joy + 15);  // it loves being clean
@@ -721,7 +889,7 @@ void Pet::clean() {
 }
 
 void Pet::caress() {
-  if (ceremony != CER_NONE) return;
+  if (ceremony != CER_NONE || away()) return;
   if (isEgg() || sleeping) return;
   joy = clamp100(joy + 5);
   heartUntil = millis() + HEART_MS;
@@ -785,6 +953,18 @@ void Pet::save() {
   prefs.putUShort("rbest2", raceBest);
   prefs.putUShort("mhi", moleHi);
   prefs.putUShort("chi", catchHi);
+  prefs.putUShort("bhi", balloonHi);
+  prefs.putBytes("stones", stones, sizeof(stones));
+  prefs.putUChar("stg", stoneGames);
+  prefs.putUInt("stday", stoneDay);
+  prefs.putUChar("tplace", tripPlace);
+  prefs.putUChar("thours", tripHours);
+  prefs.putUInt("tback", tripBack);
+  prefs.putBool("trep", tripReport);
+  prefs.putBytes("tloot", &tripLoot, sizeof(tripLoot));
+  prefs.putUShort("bday", birthdays);
+  prefs.putUChar("dance", dances);
+  prefs.putUInt("dday", danceDay);
   prefs.putUChar("natr", nature);
   prefs.putUShort("wins", wins);
   prefs.putUChar("wseen", weatherSeen);
@@ -847,6 +1027,21 @@ void Pet::load() {
   raceBest = prefs.getUShort("rbest2", 0);
   moleHi = prefs.getUShort("mhi", 0);
   catchHi = prefs.getUShort("chi", 0);
+  balloonHi = prefs.getUShort("bhi", 0);
+  prefs.getBytes("stones", stones, sizeof(stones));
+  for (uint8_t &s : stones)
+    if (s > STONE_MAX) s = STONE_MAX;
+  stoneGames = prefs.getUChar("stg", 0);
+  stoneDay = prefs.getUInt("stday", 0);
+  tripPlace = prefs.getUChar("tplace", 0);
+  tripHours = prefs.getUChar("thours", 0);
+  tripBack = prefs.getUInt("tback", 0);
+  tripReport = prefs.getBool("trep", false);
+  prefs.getBytes("tloot", &tripLoot, sizeof(tripLoot));
+  // a pet from before birthdays starts counting from today, not with a backlog of them
+  birthdays = prefs.isKey("bday") ? prefs.getUShort("bday", 0) : ageDays();
+  dances = prefs.getUChar("dance", 0);
+  danceDay = prefs.getUInt("dday", 0);
   // a pet from before natures gets its own now, once, like the genes above
   nature = prefs.isKey("natr") ? prefs.getUChar("natr", NAT_CALM) : (uint8_t)random(NAT_COUNT);
   if (nature >= NAT_COUNT) nature = NAT_CALM;
@@ -906,6 +1101,18 @@ template <class V> void Pet::saveFields(V &v) {
   v.num("rbest2", raceBest);
   v.num("mhi", moleHi);
   v.num("chi", catchHi);
+  v.num("bhi", balloonHi);
+  v.bytes("stones", stones, sizeof(stones));
+  v.num("stg", stoneGames);
+  v.num("stday", stoneDay);
+  v.num("tplace", tripPlace);
+  v.num("thours", tripHours);
+  v.num("tback", tripBack);
+  v.num("trep", tripReport);
+  v.bytes("tloot", &tripLoot, sizeof(tripLoot));
+  v.num("bday", birthdays);
+  v.num("dance", dances);
+  v.num("dday", danceDay);
   v.num("natr", nature);
   v.num("wins", wins);
   v.num("wseen", weatherSeen);

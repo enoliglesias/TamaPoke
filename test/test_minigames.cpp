@@ -243,3 +243,42 @@ TEST(Catcher, CatchingAndRewards) {
   CHECK_EQ(catcher::food(9), (uint8_t)2);
   CHECK_EQ(catcher::food(500), (uint8_t)15);
 }
+
+// ---------------------------------------------------------------- balloon
+TEST(Balloon, BlowingLiftsAndStoppingSinks) {
+  float y = 250, v = 0;
+  for (int i = 0; i < 20; i++) balloon::step(y, v, 1.0f, 50);
+  CHECK(y < 200);
+  for (int i = 0; i < 100; i++) balloon::step(y, v, 1.0f, 50);
+  CHECK_EQ(y, balloon::kTop);  // it stops at the top
+  for (int i = 0; i < 100; i++) balloon::step(y, v, 0.0f, 50);
+  CHECK_EQ(y, balloon::kBottom);
+  CHECK_EQ(v, 0.0f);
+  // a gentle blow holds it about level
+  float h = 200, hv = 0;
+  for (int i = 0; i < 40; i++) balloon::step(h, hv, balloon::kFall / balloon::kLift, 50);
+  CHECK_RANGE(h, 199.0f, 201.0f);
+}
+
+TEST(Balloon, GetsQuickerAndBirdier) {
+  CHECK(balloon::gapMs(0) > balloon::gapMs(balloon::kRoundMs));
+  CHECK(balloon::speed(0) < balloon::speed(balloon::kRoundMs));
+  int birds0 = 0, birds1 = 0;
+  for (uint32_t r = 0; r < 1000; r++) {
+    birds0 += balloon::kindOf(r * 7919u, 0) == balloon::BIRD;
+    birds1 += balloon::kindOf(r * 7919u, balloon::kRoundMs) == balloon::BIRD;
+  }
+  CHECK_RANGE(birds0, 200, 300);
+  CHECK_RANGE(birds1, 350, 450);
+}
+
+TEST(Balloon, ThingsComeWithinReachAndTouchTheBalloonOrThePet) {
+  for (uint32_t r = 0; r < 2000; r += 37) {
+    const float y = balloon::rowY(r);
+    CHECK(y > balloon::kTop - balloon::kHangTop && y < balloon::kBottom + balloon::kHangBottom);
+  }
+  CHECK(balloon::touches(200, 200, 210, 170));   // the balloon
+  CHECK(balloon::touches(200, 200, 190, 360));   // the pet under it
+  CHECK(!balloon::touches(200, 200, 260, 200));  // beside it
+  CHECK(!balloon::touches(200, 200, 200, 120));  // over it
+}

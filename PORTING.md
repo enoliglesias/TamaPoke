@@ -281,7 +281,7 @@ also works.
 | `p4display.h` / `p4display.cpp` | **New.** `P4Co5300Dsi`: DSI bus, DBI command channel, DPI video panel with three frame buffers, CO5300 init, with `setBrightness`/`displayOn`/`displayOff` like `Arduino_CO5300`. `suspend()`/`resume()` stop and restart the stream for light sleep. `P4Canvas`: the full-frame canvas, drawing straight into those buffers. |
 | `TamaPoke.ino` | P4 display objects. Knob handling per screen (`handleKnob`), the highlight, the knob mode of the minigame, the vibration pill and the haptic events (`hapticEvents`). The desk clock (`HAS_DESK_CLOCK`, below) and the pet's evening and morning (`petRoutine`). Bigger hit areas on the settings and card screens: a tap goes to the nearest target of its row, gaps included; on the card the sides turn the page (it used to close on any tap) and a short buzz confirms each tap. The 1.75C lock/BOOT/training blocks are gated by `HAS_LOCK_CONTROLS` instead of `BOARD_AMOLED_175C` (same code). `setTxTimeoutMs` only with USB CDC. Light sleep only with `HAS_LIGHT_SLEEP`. |
 | `rtcbat.cpp` | PWR handling follows `HAS_LOCK_CONTROLS`; BLDO1 is left alone on the P4 too. |
-| `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. `audioPause()`/`audioResume()` stop the I2S channels around a light sleep, and `audioCheckCodec()` sets the ES8389 up again when its bias register (0x64) is back at its default. |
+| `audio.cpp` | `es8389Init()` behind `AUDIO_CODEC_ES8389`; the synth, I2S format and amplifier logic are shared. `audioPause()`/`audioResume()` stop the I2S channels around a light sleep, and `audioCheckCodec()` sets the ES8389 up again when its bias register (0x64) is back at its default. With `HAS_MIC`, the ES7210 microphone ADC (below): `micBegin()`, `micSetActive()`, `micTake()`, and `audioPlaying()` so the sketch can ignore its own sounds. |
 | `power.h` | Frame periods as macros (`FRAME_MS_ACTIVE`, `FRAME_MS_CALM`, `FRAME_MS_GAME`) with the old values as defaults; the P4 sets 33/50/33 ms. |
 | `sdmon.cpp` | Sprite cache and read-ahead (below), on when the board sets `SPRITE_CACHE_BYTES`. `SDFORMAT` on the P4 uses slot 0 and the LDO power control. Mounting needs no change: the core's P4 variant already selects slot 0 and LDO 4. New `BAUD <rate>` serial command for faster uploads over a USB-UART bridge (accepted and ignored over USB CDC). With `HAS_BATTERY_LOG` the sketch appends a line a minute to `/tamapoke/battery.csv` (epoch, uptime, battery mV, the AXP2101's own gauge, the shown percentage, charging, USB, screen off, dim stage), for the discharge on battery, when there is no serial; `BATLOG` prints it and `PMU?` the charger's settings. |
 | `tools/send_sd.py` | `--baud`: sends `BAUD` (retrying while the board boots, since opening the port resets it) and goes back to 115200 at the end. |
@@ -293,9 +293,11 @@ also works.
 | `daylife.h` / `daylife.cpp` | **New.** Life in the scene (below): which creatures are out, the special days and the pet's own day, as pure rules in `daylife.h` covered by `test/test_daylife.cpp`; `daylife.cpp` draws the creatures, decorations and fireworks. Only with `HAS_SKY_DETAIL`. |
 | `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
 | `battle.h` | **New.** Battle rules (below): health, damage, type advantages, who strikes first, the wild Pokémon's level, training and species. Pure, covered by `test/test_battle.cpp`. |
-| `minigames.h` | **New.** Rules of the race, Diglett and fruit games (below). Pure, covered by `test/test_minigames.cpp`. |
+| `minigames.h` | **New.** Rules of the race, Diglett, fruit and balloon games (below), and the score each needs for a stone. Pure, covered by `test/test_minigames.cpp`. |
+| `micdetect.h` | **New.** Turns the microphone's level into claps, blowing and music (below). Pure, covered by `test/test_micdetect.cpp`. |
 | `shield.h` | **New.** Shield game rules (below): the angle a finger or the knob gives, what blocks, the next rock. Pure, covered by `test/test_shield.cpp`. |
-| `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, and the save as text for the backup (`exportSave` / `importSave` / `peekSave`). Shared by every board; only the P4 sketch calls the battle, shield, weather and backup parts. |
+| `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, the save as text for the backup (`exportSave` / `importSave` / `peekSave`), stones, expeditions, birthdays and the dance reward. Shared by every board; only the P4 sketch calls the battle, shield, weather, backup, stone, expedition and dance parts. |
+| `species.h` | The five stone icons (`SPR_STONES`). |
 | `sdmon.h` / `sdmon.cpp` | `backupWrite` / `backupRead`: `/tamapoke/save.txt` and the one before, `save-1.txt`, written through a temporary file. |
 | `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
@@ -457,12 +459,13 @@ training. `SHIELD` starts it and `SHIELD?` prints the blocks, misses and angles.
 
 ## Minigames
 
-With `HAS_GAME_MENU` the play button opens a menu of three games in place of
-the ball game; the knob highlights one and a tap picks it. Each round ends in
-`Pet::miniResult`: the ball game's rewards (joy, SPEED training, a little
-tiredness) for how hard it worked, and the game's own record (`rbest2`, `mhi`,
-`chi`). A tap at the top leaves without a result. `MINI 0|1|2` starts one over
-serial as a trial (also with the pet asleep, and with no rewards or records),
+With `HAS_GAME_MENU` the play button opens a menu of four games and the
+expedition in place of the ball game, in two rows; the knob highlights one and
+a tap picks it. Each round ends in `Pet::miniResult`: the ball game's rewards
+(joy, SPEED training, a little tiredness; DEF for the balloon) for how hard it
+worked, and the game's own record (`rbest2`, `mhi`, `chi`, `bhi`). A tap at
+the top leaves without a result. `MINI 0|1|2|3` starts one over serial as a
+trial (also with the pet asleep, and with no rewards, records or stones),
 `MINI -1` leaves and `MINI?` prints its state.
 
 - **Race.** A straight track seen from the side, the rival of any biome on the
@@ -487,6 +490,68 @@ serial as a trial (also with the pet asleep, and with no rewards or records),
   round goes on. The knob or a finger moves the pet. A fruit is a point, a
   lollipop three; a fruit on the ground or a rock caught costs one of three
   lives. A point of food for every four fruits, up to 15.
+- **Balloon** (`HAS_MIC`). The pet hangs from a balloon; blowing at the board
+  lifts it, as hard as the blow, and with no blowing it sinks. Stars and birds
+  fly in from the right, quicker and with more birds as the 45 s go on: a star
+  is a point, a bird costs one of three lives. It makes no sounds, which the
+  microphones would take for a blow; the motor marks each hit instead.
+
+## Evolution stones
+
+A round that wins the race or scores 25 in Diglett, 20 fruits or 10 stars gives
+a random stone the bag holds fewer than 9 of (`Pet::miniStone`), once per game
+a day (`stg`, `stday`); expeditions bring them too. The card's fourth page is
+the bag (`stones`). Fourteen species take one, as in the games: Pikachu
+(thunder), Nidorina, Nidorino, Clefairy and Jigglypuff (moon), Vulpix and
+Growlithe (fire), Gloom, Weepinbell and Exeggcute (leaf), Poliwhirl, Shellder
+and Staryu (water), and Eevee (water, thunder or fire). From level 16 plus its
+slip-ups, with every stat at 40 or more, a stone it has puts a USE STONE button
+where the evolve one goes; Eevee's opens a picker of its three. A stone is
+spent on evolving. Without one, these species still evolve at level 30.
+
+## Expeditions
+
+The game menu's last entry picks one of the six biomes (arrows or the knob) and
+1, 3 or 8 hours, and shows when it will be back. It needs energy 50 and food
+40, awake and with no ceremony. While it is away (`tback`) it only ages: no
+needs drop, nothing can be done with it, encounters stay away and the scene
+shows a sign with where it went and an arc of how far along it is. It is back
+when the clock passes that time, also counted while the board was off:
+
+| Hours | Stone | Seen | SPEED | Energy | Food |
+|---|---|---|---|---|---|
+| 1 | 30% | 1 species | +1 | -20 | -15 |
+| 3 | 70% | 2 species | +3 | -30 | -25 |
+| 8 | always | 3 species | +6 | -40 | -35 |
+
+The species come from that biome's wild ones and count as seen in the
+Pokédex. A report shows what it brought until it is tapped (`trep`, `tloot`),
+and the diary keeps the trip.
+
+## Microphone
+
+With `HAS_MIC` the ES7210 four-channel ADC (I2C 0x40) shares the ES8389's I2S
+clocks as a slave and sends 16-bit data on GPIO11; the init follows
+`esp_codec_dev`'s `es7210.c`, with 30 dB of gain on the first two
+microphones. It is powered only while the pet can react: screen on and not
+dimmed, the main scene with the pet awake and home, or the balloon game.
+A task reads 50 ms windows and queues their RMS and peak; `micdetect.h` turns
+them into events, holding off while the sketch's own sounds play or the motor
+runs. Measured on the board: silence 15–25 RMS, a voice 300–700, music
+100–400, a clap a lone peak that clips, blowing 1500–6800 for over a second.
+
+- **Clap:** a peak of 8000 after quiet, quiet again at once. The pet looks up
+  with hearts and a "!" bubble; it gives joy at most every 10 s.
+- **Music or talking:** sound above 80 RMS for 4.5 s, until a 1.5 s gap. The pet
+  dances under coloured lights with notes; after 4 s it counts, for 6 joy and
+  a point of bond, up to 5 times a day (`dance`, `dday`).
+- **Blowing:** 1000 RMS for 600 ms. On the main screen it blows out the
+  birthday candles; in the balloon game its level is the lift.
+
+**Birthdays.** Every day of age (`ageMinutes / 1440`) is due once (`bday`): the
+scene shows a cake with a candle per day (up to five) until they are blown
+out, for 20 joy, 5 bond and a diary line. Saves from before start counted at
+the pet's current age.
 
 ## Nature and weather
 

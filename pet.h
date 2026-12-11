@@ -49,7 +49,7 @@ enum Nature : uint8_t { NAT_CALM, NAT_SLEEPY, NAT_GLUTTON, NAT_PLAYFUL, NAT_VAIN
 // What a diary line records; `arg` says which (species, medal, score...).
 enum DiaryKind : uint8_t {
   DK_NONE, DK_HATCH, DK_EVOLVE, DK_MEDAL, DK_GAME_HI, DK_SACK_HI, DK_SHIELD_HI,
-  DK_STREAK, DK_BERRY, DK_WIN, DK_WEATHER, DK_COUNT
+  DK_STREAK, DK_BERRY, DK_WIN, DK_WEATHER, DK_TRIP, DK_BIRTHDAY, DK_COUNT
 };
 struct DiaryEntry {
   uint32_t when;  // UTC epoch, 0 with no clock
@@ -61,10 +61,35 @@ struct DiaryEntry {
 
 // How the weather sits with the pet, set by the scene every minute.
 // The P4 Knob's minigames (minigames.h), for Pet::miniResult.
-enum MiniGame : uint8_t { MG_RACE, MG_MOLE, MG_CATCH, MG_COUNT };
+enum MiniGame : uint8_t { MG_RACE, MG_MOLE, MG_CATCH, MG_BALLOON, MG_COUNT };
 // The stat a battle won trains most (in the order of battle::Style).
 enum TrainFocus : uint8_t { TF_ATK, TF_DEF, TF_SPE, TF_NONE };
 enum WeatherFeel : int8_t { WF_DISLIKES = -1, WF_NONE = 0, WF_LIKES = 1 };
+
+// Evolution stones: the player's, kept from one pet to the next, up to
+// STONE_MAX of each. A stone evolves a species that takes it from
+// STONE_MIN_LEVEL on, well cared for, instead of waiting for its usual level;
+// Eevee's picks its branch.
+enum Stone : uint8_t { ST_FIRE, ST_WATER, ST_THUNDER, ST_LEAF, ST_MOON, ST_COUNT };
+#define STONE_MIN_LEVEL 16
+#define STONE_MAX 9
+// What `dex` becomes with stone `st`, or 0 if it does not take that stone.
+int16_t stoneEvolution(int16_t dex, uint8_t st);
+
+// Expeditions: the pet goes off to a biome for one of these many hours. Its
+// needs wait while it is away (it still ages), and it comes back with what it
+// found once the real clock reaches its return.
+#define TRIP_CHOICES 3
+static const uint8_t TRIP_HOURS[TRIP_CHOICES] = { 1, 3, 8 };
+struct TripLoot {
+  uint8_t place = 0, hours = 0;
+  int8_t stone = -1;              // a Stone, or -1
+  uint8_t trained = 0;            // speed training points it came back with
+  int16_t seen[3] = { 0, 0, 0 };  // species met on the way (0: none)
+};
+
+// Music heard for a while makes it dance: this many times a day count for joy.
+#define DANCE_PER_DAY 5
 
 class Pet {
 public:
@@ -105,7 +130,18 @@ public:
   uint16_t shieldHi = 0;   // best run of blocks with the shield (the player's)
   // records of the P4 Knob's minigames (the player's): the race's best winning
   // time in tenths of a second (0: never won), and the best scores
-  uint16_t raceBest = 0, moleHi = 0, catchHi = 0;
+  uint16_t raceBest = 0, moleHi = 0, catchHi = 0, balloonHi = 0;
+  uint8_t stones[ST_COUNT] = {};  // the player's bag of evolution stones
+  uint8_t stoneGames = 0;         // bit per MiniGame that has given a stone today...
+  uint32_t stoneDay = 0;          // ...this day (clockLocalDay)
+  // the expedition: where, for how long, and the epoch it comes home (0: home)
+  uint8_t tripPlace = 0, tripHours = 0;
+  uint32_t tripBack = 0;
+  bool tripReport = false;  // back from one and its loot not yet seen
+  TripLoot tripLoot;        // what the last one brought
+  uint16_t birthdays = 0;   // days of life celebrated (this pet's)
+  uint8_t dances = 0;       // dances that counted on danceDay
+  uint32_t danceDay = 0;
   uint8_t nature = NAT_CALM;
   uint16_t wins = 0;       // wild encounters won (this pet's)
   uint8_t weatherSeen = 0; // bit per skymath::Weather this pet has lived through
@@ -124,10 +160,43 @@ public:
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   // The end of a round of one of the P4 Knob's minigames (MG_RACE, MG_MOLE,
-  // MG_CATCH): the rewards of the ball game for `effort` (0-255), `food` points
-  // of fullness, and the game's record from `score` (for the race, the winning
-  // time in tenths of a second; 0 when it lost). Returns true on a new record.
+  // MG_CATCH, MG_BALLOON): the rewards of the ball game for `effort` (0-255),
+  // `food` points of fullness, and the game's record from `score` (for the race,
+  // the winning time in tenths of a second; 0 when it lost). The balloon trains
+  // the defence, the others the speed. Returns true on a new record.
   bool miniResult(uint8_t game, uint16_t score, uint8_t effort, uint8_t food);
+  // A round good enough (`worthy`) earns a random stone, once a day per game.
+  // Returns the Stone put in the bag, or -1 for none.
+  int8_t miniStone(uint8_t game, bool worthy);
+
+  // Evolving with a stone (see Stone): whether stone `st` can be used now, and
+  // whether any can. The button is offered when one can and the level alone
+  // would not do it yet (always for Eevee, whose stone picks the branch), until
+  // declined at this level, as the evolve button.
+  bool canStoneEvolve(uint8_t st) const;
+  bool canStoneEvolve() const;
+  bool wantStoneButton() const;
+  int8_t stoneToOffer() const;  // the first stone that can be used, or -1
+  // Spends stone `st` and starts the evolution. False, with nothing changed, if it cannot.
+  bool evolveWithStone(uint8_t st);
+
+  // Expeditions. It can go when awake, fed (fullness >= 40), rested (energy
+  // >= 50), with the clock set and not in the middle of something else.
+  bool canTrip() const;
+  // Sends it to biome `place` (0-5) for TRIP_HOURS[choice] hours.
+  bool startTrip(uint8_t place, uint8_t choice);
+  bool away() const { return tripBack != 0; }
+  // The loot of the return has been shown.
+  void tripSeen() { tripReport = false; save(); }
+
+  // Birthdays: one for each day of life, celebrated by blowing the candles.
+  uint16_t ageDays() const { return (uint16_t)(ageMinutes / 1440); }
+  bool birthdayDue() const;
+  bool blowCandles();  // false if there is no birthday to celebrate now
+
+  // A dance to music: joy, up to DANCE_PER_DAY times a day. True if it counted.
+  bool danceReward();
+  uint8_t dancesToday() const { return today() == danceDay ? dances : 0; }
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
   // The shield game: each rock blocked trains the defence. Returns the gain.
   uint8_t trainDefense(uint16_t blocks);
@@ -280,7 +349,9 @@ private:
 
   uint32_t today() const { return clockLocalDay(lastSeenEpoch); }
   void diaryAdd(uint8_t kind, uint16_t arg);
-  void playReward(uint8_t score);  // what a round of play does to the pet
+  void playReward(uint8_t score, uint8_t *train = nullptr);  // a round of play; trains speed unless told
+  void becomes(int16_t next);  // the evolution itself, by level or by stone
+  void endTrip();              // home from the expedition, with its loot
   template <class V> void saveFields(V &v);
   void registerCare();   // primer cuidado del dia: racha + vinculo
   void addBond(uint8_t amt);

@@ -60,6 +60,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CARRERA", "FRUTAS", "Gira la rueda!", "Toca: saltar", "YA!", "Sin aliento!",
     "Gana %s...", "%u.%u s", "MEJOR %u.%u s", "No toques a %s!", "Coge la fruta!", "VELOCIDAD +%u", "%s ataca",
     "CUIDAR", "Criar a %s?", "%s se despedir\240",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "GLOBO", "EXPEDICION", "FUEGO", "AGUA", "TRUENO", "HOJA", "LUNAR", "MOCHILA", "%s la puede usar",
+    "Con piedra: desde Nv.%u", "USAR PIEDRA", "Usar piedra %s?", "Qu\202 piedra le das?", "PIEDRA %s!",
+    "PRADERA", "PLAYA", "BOSQUE", "VOLCAN", "MONTA\245A", "NIEVE", "Vuelve a las %02u:%02u", "EN MARCHA!",
+    "Necesita comer y descansar", "De expedici\242n", "Ha vuelto: %s!", "Esta vez sin piedra", "Visto: %s",
+    "Toca para seguir", "Te ha o\241do!", "Est\240 bailando!", "+FEL %u/%u", "Sopla las velas!",
+    "Cumple %u d\241as!", "Feliz cumple!", "+FEL +VIN", "SOPLA", "Sopla para subir", "Expedici\242n: %s",
+    "Cumpli\242 %u d\241as",
   },
   // ---------------- EN ----------------
   {
@@ -112,6 +120,13 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "RACE", "FRUIT", "Spin the knob!", "Tap: jump", "GO!", "Out of breath!",
     "%s wins...", "%u.%u s", "BEST %u.%u s", "Don't hit %s!", "Catch the fruit!", "SPEED +%u", "%s attacks",
     "RAISE", "Raise %s?", "%s will say goodbye",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "BALLOON", "EXPEDITION", "FIRE", "WATER", "THUNDER", "LEAF", "MOON", "BAG", "%s can use it",
+    "Stone: from Lv.%u", "USE STONE", "Use the %s stone?", "Which stone?", "%s STONE!", "MEADOW", "BEACH",
+    "FOREST", "VOLCANO", "MOUNTAIN", "SNOW", "Back at %02u:%02u", "OFF WE GO!", "Needs food and rest",
+    "On an expedition", "Back from the %s!", "No stone this time", "Seen: %s", "Tap to go on",
+    "It heard you!", "It's dancing!", "+JOY %u/%u", "Blow the candles!", "%u days old!", "Happy birthday!",
+    "+JOY +BOND", "BLOW", "Blow to rise", "Expedition: %s", "Turned %u days",
   },
   // ---------------- FR ----------------
   {
@@ -165,6 +180,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "COURSE", "FRUITS", "Tourne la molette!", "Touche: sauter", "PARTEZ!", "Essouffl\202!",
     "%s gagne...", "%u.%u s", "MEILLEUR %u.%u s", "Ne touche pas %s!", "Attrape les fruits!", "VITESSE +%u", "%s attaque",
     "\220LEVER", "\220lever %s?", "%s dira au revoir",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "BALLON", "EXP\220DITION", "FEU", "EAU", "FOUDRE", "PLANTE", "LUNE", "SAC", "%s peut l'utiliser",
+    "Pierre: d\212s Niv.%u", "UTILISER", "Pierre %s?", "Quelle pierre?", "PIERRE %s!", "PRAIRIE", "PLAGE",
+    "FORET", "VOLCAN", "MONTAGNE", "NEIGE", "Retour \205 %02u:%02u", "EN ROUTE!", "Doit manger et dormir",
+    "En exp\202dition", "De retour: %s!", "Pas de pierre cette fois", "Vu: %s", "Touche pour continuer",
+    "Il t'a entendu!", "Il danse!", "+JOIE %u/%u", "Souffle les bougies!", "%u jours!",
+    "Joyeux anniversaire!", "+JOIE +LIEN", "SOUFFLE", "Souffle pour monter", "Exp\202dition: %s",
+    "A eu %u jours",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -223,6 +246,13 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "RENNEN", "OBST", "Dreh am Knopf!", "Tippen: springen", "LOS!", "Ersch\224pft!",
     "%s gewinnt...", "%u.%u s", "BESTZEIT %u.%u s", "Nicht %s treffen!", "Fang das Obst!", "TEMPO +%u", "%s greift an",
     "AUFZIEHEN", "%s aufziehen?", "%s sagt Lebewohl",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "BALLON", "EXPEDITION", "FEUER", "WASSER", "DONNER", "BLATT", "MOND", "BEUTEL", "%s kann ihn nutzen",
+    "Stein: ab Lv.%u", "STEIN NUTZEN", "Stein %s nutzen?", "Welcher Stein?", "STEIN: %s!", "WIESE", "STRAND",
+    "WALD", "VULKAN", "BERG", "SCHNEE", "Zur\201ck um %02u:%02u", "LOS GEHT'S!", "Braucht Futter und Ruhe",
+    "Auf Expedition", "Zur\201ck: %s!", "Diesmal kein Stein", "Gesehen: %s", "Tippen: weiter",
+    "Es hat dich geh\224rt!", "Es tanzt!", "+FREUDE %u/%u", "Puste die Kerzen aus!", "%u Tage alt!",
+    "Alles Gute!", "+FREUDE +BAND", "PUSTEN", "Puste zum Steigen", "Expedition: %s", "Wurde %u Tage alt",
   },
   // ---------------- IT ----------------
   {
@@ -276,6 +306,14 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CORSA", "FRUTTA", "Gira la manopola!", "Tocca: salta", "VIA!", "Senza fiato!",
     "Vince %s...", "%u.%u s", "MIGLIORE %u.%u s", "Non toccare %s!", "Prendi la frutta!", "VELOCITA +%u", "%s attacca",
     "ALLEVA", "Allevare %s?", "%s ti saluter\205",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "PALLONE", "SPEDIZIONE", "FUOCO", "ACQUA", "TUONO", "FOGLIA", "LUNARE", "ZAINO", "%s pu\225 usarla",
+    "Pietra: dal Lv.%u", "USA PIETRA", "Usare pietra %s?", "Quale pietra?", "PIETRA %s!", "PRATERIA",
+    "SPIAGGIA", "BOSCO", "VULCANO", "MONTAGNA", "NEVE", "Torna alle %02u:%02u", "SI PARTE!",
+    "Deve mangiare e riposare", "In spedizione", "Tornato: %s!", "Niente pietra stavolta", "Visto: %s",
+    "Tocca per continuare", "Ti ha sentito!", "Sta ballando!", "+GIOIA %u/%u", "Soffia le candeline!",
+    "%u giorni!", "Buon compleanno!", "+GIOIA +LEGAME", "SOFFIA", "Soffia per salire", "Spedizione: %s",
+    "Ha compiuto %u giorni",
   },
   // ---------------- PT ----------------
   {
@@ -329,6 +367,13 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CORRIDA", "FRUTA", "Gira o seletor!", "Toca: saltar", "J\240!", "Sem f\223lego!",
     "%s vence...", "%u.%u s", "MELHOR %u.%u s", "Evita o %s!", "Apanha a fruta!", "VELOCIDADE +%u", "%s ataca",
     "CRIAR", "Criar %s?", "%s vai despedir-se",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "BALAO", "EXPEDI\200AO", "FOGO", "AGUA", "TROVAO", "FOLHA", "LUNAR", "MOCHILA", "%s pode us\240-la",
+    "Pedra: desde Niv.%u", "USAR PEDRA", "Usar pedra %s?", "Que pedra lhe d\240s?", "PEDRA %s!", "PRADO",
+    "PRAIA", "FLORESTA", "VULCAO", "MONTANHA", "NEVE", "Volta \205s %02u:%02u", "A CAMINHO!",
+    "Precisa comer e descansar", "Em expedi\207ao", "Voltou: %s!", "Desta vez sem pedra", "Visto: %s",
+    "Toca para seguir", "Ouviu-te!", "Est\240 a dan\207ar!", "+ALE %u/%u", "Sopra as velas!", "%u dias!",
+    "Parab\202ns!", "+ALE +LA\200O", "SOPRA", "Sopra para subir", "Expedi\207ao: %s", "Fez %u dias",
   },
   // ---------------- JA ----------------
   {
@@ -401,6 +446,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "かけっこ", "くだもの", "ノブをまわせ！", "タッチ: ジャンプ", "よーい ドン！", "いきぎれ！",
     "%sのかち...", "%u.%u びょう", "ベスト %u.%u びょう", "%sにさわるな！", "くだものをキャッチ！", "すばやさ +%u", "%sのこうげき！",
     "そだてる", "%sを そだてる？", "%sとは おわかれ",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "ふうせん", "たんけん", "ほのお", "みず", "かみなり", "リーフ", "つき", "バッグ", "%sが つかえる", "いし: Lv.%uから", "いしを つかう",
+    "%sのいしを つかう？", "どの いし？", "%sのいし！", "そうげん", "はまべ", "もり", "かざん", "やま", "ゆきやま", "%02u:%02uに かえる", "しゅっぱつ！",
+    "ごはんと やすみが ひつよう", "たんけんちゅう", "%sから かえった！", "こんかいは いしなし", "みた: %s", "タッチで つづける", "きこえた！", "おどってる！",
+    "+きぶん %u/%u", "ろうそくを ふいて！", "%uにちめ！", "おたんじょうび おめでとう！", "+きぶん +きずな", "ふいて", "ふいて あがる", "たんけん: %s",
+    "%uにちめの たんじょうび",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -454,6 +505,11 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "달리기", "과일", "노브를 돌려요!", "터치: 점프", "출발!", "숨이 차요!",
     "%s 승리...", "%u.%u초", "최고 %u.%u초", "%s는 건드리지 마요!", "과일을 받아요!", "스피드 +%u", "%s의 공격!",
     "키우기", "%s 키울까요?", "%s와 작별해요",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "풍선", "탐험", "불꽃", "물", "천둥", "리프", "달", "가방", "%s가 쓸 수 있어요", "돌: Lv.%u부터", "돌 사용", "%s의 돌을 쓸까요?", "어떤 돌?",
+    "%s의 돌!", "초원", "해변", "숲", "화산", "산", "설원", "%02u:%02u에 돌아와요", "출발!", "밥과 휴식이 필요해요", "탐험 중",
+    "%s에서 돌아왔어요!", "이번엔 돌이 없어요", "본 것: %s", "터치해서 계속", "들었어요!", "춤추고 있어요!", "+기분 %u/%u", "촛불을 불어요!", "%u일째!",
+    "생일 축하해!", "+기분 +유대", "불기", "불어서 올라가요", "탐험: %s", "%u일째 생일",
   },
   // ---------------- NL ----------------
   {
@@ -507,6 +563,13 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "RACE", "FRUIT", "Draai aan de knop!", "Tik: springen", "START!", "Buiten adem!",
     "%s wint...", "%u.%u s", "BESTE %u.%u s", "Raak %s niet!", "Vang het fruit!", "SNELHEID +%u", "%s valt aan",
     "OPVOEDEN", "%s opvoeden?", "%s neemt afscheid",
+    // stones, the expedition, the balloon, the microphone's reactions, birthdays
+    "BALLON", "EXPEDITIE", "VUUR", "WATER", "DONDER", "BLAD", "MAAN", "TAS", "%s kan hem gebruiken",
+    "Steen: vanaf Lv.%u", "GEBRUIK STEEN", "Steen %s gebruiken?", "Welke steen?", "STEEN: %s!", "WEIDE",
+    "STRAND", "BOS", "VULKAAN", "BERG", "SNEEUW", "Terug om %02u:%02u", "OP PAD!", "Moet eten en rusten",
+    "Op expeditie", "Terug van %s!", "Geen steen deze keer", "Gezien: %s", "Tik om door te gaan",
+    "Hij hoorde je!", "Hij danst!", "+PLEZIER %u/%u", "Blaas de kaarsjes uit!", "%u dagen oud!",
+    "Gefeliciteerd!", "+PLEZIER +BAND", "BLAZEN", "Blaas om te stijgen", "Expeditie: %s", "Werd %u dagen",
   },
 };
 

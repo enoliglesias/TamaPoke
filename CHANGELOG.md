@@ -31,6 +31,29 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   (leave Voltorb alone, a golden one is worth three); and **fruit** to catch,
   moving with the knob or a finger (missing one or catching a rock costs a
   life). All train SPEED, each keeps its own record, and the fruit also feeds.
+- **Balloon game (P4 Knob).** A fourth game on the play button: blow at the
+  board and the balloon lifts your Pokémon, stop and it sinks. Catch the stars
+  and dodge the birds for 45 s with three lives. It trains DEF and keeps its own
+  record.
+- **Evolution stones (P4 Knob).** A good round of a minigame (winning the race,
+  25 in Diglett, 20 fruits, 10 stars) can give a random stone: fire, water,
+  thunder, leaf or moon, one per game a day, up to 9 of each. They show on a
+  new bag page of the card. Pokémon that evolve with a stone in the games
+  (Pikachu, Clefairy, Vulpix, Eevee and others) can use the right one from
+  level 16 when well cared for; Eevee chooses water, thunder or fire. Level 30
+  still evolves them without one.
+- **Expeditions (P4 Knob).** The last entry of the game menu sends your Pokémon
+  to one of six places for 1, 3 or 8 hours. It needs energy and food. While it
+  is away its needs do not drop and the scene shows where it went and when it
+  comes back. It returns tired and hungry, with species of that place seen in
+  the Pokédex, some SPEED training and, the longer the trip, a better chance of
+  a stone.
+- **It hears you (P4 Knob).** The board's microphones listen while the pet is on
+  screen and awake. A clap makes it look up with hearts and a "!"; music or
+  talking for about 5 seconds makes it dance, with notes and lights, and a little joy up
+  to 5 times a day. Its own sounds and the motor are ignored.
+- **Birthdays.** Each day of life brings a cake with candles to blow out at the
+  board's microphone (P4 Knob), for joy, bond and a line in the diary.
 - **Sparring (P4 Knob).** FIGHT on the card's battle page calls a rival of any
   biome for a battle whenever your Pokémon has the energy. Each win in a row
   brings a stronger one; the streak shows at the end.

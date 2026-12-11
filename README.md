@@ -27,8 +27,12 @@ train it and complete them all (shinies included).
   microSD on slot 0 and serial through the CH343 bridge.
 - **[Knob and vibration](PORTING.md#knob-and-vibration-motor):** the knob moves through menus, the Pokédex,
   the clock and the games; the motor clicks, beats and buzzes with what happens.
-- **[Three minigames](PORTING.md#minigames)** on the play button instead of the ball game: a race, Diglett
-  and catching fruit.
+- **[Four minigames](PORTING.md#minigames)** on the play button instead of the ball game: a race, Diglett,
+  catching fruit and a balloon you lift by blowing at the board.
+- **[Evolution stones](PORTING.md#evolution-stones)** won in the minigames, for the Pokémon that evolve with
+  one, and **[expeditions](PORTING.md#expeditions)** of 1 to 8 hours that bring back stones and new species.
+- **[Microphone](PORTING.md#microphone):** the pet reacts to claps, dances to music and blows out the candles
+  of its birthday cake, one for each day of life.
 - **[Wild encounters](PORTING.md#wild-encounters):** Pokémon of the biome walk by and can be battled; FIGHT
   on the card spars with stronger and stronger rivals.
 - **[Shield game](PORTING.md#shield-game)** to train DEF.
@@ -322,13 +326,14 @@ locked, when the DSI stream is stopped.
 - Ball minigame: turning moves your Pokémon, and the ball bounces off its head;
   tapping the ball still works.
 - Battle: turning highlights attack, guard or run; a tap off the buttons picks it.
-- Play button: a menu of three minigames instead of the ball game. Turning
-  highlights one. Race: turning shifts the speed up or down a gear, a tap
-  jumps. Fruit: turning moves your Pokémon. Diglett: touch only.
+- Play button: a menu of four minigames and the expedition instead of the
+  ball game. Turning highlights one. Race: turning shifts the speed up or down
+  a gear, a tap jumps. Fruit: turning moves your Pokémon. Diglett: touch only.
+  Balloon: blow at the board. Expedition: turning picks the place.
 - Shield game: turning swings the shield, 15° a detent.
 
-**Also only on this board:** the minigames, battles, shield game, living
-scene, save backup and battery work listed in
+**Also only on this board:** the minigames, stones, expeditions, microphone,
+battles, shield game, living scene, save backup and battery work listed in
 [What this fork adds](#what-this-fork-adds). Details in [`PORTING.md`](PORTING.md).
 
 **Vibration** (strong, medium, light or off: the pill with a phone on the clock

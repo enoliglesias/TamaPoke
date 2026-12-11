@@ -83,6 +83,17 @@ static const ExpectedFmt EXPECTED[] = {
   { S_BT_ATTACKS_FMT,  "%s" },
   { S_ADOPT_FMT,       "%s" },
   { S_ADOPT_NOTE_FMT,  "%s" },
+  { S_STONE_FITS_FMT,  "%s" },
+  { S_STONE_HINT_FMT,  "%u" },
+  { S_STONE_ASK_FMT,   "%s" },
+  { S_NEW_STONE_FMT,   "%s" },
+  { S_TRIP_BACK_FMT,   "%u,%u" },
+  { S_TRIP_HOME_FMT,   "%s" },
+  { S_TRIP_SEEN_FMT,   "%s" },
+  { S_DANCE_FMT,       "%u,%u" },
+  { S_BIRTHDAY_FMT,    "%u" },
+  { S_D_TRIP,          "%s" },
+  { S_D_BDAY,          "%u" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 
