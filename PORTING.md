@@ -543,16 +543,28 @@ clocks as a slave and sends 16-bit data on GPIO11; the init follows
 `esp_codec_dev`'s `es7210.c`, with 30 dB of gain on the first two
 microphones. It is powered only while the pet can react: screen on and not
 dimmed, the main scene with the pet awake and home, or the balloon game.
-A task reads 50 ms windows and queues their RMS and peak; `micdetect.h` turns
-them into events, holding off while the sketch's own sounds play or the motor
-runs. Measured on the board: silence 15–25 RMS, a voice 300–700, music
-100–400, a clap a lone peak that clips, blowing 1500–6800 for over a second.
+A task reads 50 ms windows and queues their RMS, their peak, the RMS of their
+quietest 10 ms and their biggest jump between two 10 ms RMS in a row;
+`micdetect.h` turns them into events. It holds off while the
+sketch's own sounds play or the motor runs, and for 500 ms after a knob detent
+or a touch: a detent clicks as loud as a clap, and louder on the microphone
+next to the knob. A session recorded on the board is in `test/mic_samples.h`:
+the room 40–55 RMS; a clap clips and jumps to 6000–10000 within 10 ms, then
+rings for about 150 ms; a knock can clip too but dies at once; a voice up close
+1000–3000 and a TV show 150–250, both stopping and starting again between
+words; music 500–2500, which flows (heavy metal the least, for its drums);
+blowing 1500–6800 for over a second.
 
-- **Clap:** a peak of 8000 after quiet, quiet again at once. The pet looks up
-  with hearts and a "!" bubble; it gives joy at most every 10 s.
-- **Music or talking:** sound above 80 RMS for 4.5 s, until a 1.5 s gap. The pet
-  dances under coloured lights with notes; after 4 s it counts, for 6 joy and
-  a point of bond, up to 5 times a day (`dance`, `dday`).
+- **Double clap:** two windows that clip (16000), reach 2500 RMS at three times
+  the window before, and keep 18% of it in the next; the second 100–700 ms
+  after the first. A single clap does nothing. The pet looks up with hearts and
+  a "!" bubble; it gives joy at most every 10 s.
+- **Music:** over the last 4 s, a median above 150 RMS, at most 8 windows
+  whose quietest 10 ms falls under half of it and at most 10 that jump by over
+  half between two 10 ms. Voices and TV give 19 or more of the first and 13 or
+  more of the second; heavy metal can take some 10 s to pass. It ends after a 1.5 s gap. The pet dances under coloured
+  lights with notes; after 4 s it counts, for 6 joy and a point of bond, up to
+  5 times a day (`dance`, `dday`).
 - **Blowing:** 1000 RMS for 600 ms. On the main screen it blows out the
   birthday candles; in the balloon game its level is the lift.
 

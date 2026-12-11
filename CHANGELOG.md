@@ -50,9 +50,10 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   a stone. BRING BACK, where the buttons were, calls it home early with the
   share of all that its time away earned. The setup screen closes with ✕.
 - **It hears you (P4 Knob).** The board's microphones listen while the pet is on
-  screen and awake. A clap makes it look up with hearts and a "!"; music or
-  talking for about 5 seconds makes it dance, with notes and lights, and a little joy up
-  to 5 times a day. Its own sounds and the motor are ignored.
+  screen and awake. A double clap makes it look up with hearts and a "!";
+  music for about 5 seconds makes it dance, with notes and lights, and a little
+  joy up to 5 times a day. Talking, a TV, knocks, its own sounds, the motor, the
+  knob and touches are ignored.
 - **Birthdays.** Each day of life brings a cake with candles to blow out at the
   board's microphone (P4 Knob), for joy, bond and a line in the diary.
 - **Sparring (P4 Knob).** FIGHT on the card's battle page calls a rival of any

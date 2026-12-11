@@ -2,7 +2,7 @@
 
 **Español** · [English](GUIDE.md)
 
-Cada pantalla es una captura real de la AMOLED redonda de 466x466 de la Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 con el firmware actual y la placa en español. Algunas (una expedición, un cumpleaños, una palmada) se prepararon solo en RAM para la captura.
+Cada pantalla es una captura real de la AMOLED redonda de 466x466 de la Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 con el firmware actual y la placa en español. Algunas (una expedición, un cumpleaños, una doble palmada) se prepararon solo en RAM para la captura.
 
 Los números de cada regla (lo rápido que bajan las necesidades, los niveles de evolución, las probabilidades) están en el [Game manual](../README.md#game-manual-the-actual-numbers) del README, en inglés; cómo está hecha cada parte, en [PORTING.md](../PORTING.md).
 
@@ -58,10 +58,10 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 
 | Para | Haz esto |
 | --- | --- |
-| Llamar su atención | Da una palmada seca: levanta la vista con corazones y un "!". A veces eso le da felicidad. |
-| Hacerlo bailar | Pon música o habla cerca de la placa unos 5 segundos: baila bajo luces de colores, con algo de felicidad hasta 5 veces al día. |
+| Llamar su atención | Da dos palmadas seguidas (clap-clap): levanta la vista con corazones y un "!". A veces eso le da felicidad. Una sola palmada, un golpe en la mesa u otros ruidos secos no hacen nada. |
+| Hacerlo bailar | Pon música cerca de la placa unos 5 segundos: baila bajo luces de colores, con algo de felicidad hasta 5 veces al día. Hablar o la tele no lo hacen bailar. |
 | Celebrar su cumpleaños | Cada día de vida trae una tarta. Sopla a la placa para apagar las velas: felicidad, vínculo y una línea en el diario. |
-| Saber cuándo escucha | Solo con la pantalla encendida, en la escena principal, con el pet despierto y en casa, o en el juego del globo. No hace caso de sus propios sonidos ni del motor. |
+| Saber cuándo escucha | Solo con la pantalla encendida, en la escena principal, con el pet despierto y en casa, o en el juego del globo. No hace caso de sus propios sonidos ni del motor, ni del momento justo después de girar la rueda o tocar la pantalla. |
 
 ### La placa
 
@@ -145,7 +145,7 @@ Los micrófonos de la placa escuchan mientras el pet está en pantalla y despier
 
 <table>
 <tr>
-<td valign="top" width="256"><img src="img/es/clap.png" width="240" alt="Una palmada"><br><b>Una palmada</b><br>Corazones, un bocadillo con "!" y ondas de sonido; levanta la vista.</td>
+<td valign="top" width="256"><img src="img/es/clap.png" width="240" alt="Doble palmada"><br><b>Doble palmada</b><br>Corazones, un bocadillo con "!" y ondas de sonido; levanta la vista.</td>
 <td valign="top" width="256"><img src="img/es/dance.png" width="240" alt="Música"><br><b>Música</b><br>Baila bajo luces de colores; el contador muestra la felicidad del día.</td>
 <td valign="top" width="256"><img src="img/es/birthday.png" width="240" alt="Su cumpleaños"><br><b>Su cumpleaños</b><br>Una vela por cada día de vida, hasta cinco. Sóplalas.</td>
 </tr>

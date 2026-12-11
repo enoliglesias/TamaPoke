@@ -2,7 +2,7 @@
 
 **English** · [Español](GUIDE.es.md)
 
-Every screen below is a capture of the real 466x466 round AMOLED of the Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 running the current firmware, with the board set to English. Some (an expedition, a birthday, a clap) were set up in RAM only for the capture.
+Every screen below is a capture of the real 466x466 round AMOLED of the Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75 running the current firmware, with the board set to English. Some (an expedition, a birthday, a double clap) were set up in RAM only for the capture.
 
 The numbers behind each rule (how fast needs drop, evolution levels, odds) are in the [Game manual](../README.md#game-manual-the-actual-numbers) of the README; how each part is built is in [PORTING.md](../PORTING.md).
 
@@ -58,10 +58,10 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 
 | To | Do this |
 | --- | --- |
-| Call its attention | Clap once, sharply: it looks up with hearts and a "!". Now and then that gives it joy. |
-| Make it dance | Play music or talk near the board for about 5 seconds: it dances under coloured lights, with a little joy up to 5 times a day. |
+| Call its attention | Clap twice, quickly (clap-clap): it looks up with hearts and a "!". Now and then that gives it joy. One clap, knocks and other bangs do nothing. |
+| Make it dance | Play music near the board for about 5 seconds: it dances under coloured lights, with a little joy up to 5 times a day. Talking or a TV show does not make it dance. |
 | Celebrate its birthday | Each day of life brings a cake. Blow at the board to put the candles out: joy, bond and a line in the diary. |
-| Know when it listens | Only with the screen on, on the main scene, the pet awake and at home, or in the balloon game. Its own sounds and the motor are ignored. |
+| Know when it listens | Only with the screen on, on the main scene, the pet awake and at home, or in the balloon game. Its own sounds and the motor are ignored, and so is the moment after a turn of the knob or a touch. |
 
 ### The board
 
@@ -145,7 +145,7 @@ The board's microphones listen while the pet is on screen and awake.
 
 <table>
 <tr>
-<td valign="top" width="256"><img src="img/en/clap.png" width="240" alt="A clap"><br><b>A clap</b><br>Hearts, a "!" bubble and sound waves; it looks up.</td>
+<td valign="top" width="256"><img src="img/en/clap.png" width="240" alt="A double clap"><br><b>A double clap</b><br>Hearts, a "!" bubble and sound waves; it looks up.</td>
 <td valign="top" width="256"><img src="img/en/dance.png" width="240" alt="Music"><br><b>Music</b><br>It dances under coloured lights; the counter shows the day's joy.</td>
 <td valign="top" width="256"><img src="img/en/birthday.png" width="240" alt="Its birthday"><br><b>Its birthday</b><br>A candle for each day of life, up to five. Blow them out.</td>
 </tr>

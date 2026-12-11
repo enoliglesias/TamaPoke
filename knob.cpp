@@ -28,6 +28,7 @@ static portMUX_TYPE pinLock_ = portMUX_INITIALIZER_UNLOCKED;
 static portMUX_TYPE stepLock_ = portMUX_INITIALIZER_UNLOCKED;
 static int pending_ = 0;
 static volatile bool ticks_ = false;
+static volatile uint32_t lastEdgeMs_ = 0;
 
 // Every edge only restarts the settle time; the task decides once the level holds
 static void IRAM_ATTR knobIsr(void *arg) {
@@ -36,6 +37,7 @@ static void IRAM_ATTR knobIsr(void *arg) {
   pin->lastEdgeUs = (uint32_t)esp_timer_get_time();
   pin->settling = true;
   portEXIT_CRITICAL_ISR(&pinLock_);
+  lastEdgeMs_ = (uint32_t)(esp_timer_get_time() / 1000);  // what millis() reads
   BaseType_t woken = pdFALSE;
   vTaskNotifyGiveFromISR(task_, &woken);
   portYIELD_FROM_ISR(woken);
@@ -110,4 +112,6 @@ int knobTakeSteps() {
 }
 
 void knobSetTicks(bool on) { ticks_ = on; }
+
+uint32_t knobLastMoveMs() { return lastEdgeMs_; }
 #endif

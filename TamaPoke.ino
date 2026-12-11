@@ -412,9 +412,10 @@ bool stonePick = false;
 #endif
 
 #if HAS_MIC
-// The microphones' reactions on the main screen: a clap makes the pet jump to
+// The microphones' reactions on the main screen: a double clap makes the pet jump to
 // it, music makes it dance, and a blow puts its birthday candles out.
 micdet::Detector micDet;
+uint32_t touchAt = 0;  // a finger on the panel: its taps reach the microphones
 uint32_t clapUntil = 0, lastClapJoy = 0;
 bool dancing = false, danceCounted = false;
 uint32_t danceSince = 0, danceTagUntil = 0, bdayDoneUntil = 0;
@@ -2110,6 +2111,9 @@ void handleTouch() {
   if (TOUCH_WIRE.endTransmission() != 0) return;  // no responde: se reintenta en 20 ms
   int16_t x, y;
   bool pressed = touch.getPoint(&x, &y, 1) > 0;
+#if HAS_MIC
+  if (pressed) touchAt = millis();
+#endif
 #if defined(BOARD_SPOTPEAR_BALL128)
   // panel pixel (0..239, edge reads clamped) -> 480 canvas the UI is laid out in
   x = constrain(x, 0, PANEL_WIDTH - 1) * 2;
@@ -5347,7 +5351,7 @@ static bool mainScreenShown() {
 }
 
 // Listens while the pet can react (awake on the main screen, or the balloon
-// game) and turns the sound into what it does: a clap, a dance, the candles.
+// game) and turns the sound into what it does: a double clap, a dance, the candles.
 void micTick(uint32_t now) {
   const bool looking = !screenOff && dimStage == DIM_AWAKE && !screenIsLocked();
   const bool game = miniGame == MG_BALLOON && !miniOverUntil;
@@ -5359,9 +5363,12 @@ void micTick(uint32_t now) {
     dancing = false;
     return;
   }
+  // a detent or a tap clicks as loud as a clap
+  const auto recent = [now](uint32_t t) { return (int32_t)(now - t) < (int32_t)micdet::kInputMuteMs; };
+  const bool handled = recent(knobLastMoveMs()) || recent(touchAt);
   micdet::Window w;
   while (micTake(w)) {
-    if (audioPlaying() || hapticBusy()) {  // its own sounds are not the room's
+    if (audioPlaying() || hapticBusy() || handled) {  // its own sounds are not the room's
       micDet.hold();
       continue;
     }

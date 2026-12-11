@@ -383,16 +383,29 @@ static void micTask(void *) {
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
     }
-    double sum = 0;
+    const size_t n = want / 2, subN = n / 5;  // 10 ms of both slots
+    double sum = 0, sub[5] = {};
     int peak = 0;
-    for (size_t i = 0; i < want / 2; i++) {
+    for (size_t i = 0; i < n; i++) {
       const int s = rb[i];
       sum += (double)s * s;
+      sub[i / subN] += (double)s * s;
       if (abs(s) > peak) peak = abs(s);
     }
+    double lo = 0, jump = 0;
+    for (int k = 0; k < 5; k++) {
+      sub[k] = sqrt(sub[k] / subN);
+      if (!k || sub[k] < lo) lo = sub[k];
+      if (k && sub[k] + sub[k - 1] > 0) {
+        const double j = fabs(sub[k] - sub[k - 1]) * 200 / (sub[k] + sub[k - 1]);
+        if (j > jump) jump = j;
+      }
+    }
     micdet::Window w;
-    w.rms = (uint16_t)sqrt(sum / (want / 2));
+    w.rms = (uint16_t)sqrt(sum / n);
     w.peak = (uint16_t)(peak > 65535 ? 65535 : peak);
+    w.lo = (uint16_t)lo;
+    w.jump = (uint8_t)jump;  // at most 200
     xQueueSend(gMicQ, &w, 0);  // a full queue drops it: the loop is behind
   }
 }

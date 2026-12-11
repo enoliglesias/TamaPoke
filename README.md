@@ -31,7 +31,7 @@ train it and complete them all (shinies included).
   catching fruit and a balloon you lift by blowing at the board.
 - **[Evolution stones](PORTING.md#evolution-stones)** won in the minigames, for the Pokémon that evolve with
   one, and **[expeditions](PORTING.md#expeditions)** of 1 to 8 hours that bring back stones and new species.
-- **[Microphone](PORTING.md#microphone):** the pet reacts to claps, dances to music and blows out the candles
+- **[Microphone](PORTING.md#microphone):** the pet reacts to a double clap, dances to music and blows out the candles
   of its birthday cake, one for each day of life.
 - **[Wild encounters](PORTING.md#wild-encounters):** Pokémon of the biome walk by and can be battled; FIGHT
   on the card spars with stronger and stronger rivals.
