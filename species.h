@@ -12,6 +12,7 @@
 #define UI_INK 0x2946  // #2a2a36
 #define UI_INK_NIGHT 0xDEFE  // #d8dcf0
 #define UI_TRACK 0xDE97  // #d8d2bd
+#define UI_MUTED 0x6B2A  // #6b6556: secondary text, 5:1 on UI_BG_DAY (UI_TRACK was 1.3:1)
 #define UI_BAR_OK 0x5DCD  // #58b868
 #define UI_BAR_WARN 0xED07  // #e8a23c
 #define UI_BAR_BAD 0xEA87  // #e8503a
@@ -431,22 +432,43 @@ static const char* const SPR_ICON_PLAY[16] = {  // 16x16
   "................",
 };
 
-static const char* const SPR_ICON_LIGHT[16] = {  // 16x16
+// The sleep button: a bed while it is awake (put it to bed), the sun while it
+// sleeps (wake it up). A moon read as "night mode" more than as "go to sleep".
+static const char* const SPR_ICON_SLEEP[16] = {  // 16x16
   "................",
+  "..........kkkkk.",
+  ".............k..",
+  "............k...",
+  "...........k....",
+  "..........kkkkk.",
+  "kk..............",
+  "kck.............",
+  "kck.kkkkkkkkkkk.",
+  "kckkwwwkbbbbbbbk",
+  "kckwwwwkbbbbbbbk",
+  "kckkkkkkbbbbbBBk",
+  "kcccccccccccccck",
+  "kCCCCCCCCCCCCCCk",
+  "kkkkkkkkkkkkkkkk",
+  "kk............kk",
+};
+
+static const char* const SPR_ICON_WAKE[16] = {  // 16x16
   "................",
-  "................",
-  "......kk....f...",
-  "....kkk.........",
-  "....kfk......f..",
-  "...kffk.........",
-  "...kffk.........",
-  "...kfffk........",
-  "...kffffk.......",
-  "...kfffffkk.kk..",
-  "....kffffffkk...",
-  "....kkfffffkk...",
-  "......kkkkk.....",
-  "................",
+  ".......o........",
+  "..o....o....o...",
+  "...o.......o....",
+  "......kkkk......",
+  ".....kffffk.....",
+  "....kffffffk....",
+  ".oo.kffffffk.oo.",
+  "....kffffffk....",
+  "....kYffffYk....",
+  ".....kYYYYk.....",
+  "......kkkk......",
+  "...o.......o....",
+  "..o....o....o...",
+  ".......o........",
   "................",
 };
 

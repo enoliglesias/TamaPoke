@@ -72,7 +72,7 @@
 enum KnobCtx : uint8_t { KC_NONE, KC_STARTER, KC_FEED, KC_CARD, KC_GALLERY, KC_CLOCK, KC_GAME, KC_BATTLE, KC_SHIELD,
                          KC_GAMEMENU, KC_MINI, KC_TRIP, KC_STONE };
 // One pill of the settings row (clock screen); w = 0 when the board has no such setting
-#define PILL_H 30
+#define PILL_H 40
 enum SettingPill : uint8_t { PILL_SND, PILL_VIB, PILL_BRI, PILL_LANG, PILL_COUNT };
 struct PillRect { int16_t x, y, w; };
 
@@ -226,6 +226,7 @@ char nameBuf[12] = "";
 uint8_t nameLen = 0;
 uint8_t cardPage = 0;         // 0 perfil, 1 stats+medallas
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
+bool clockDirty = false;      // a field was changed: only then does OK set the clock
 ClockFields clockF = { kClockFirstYear, 1, 1, 12, 0 };  // fecha y hora en edicion
 
 // escena de bano: espuma sobre el bicho y limpieza al reventar
@@ -495,7 +496,7 @@ struct Btn {
 Btn buttons[4] = {
   { 140 + UI_DX, 390, SPR_ICON_FOOD },   // comer
   { 202 + UI_DX, 404, SPR_ICON_PLAY },   // jugar
-  { 264 + UI_DX, 404, SPR_ICON_LIGHT },  // luz
+  { 264 + UI_DX, 404, SPR_ICON_SLEEP },  // luz: cama despierto, sol dormido
   { 326 + UI_DX, 390, SPR_ICON_CLEAN },  // bano
 };
 #define BTN_HALF 26  // boton de 52x52
@@ -1996,6 +1997,7 @@ void handleKnob() {
       break;
     case KC_CLOCK:
       clockStepField(clockF, clockField, steps);
+      clockDirty = true;
       break;
     case KC_GAME:
       gameKnob = true;
@@ -4177,7 +4179,7 @@ void renderBattle() {
     const int bx = CX - 158 + i * 108;
     if (choosing && knobSel == i) drawKnobFocus(bx - 4, BT_BTN_Y - 4, 108, BT_BTN_H + 8, 14, true);
     gfx->fillRoundRect(bx, BT_BTN_Y, 100, BT_BTN_H, 12, choosing ? FILL[i] : UI_TRACK);
-    gfx->setTextColor(UI_WHITE);
+    gfx->setTextColor(choosing ? UI_WHITE : UI_MUTED);
     setSize(textW(T(MOVE[i]), 2) <= 96 ? 2 : 1);
     setCur(bx + 50 - textW(T(MOVE[i]), textW(T(MOVE[i]), 2) <= 96 ? 2 : 1) / 2, BT_BTN_Y + 15);
     printT(T(MOVE[i]));
@@ -5057,7 +5059,7 @@ void drawTripReport() {
     setCur(CX - 100, 164);
   } else {
     snprintf(b, sizeof(b), "%s", T(S_TRIP_NO_STONE));
-    gfx->setTextColor(UI_TRACK);
+    gfx->setTextColor(UI_MUTED);
     setCur(centerX(b, 2), 164);
   }
   printT(b);
@@ -5082,7 +5084,7 @@ void drawTripReport() {
     setCur(centerX(b, 2), 280);
     printT(b);
   }
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setCur(centerX(T(S_TAP_ON), 2), 318);
   printT(T(S_TAP_ON));
 }
@@ -5156,7 +5158,7 @@ void renderCardBag() {
     drawMap(SPR_STONES[i], 16, x - 24, y, 3, !have);
     char n[6];
     snprintf(n, sizeof(n), "x%u", pet.stones[i]);
-    gfx->setTextColor(fit ? UI_WHITE : (have ? UI_INK : 0x8410));
+    gfx->setTextColor(fit ? UI_WHITE : (have ? UI_INK : UI_MUTED));
     setSize(2);
     setCur(x - textW(n, 2) / 2, y + 62);
     printT(n);
@@ -5173,7 +5175,7 @@ void renderCardBag() {
     printT(b);
   }
   snprintf(b, sizeof(b), T(S_STONE_HINT_FMT), STONE_MIN_LEVEL);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setCur(centerX(b, 2), 296);
   printT(b);
 }
@@ -5509,6 +5511,7 @@ void openClock() {
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   clockEditFields(e, clockF);
   clockOpen = true;
+  clockDirty = false;
 #if HAS_SAVE_BACKUP
   bkPanel = false;
 #endif
@@ -5531,6 +5534,9 @@ void applyClock() {
 #define CLOCK_BTN_Y 220    // - and +
 #define CLOCK_BTN_W 96
 #define CLOCK_BTN_H 58
+#define CLOCK_PILL_Y 288   // sound, vibration, brightness, language
+#define CLOCK_OK_Y 344     // cancel | OK
+#define CLOCK_OK_H 48
 
 // Where each field's digits are: x, y, w, h of its highlight.
 static void clockFieldBox(uint8_t f, int &x, int &y, int &w, int &h) {
@@ -5558,9 +5564,9 @@ void drawClockBtn(int x, int y, const char *l) {
 // Each pill cycles its value when tapped.
 static PillRect settingsPill(uint8_t i) {
 #if HAS_HAPTIC
-  return { (int16_t)(CX - 202 + i * 104), 296, 92 };  // four narrower pills in the same row
+  return { (int16_t)(CX - 202 + i * 104), CLOCK_PILL_Y, 92 };  // four narrower pills in the same row
 #else
-  static const PillRect R[PILL_COUNT] = { {34 + UI_DX, 296, 96}, {0, 0, 0}, {183 + UI_DX, 296, 100}, {336 + UI_DX, 296, 96} };
+  static const PillRect R[PILL_COUNT] = { {34 + UI_DX, CLOCK_PILL_Y, 96}, {0, 0, 0}, {183 + UI_DX, CLOCK_PILL_Y, 100}, {336 + UI_DX, CLOCK_PILL_Y, 96} };
   return R[i];
 #endif
 }
@@ -5569,7 +5575,7 @@ static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT"
 // tres barras crecientes (brillo, volumen); las `lit` primeras van rellenas
 static void drawLevelBars(int x, int pillY, int lit) {
   for (int i = 0; i < 3; i++) {
-    int bh = 8 + i * 5, bx = x + i * 14, by = pillY + PILL_H - 6 - bh;
+    int bh = 8 + i * 5, bx = x + i * 14, by = pillY + PILL_H / 2 + 9 - bh;  // bottoms aligned, centred as a group
     if (i < lit) gfx->fillRect(bx, by, 9, bh, UI_BAR_OK);
     gfx->drawRect(bx, by, 9, bh, UI_INK);
   }
@@ -5588,6 +5594,25 @@ static void drawPillFrame(const PillRect &p) {
   gfx->drawRoundRect(p.x, p.y, p.w, PILL_H, 8, UI_INK);
 }
 
+// A cross, 3 px thick, in ink.
+static void drawCross(int cx, int cy, int r) {
+  for (int d = -1; d <= 1; d++) {
+    gfx->drawLine(cx - r + d, cy - r, cx + r + d, cy + r, UI_INK);
+    gfx->drawLine(cx - r + d, cy + r, cx + r + d, cy - r, UI_INK);
+  }
+}
+
+// The round close button of the full-screen panels (card, Pokedex, backup). It
+// replaced a line of faint text ("tap: back") that few read; the tap areas that
+// close the panels stay as they were, the button only shows where to tap.
+#define CLOSE_R 20
+static void drawCloseButton(int cx, int cy) {
+  gfx->fillCircle(cx, cy, CLOSE_R, UI_WHITE);
+  gfx->drawCircle(cx, cy, CLOSE_R, UI_INK);
+  gfx->drawCircle(cx, cy, CLOSE_R - 1, UI_INK);
+  drawCross(cx, cy, 7);
+}
+
 #if HAS_SAVE_BACKUP
 #define BK_COPY_Y 236  // the two buttons of the backup panel
 #define BK_RESTORE_Y 302
@@ -5595,7 +5620,7 @@ static void drawPillFrame(const PillRect &p) {
 
 static void drawBackupBtn(int y, const char *label, uint16_t fill) {
   gfx->fillRoundRect(CX - 140, y, 280, BK_BTN_H, 14, fill);
-  gfx->setTextColor(UI_WHITE);
+  gfx->setTextColor(fill == UI_TRACK ? UI_MUTED : UI_WHITE);  // greyed: still readable
   setSize(2);
   setCur(centerX(label, 2), y + 19);
   printT(label);
@@ -5629,7 +5654,7 @@ static void renderBackupPanel() {
       printT(l);
     }
   } else {
-    gfx->setTextColor(UI_TRACK);
+    gfx->setTextColor(UI_MUTED);
     setSize(2);
     setCur(centerX(T(S_NO_BACKUP), 2), 150);
     printT(T(S_NO_BACKUP));
@@ -5643,10 +5668,7 @@ static void renderBackupPanel() {
   }
   drawBackupBtn(BK_COPY_Y, T(S_BACKUP_NOW), UI_BAR_OK);
   drawBackupBtn(BK_RESTORE_Y, T(bkConfirm ? S_SURE : S_RESTORE), !bkInfo ? UI_TRACK : bkConfirm ? UI_BAR_BAD : UI_BAR_WARN);
-  gfx->setTextColor(UI_TRACK);
-  setSize(2);
-  setCur(centerX(T(S_BACK), 2), 392);
-  printT(T(S_BACK));
+  drawCloseButton(CX, 400);
   flushUI();
 }
 
@@ -5771,14 +5793,18 @@ void renderClock() {
     snprintf(lp, sizeof(lp), "%s >", LANG_CODES[gLang]);
     gfx->setTextColor(UI_INK);
     setSize(2);
-    setCur(p.x + (p.w - textW(lp, 2)) / 2, p.y + 8);
+    setCur(p.x + (p.w - textW(lp, 2)) / 2, p.y + (PILL_H - 14) / 2);
     printT(lp);
   }
 
-  gfx->fillRoundRect(133 + UI_DX, 340, 200, 48, 14, UI_BAR_OK);
-  gfx->setTextColor(UI_BG_DAY);
+  // cancel and OK: the date and time only change with OK; the pills apply at once
+  gfx->fillRoundRect(CX - 150, CLOCK_OK_Y, 140, CLOCK_OK_H, 14, UI_WHITE);
+  gfx->drawRoundRect(CX - 150, CLOCK_OK_Y, 140, CLOCK_OK_H, 14, UI_INK);
+  drawCross(CX - 80, CLOCK_OK_Y + CLOCK_OK_H / 2, 8);
+  gfx->fillRoundRect(CX + 10, CLOCK_OK_Y, 140, CLOCK_OK_H, 14, UI_BAR_OK);
+  gfx->setTextColor(UI_WHITE);
   setSize(3);
-  setCur(CX - 18, 352);
+  setCur(CX + 80 - 18, CLOCK_OK_Y + 13);
   printT("OK");
 
 #if HAS_SAVE_BACKUP
@@ -5787,7 +5813,7 @@ void renderClock() {
   setCur(centerX(T(S_BACKUP_LINK), 2), 404);
   printT(T(S_BACKUP_LINK));
 #else
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setSize(2);
   setCur(centerX(T(S_CLOCK_CANCEL), 2), 410);
   printT(T(S_CLOCK_CANCEL));
@@ -5858,13 +5884,14 @@ void clockTap(int16_t x, int16_t y) {
     hapticPlay(HFX_TICK);
     return;
   }
-  if (y >= 214 && y < 284) {  // - and + change it; the field's name between them is a gap
+  if (y >= 214 && y < 280) {  // - and + change it; the field's name between them is a gap
     if (x < CX - 200 || x > CX + 200 || abs(x - CX) < 30) return;
     clockStepField(clockF, clockField, x < CX ? -1 : 1);
+    clockDirty = true;
     hapticPlay(HFX_TICK);
     return;
   }
-  if (y >= 284 && y < 334) {  // the pills
+  if (y >= 280 && y < 338) {  // the pills
     int best = -1, bestD = 0;
     for (uint8_t i = 0; i < PILL_COUNT; i++) {
       const PillRect p = settingsPill(i);
@@ -5878,9 +5905,12 @@ void clockTap(int16_t x, int16_t y) {
     if (best >= 0) settingsPillTap((uint8_t)best);
     return;
   }
-  if (y >= 334 && y <= 398 && x >= 110 + UI_DX && x <= 356 + UI_DX) {
+  if (y >= 338 && y <= 398 && abs(x - CX) <= 160) {  // cancel | OK
     hapticPlay(HFX_TICK);
-    applyClock();
+    // OK with nothing changed only closes: setting the clock would put it back
+    // to the minute the screen was opened
+    if (x >= CX && clockDirty) applyClock();
+    else clockOpen = false;
   }
 }
 
@@ -5930,7 +5960,7 @@ void drawMedalBadge(int x, int y, int i) {
   bool got = pet.hasMedal(1 << i);
   gfx->fillRoundRect(x, y, 100, 24, 6, got ? UI_BAR_OK : UI_TRACK);
   if (!got) gfx->drawRoundRect(x, y, 100, 24, 6, UI_TRACK);
-  gfx->setTextColor(got ? UI_BG_DAY : 0x9492);
+  gfx->setTextColor(got ? UI_BG_DAY : UI_MUTED);
   setSize(2);
   setCur(x + (100 - textW(medalLabel(i), 2)) / 2, y + 5);
   printT(medalLabel(i));
@@ -5958,7 +5988,7 @@ void renderCardProfile() {
     const char *sp = dexName(pet.speciesId);
     char par[32];
     snprintf(par, sizeof(par), "(%s)", sp);
-    gfx->setTextColor(UI_TRACK);
+    gfx->setTextColor(UI_MUTED);
     setSize(2);
     setCur(centerX(par, 2), 64);   // medido, no contado en bytes
     printT(par);
@@ -6009,7 +6039,7 @@ void renderCardProfile() {
     printT(nd);
   }
 
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setCur(centerX(T(S_RENAME_HINT), 2), 340);
   printT(T(S_RENAME_HINT));
 }
@@ -6033,7 +6063,7 @@ void renderCardStats() {
   setCur(centerX(w, 2), 240);
   printT(w);
 #endif
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setSize(2);
   setCur(centerX(T(S_TRAIN), 2), 268);
   printT(T(S_TRAIN));
@@ -6046,7 +6076,7 @@ void renderCardStats() {
     const int bx = CARD_BTN_X0 + i * CARD_BTN_STEP;
     gfx->fillRoundRect(bx, 290, CARD_BTN_W, 46, 12, FILL[i]);
     const uint8_t sz = textW(T(LBL[i]), 2) <= CARD_BTN_W - 8 ? 2 : 1;
-    gfx->setTextColor(UI_BG_DAY);
+    gfx->setTextColor(i == 2 && !canFight ? UI_MUTED : UI_BG_DAY);
     setSize(sz);
     setCur(bx + CARD_BTN_W / 2 - textW(T(LBL[i]), sz) / 2, sz == 2 ? 305 : 309);
     printT(T(LBL[i]));
@@ -6099,7 +6129,7 @@ void renderCardMedals() {
       setCur(x + 16, y + 13);
       printT("v");
     }
-    gfx->setTextColor(g ? UI_BG_DAY : 0x8410);
+    gfx->setTextColor(g ? UI_BG_DAY : UI_MUTED);
     setSize(2);
     setCur(x + 44, y + 14);
     printT(medalDesc(i));
@@ -6136,7 +6166,7 @@ void renderCardProgress() {
   printT(nx);
 
   // estado de evolucion
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setCur(centerX(T(S_EVO_LABEL), 2), 230);
   printT(T(S_EVO_LABEL));
   char evoBuf[32];
@@ -6214,7 +6244,7 @@ void renderCardDiary(int part) {
     const bool withDate = wd && wd + wt <= 2 * half;
     int x = CX - (withDate ? wd + wt : wt) / 2;
     if (withDate) {
-      gfx->setTextColor(UI_TRACK);
+      gfx->setTextColor(UI_MUTED);
       setCur(x, y);
       printT(date);
       x += wd;
@@ -6241,7 +6271,7 @@ void renderCard() {
 
   // a tap on either side turns the page: chevrons by the dots where there is one to go to
   const int dot0 = CX - (pages - 1) * 13;
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setSize(2);
   if (cardPage > 0) {
     setCur(dot0 - 34, 367);
@@ -6257,10 +6287,7 @@ void renderCard() {
     if (i == cardPage) gfx->fillCircle(dot0 + i * 26, 374, 5, UI_INK);
     else gfx->drawCircle(dot0 + i * 26, 374, 4, UI_INK);
   }
-  gfx->setTextColor(UI_TRACK);
-  setSize(2);
-  setCur(centerX(T(S_BACK), 2), 398);
-  printT(T(S_BACK));
+  drawCloseButton(CX, 414);
   flushUI();
 }
 
@@ -6338,6 +6365,8 @@ void keyboardTap(int16_t x, int16_t y) {
 #define GAL_X (73 + UI_DX)
 #define GAL_Y 84
 #define GAL_CELL 80
+#define GAL_CLOSE_Y 418
+#define SEEN_DOT 0x4C98  // a species met in the wild but not raised
 
 // dibuja una miniatura centrada en su celda; sil=true la pinta en tinta
 void drawThumb(const uint8_t *b, int x, int y, int s, bool sil) {
@@ -6448,10 +6477,7 @@ void renderGallery() {
     }
     const bool canAdopt = pet.canAdopt(galleryDetail);
     if (canAdopt) drawAdoptButton();
-    gfx->setTextColor(UI_INK);
-    setSize(2);
-    setCur(centerX(T(S_DETAIL_BACK), 2), 408);
-    printT(T(S_DETAIL_BACK));
+    drawCloseButton(CX, 414);
     if (galleryAsk && canAdopt) drawAdoptDialog();
     flushUI();
     return;
@@ -6466,7 +6492,7 @@ void renderGallery() {
   snprintf(head, sizeof(head), T(S_POKEDEX_FMT), pet.registeredCount());
   gfx->setTextColor(UI_INK);
   setSize(3);
-  setCur(centerX(head, 3), 36);
+  setCur(centerX(head, 3), 33);
   printT(head);
 
   for (int r = 0; r < 4; r++) {
@@ -6480,7 +6506,7 @@ void renderGallery() {
 #if HAS_ENCOUNTERS
         const bool metOnly = !pet.isRegistered(dex) && pet.isSeen(dex);
         drawThumb(t, x, y, 2, !pet.isRegistered(dex) && !metOnly);
-        if (metOnly) gfx->fillCircle(x + 10, y + 10, 4, UI_TRACK);  // met in the wild, not raised
+        if (metOnly) gfx->fillCircle(x + 10, y + 10, 4, SEEN_DOT);  // met in the wild, not raised
 #else
         drawThumb(t, x, y, 2, !pet.isRegistered(dex));
 #endif
@@ -6493,7 +6519,7 @@ void renderGallery() {
       } else {
         char num[6];
         snprintf(num, sizeof(num), "%d", dex);
-        gfx->setTextColor(UI_TRACK);
+        gfx->setTextColor(UI_MUTED);
         setSize(2);
         setCur(x + 24, y + 32);
         printT(num);
@@ -6506,15 +6532,18 @@ void renderGallery() {
   for (int16_t d = 1; d <= DEX_COUNT; d++) seen += pet.isRegistered(d) || pet.isSeen(d);
   char sn[24];
   snprintf(sn, sizeof(sn), T(S_SEEN_FMT), seen);
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_MUTED);
   setSize(2);
-  setCur(centerX(sn, 2), 410);
+  const int sx = centerX(sn, 2) + 9;  // the dot of the grid first, as its legend
+  gfx->fillCircle(sx - 14, 77, 4, SEEN_DOT);
+  setCur(sx, 70);
   printT(sn);
 #endif
+  drawCloseButton(CX, GAL_CLOSE_Y);
   // puntos de pagina
   for (int i = 0; i < 10; i++) {
-    if (i == galleryPage) gfx->fillCircle(170 + UI_DX + i * 14, 436, 4, UI_INK);
-    else gfx->drawCircle(170 + UI_DX + i * 14, 436, 3, UI_INK);
+    if (i == galleryPage) gfx->fillCircle(170 + UI_DX + i * 14, 448, 4, UI_INK);
+    else gfx->drawCircle(170 + UI_DX + i * 14, 448, 3, UI_INK);
   }
   flushUI();
 }
@@ -6542,7 +6571,7 @@ void galleryTap(int16_t x, int16_t y) {
     galleryDirty = true;
     return;
   }
-  if (y < 72) {  // tocar la cabecera = salir
+  if (y < 72 || (y >= GAL_CLOSE_Y - CLOSE_R - 8 && abs(x - CX) <= CLOSE_R + 20)) {  // the title or the close button
     galleryOpen = false;
     galleryPmd.unload();
     return;
@@ -7159,7 +7188,8 @@ void drawButtons() {
     // durmiendo, con suelo de brillo (Guition) LUZ conserva su relleno claro: es el unico modo de despertar
     if ((!pet.sleeping || (i == 2 && BRIGHTNESS_FLOOR > 0)) && !pet.away()) gfx->fillRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, UI_WHITE);
     gfx->drawRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, inkColor());
-    if (!off) drawMap(buttons[i].icon, 16, buttons[i].cx - 16, buttons[i].cy - 16, 2, false);
+    const char *const *icon = i == 2 && pet.sleeping ? SPR_ICON_WAKE : buttons[i].icon;
+    if (!off) drawMap(icon, 16, buttons[i].cx - 16, buttons[i].cy - 16, 2, false);
   }
 }
 

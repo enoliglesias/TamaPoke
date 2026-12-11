@@ -297,7 +297,7 @@ also works.
 | `micdetect.h` | **New.** Turns the microphone's level into claps, blowing and music (below). Pure, covered by `test/test_micdetect.cpp`. |
 | `shield.h` | **New.** Shield game rules (below): the angle a finger or the knob gives, what blocks, the next rock. Pure, covered by `test/test_shield.cpp`. |
 | `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, the save as text for the backup (`exportSave` / `importSave` / `peekSave`), stones, expeditions, birthdays and the dance reward. Shared by every board; only the P4 sketch calls the battle, shield, weather, backup, stone, expedition and dance parts. |
-| `species.h` | The five stone icons (`SPR_STONES`). |
+| `species.h` | The five stone icons (`SPR_STONES`), the sleep button's bed and sun (`SPR_ICON_SLEEP`, `SPR_ICON_WAKE`) and `UI_MUTED` for secondary text. Shared by every board. |
 | `sdmon.h` / `sdmon.cpp` | `backupWrite` / `backupRead`: `/tamapoke/save.txt` and the one before, `save-1.txt`, written through a temporary file. |
 | `tools/shot.py` | **New.** Screenshot over serial (`SHOT`) as a PNG, optionally after `TAP`/`SWIPE`/`KNOB` commands. |
 | `tools/build_p4knob.sh` | **New.** P4 build, also used by CI. |
@@ -596,6 +596,17 @@ copy sat on the card.
   again and sends SLPOUT/DISPON without a reset (the CO5300 keeps its settings
   asleep), in about 270 ms; the canvas then takes one of the new buffers.
 - The IMU is not used.
+
+## Readability and closing panels
+
+Secondary text on the light panels (hints, diary dates, locked medals, greyed
+buttons, the card's page arrows) uses `UI_MUTED` (#6b6556, about 5:1 on the
+panel) instead of `UI_TRACK`, the colour of an empty bar, which was 1.3:1.
+The card, the Pokédex (grid and detail) and the backup panel draw a round ✕
+(`drawCloseButton`) where a line of "tap: back" text was; the tap areas that
+close them are as before, plus the button itself on the Pokédex grid. The
+settings have ✕ and OK, and OK only writes the clock when a field changed
+(`clockDirty`), so the time spent on the screen is not lost.
 
 ## Knob and vibration motor
 

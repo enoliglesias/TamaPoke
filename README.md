@@ -112,7 +112,7 @@ While **awake**, per minute:
 - 🥊 **Training bag:** trains **STRENGTH** (~4 hits = 1 pt, cap +18/session), tires it.
 - 🫧 **Bath:** clears poops, HYG → 100.
 - 👆 **Pet it:** +5 JOY + bond.
-- 🌙 **Sleep:** rest — ENE **+6/min**, needs drain ~**4× slower** with floors
+- 🛏️ **Sleep:** rest — ENE **+6/min**, needs drain ~**4× slower** with floors
   (FOOD 30 / JOY 35 / HYG 45). No poops, no slip-ups, can't run away while asleep.
 
 ### Eggs & who you get (spawn odds)
@@ -393,8 +393,9 @@ If one bottoms out it counts as a *slip-up*.
   hidden favourite that gives a bonus) and a lollipop (+happiness but it fattens;
   weight makes it sluggish).
 - ⚽ **Play** → the pokeball minigame (trains SPEED).
-- 🌙 **Light** → sleep/wake (recovers energy, dims the screen). While asleep,
-  needs decay much slower (rest).
+- 🛏️ **Sleep** → to bed / wake up (recovers energy, dims the screen); the
+  button shows a bed, or a sun while it sleeps. While asleep, needs decay much
+  slower (rest).
 - 🫧 **Bath** → a foam scene that cleans up the poops.
 
 **Touch gestures:**
@@ -402,8 +403,10 @@ If one bottoms out it counts as a *slip-up*.
 - Horizontal swipe = open the **Pokédex / gallery**.
 - Vertical swipe up = open the **stat card** (4 pages: Profile / Battle / Medals /
   Progress; swipe between them; tap the name on Profile to rename; on Battle the
-  "Train strength" button opens the bag).
-- Swipe down = **set the clock** and pick the **language** + sound on/off.
+  "Train strength" button opens the bag). The round ✕ at the bottom closes
+  the card and the Pokédex.
+- Swipe down = **settings**: date and time (kept with OK, dropped with ✕), sound,
+  vibration, brightness and language, which apply at once.
 - Long press (3 s) on the creature = **release** dialog.
 
 **Physical PWR button:** short = screen on/off · long (4 s) = full power-off

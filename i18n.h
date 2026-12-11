@@ -41,9 +41,9 @@ enum StrId : uint8_t {
   // ficha: combate
   S_BATTLE, S_STAT_ATK, S_STAT_DEF, S_STAT_SPE, S_STAT_WGT, S_TRAIN_STR,
   // ficha: medallas
-  S_MEDALS_FMT, S_BACK,
+  S_MEDALS_FMT,
   // teclado y galeria
-  S_NAME, S_DETAIL_BACK,
+  S_NAME,
   // barras
   S_BAR_FOOD, S_BAR_JOY, S_BAR_ENE, S_BAR_HYG,
   // marcador en vivo del minijuego

@@ -89,6 +89,19 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Changed
 
+- **Easier to read and to leave.** Hints, diary dates, locked medals, greyed
+  buttons and the card's page arrows were drawn in the colour of an empty bar
+  and could hardly be read; they now use a darker grey with five times the
+  contrast. The card, the Pokédex and the backup panel close with a round ✕
+  button at the bottom instead of a line of faint text ("tap: back"), and the
+  Pokédex no longer hides its exit in the title. Its "seen" count sits under
+  the title with the blue dot it explains.
+- **Settings.** Cancel (✕) and OK side by side, and taller sound, vibration,
+  brightness and language pills. OK only sets the clock when the date or time
+  was changed: before, it put the clock back to the minute the screen was
+  opened, losing however long you spent on the other settings.
+- **The sleep button shows a bed**, and the sun while it sleeps, to wake it: the
+  moon read as a night mode more than as "go to sleep".
 - **The battery gauge sits on a dark chip.** The green icon and percentage
   while charging were hard to read against the sky; the gauge now has a dark
   rounded background with a light rim, white text on battery and the same
