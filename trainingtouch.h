@@ -7,7 +7,7 @@
 class TrainingTouch {
  public:
   enum Action : uint8_t { NONE, HIT, EXIT };
-  static constexpr int EXIT_X = 153, EXIT_Y = 384, EXIT_W = 160, EXIT_H = 48;
+  static constexpr int EXIT_X = 133, EXIT_Y = 384, EXIT_W = 200, EXIT_H = 48;
   static constexpr uint32_t EXIT_HOLD_MS = 1000;
   static constexpr uint32_t REPORT_GAP_MS = 100;  // a missing stream cannot complete a hold
   static constexpr uint32_t POLL_MS = 20;  // restore the hardware-tested SensorLib cadence

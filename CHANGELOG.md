@@ -185,6 +185,10 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Fixed
 
+- **"Hold to exit" could hardly be read at night (P4 Knob).** The strength
+  training's exit button drew the night's light ink on a light grey that also
+  looked greyed out. It is now white with dark text and border, wider, and
+  fills orange while held.
 - **The bag promised stones to every pet (P4 Knob).** "Stone: from Lv.16" showed
   whatever the species, though only those that evolve by stone can use one, and
   slip-ups push the level up. It now says when the pet uses no stones, and

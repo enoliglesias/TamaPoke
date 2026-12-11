@@ -3595,11 +3595,14 @@ void renderSack() {
   // Visible, separated from the bag/count/time bar, fully inside the circle.
   const int ex = TrainingTouch::EXIT_X, ey = TrainingTouch::EXIT_Y;
   const int ew = TrainingTouch::EXIT_W, eh = TrainingTouch::EXIT_H;
-  gfx->fillRoundRect(ex, ey, ew, eh, 8, UI_TRACK);
+  // White with dark ink by day and night, as the other secondary buttons: the
+  // night ink on grey could hardly be read, and grey reads as a greyed-out button.
+  gfx->fillRoundRect(ex, ey, ew, eh, 14, UI_WHITE);
   int progress = (int)(ew * (exitHeld > 1000 ? 1000 : exitHeld) / 1000);
-  if (progress > 2) gfx->fillRoundRect(ex, ey, progress, eh, 8, UI_BAR_WARN);
-  gfx->drawRoundRect(ex, ey, ew, eh, 8, ink);
-  gfx->setTextColor(ink);
+  if (progress > 2) gfx->fillRoundRect(ex, ey, progress, eh, 14, UI_BAR_WARN);
+  gfx->drawRoundRect(ex, ey, ew, eh, 14, UI_INK);
+  gfx->drawRoundRect(ex + 1, ey + 1, ew - 2, eh - 2, 13, UI_INK);
+  gfx->setTextColor(UI_INK);
   setSize(2);
   setCur(centerX(T(S_HOLD_EXIT), 2), ey + 16);
   printT(T(S_HOLD_EXIT));

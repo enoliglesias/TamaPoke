@@ -15,6 +15,7 @@ TEST(TrainingTouch, TopAndBroadScreenAreHits) {
   }
   CHECK(!T::onPanel(0, 0)); CHECK(!T::onPanel(467, 233));
   CHECK(T::onPanel(T::EXIT_X, T::EXIT_Y + T::EXIT_H));
+  CHECK(T::onPanel(T::EXIT_X + T::EXIT_W - 1, T::EXIT_Y + T::EXIT_H));
 }
 TEST(TrainingTouch, ExitRequiresAContinuousOneSecondHold) {
   T t;
