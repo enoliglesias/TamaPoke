@@ -35,6 +35,7 @@ static uint32_t gAmpHoldUntil = 0;  // un efecto pedido en reposo mantiene el am
 static bool gAmpHold = false;       // (indicador aparte: asi la comparacion no falla al dar la vuelta millis())
 static uint32_t gAmpOnAt = 0;       // cuando se encendio el amplificador
 static QueueHandle_t gQ = nullptr;
+static volatile uint32_t gSoundUntil = 0;  // a sound effect is playing until about then
 
 // El NS4150B tarda bastante mas de 8 ms en estabilizarse tras cada apagado, asi
 // que encenderlo justo antes de cada efecto se comia los cortos: el jingle de
@@ -214,7 +215,9 @@ static void audioTask(void *) {
       // el NS4150B tarda mas de 8 ms en estabilizarse: si se acaba de encender, el efecto espera
       int32_t since = (int32_t)(millis() - gAmpOnAt);
       if (since >= 0 && since < 50) vTaskDelay(pdMS_TO_TICKS(50 - since));
+      gSoundUntil = millis() + 60000;  // until the last tone ends
       for (uint8_t i = 0; i < d.len; i++) playTone(d.n[i].f, d.n[i].ms);
+      gSoundUntil = millis() + 250;  // and its echo
     }
   }
 }
@@ -246,6 +249,8 @@ void audioBegin() {
 }
 
 bool audioBusy() { return gAmpHold && (int32_t)(gAmpHoldUntil - millis()) > 0; }
+
+bool audioPlaying() { return (int32_t)(gSoundUntil - millis()) > 0 || (gQ && uxQueueMessagesWaiting(gQ)); }
 
 void sfxPlay(uint8_t id) {
   if (gReady && gOn && gQ) {
@@ -303,6 +308,127 @@ void audioResume() {
 }
 
 #if AUDIO_CODEC_ES8389
+// ---- the microphones: an ES7210 ADC on the same I2S bus ----
+// The ES7210 is a slave on the codec's clocks and sends mics 1 and 2 as the two
+// slots of the stream the I2S driver already receives on DIN. Its setup is that
+// of Espressif's esp_codec_dev es7210.c (Apache-2.0) in slave mode, 16-bit
+// standard I2S, at 30 dB of gain. It stays powered down unless a reaction or a
+// game is listening (micSetActive). Only the level of each 50 ms is kept.
+#define MIC_ADDR 0x40
+#define MIC_GAIN 0x0A  // 30 dB
+static bool micW(uint8_t reg, uint8_t val) {
+  Wire.beginTransmission(MIC_ADDR);
+  Wire.write(reg);
+  Wire.write(val);
+  return Wire.endTransmission() == 0;
+}
+static uint8_t micR(uint8_t reg) {
+  Wire.beginTransmission(MIC_ADDR);
+  Wire.write(reg);
+  Wire.endTransmission(false);
+  Wire.requestFrom(MIC_ADDR, 1);
+  return Wire.available() ? Wire.read() : 0;
+}
+static void micU(uint8_t reg, uint8_t mask, uint8_t val) { micW(reg, (micR(reg) & ~mask) | (val & mask)); }
+static void micSelect() {
+  for (uint8_t r = 0x43; r <= 0x46; r++) micU(r, 0x10, 0x00);
+  micW(0x4B, 0xFF); micW(0x4C, 0xFF);
+  micU(0x01, 0x0B, 0x00); micW(0x4B, 0x00);
+  micU(0x43, 0x10, 0x10); micU(0x43, 0x0F, MIC_GAIN);
+  micU(0x44, 0x10, 0x10); micU(0x44, 0x0F, MIC_GAIN);
+  micW(0x12, 0x00);  // two mics: no TDM
+}
+static bool micPowerUp() {
+  Wire.beginTransmission(MIC_ADDR);
+  if (Wire.endTransmission() != 0) return false;
+  micW(0x00, 0xFF); micW(0x00, 0x41); micW(0x01, 0x3F); micW(0x09, 0x30); micW(0x0A, 0x30);
+  micW(0x23, 0x2A); micW(0x22, 0x0A); micW(0x20, 0x0A); micW(0x21, 0x2A);
+  micU(0x08, 0x01, 0x00);  // slave
+  micW(0x40, 0x43); micW(0x41, 0x70); micW(0x42, 0x70); micW(0x07, 0x20); micW(0x02, 0xC1);
+  micSelect();
+  micW(0x11, (micR(0x11) & 0x1C) | 0x60);  // 16-bit, standard I2S
+  const uint8_t clocks = micR(0x01);
+  micW(0x01, clocks); micW(0x06, 0x00); micW(0x40, 0x43);
+  micW(0x47, 0x08); micW(0x48, 0x08); micW(0x49, 0x08); micW(0x4A, 0x08);
+  micSelect();
+  micW(0x40, 0x43); micW(0x00, 0x71); micW(0x00, 0x41);
+  return true;
+}
+static void micPowerDown() {
+  micW(0x47, 0xFF); micW(0x48, 0xFF); micW(0x49, 0xFF); micW(0x4A, 0xFF);
+  micW(0x4B, 0xFF); micW(0x4C, 0xFF);
+  micW(0x40, 0xC0); micW(0x01, 0x7F); micW(0x06, 0x07);
+}
+
+static volatile bool gMicOn = false;
+static bool gMicFound = false;
+static QueueHandle_t gMicQ = nullptr;
+static TaskHandle_t gMicTask = nullptr;
+
+// Reads the stream in 50 ms pieces while listening and queues each one's level.
+static void micTask(void *) {
+  static int16_t rb[SAMPLE_RATE / 20 * 2];  // 50 ms, both slots
+  for (;;) {
+    if (!gMicOn) {
+      ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+      continue;
+    }
+    size_t want = sizeof(rb), got = 0;
+    while (gMicOn && got < want) {
+      const size_t n = i2s.readBytes((char *)rb + got, want - got);
+      if (!n) break;  // the stream is paused
+      got += n;
+    }
+    if (got < want) {
+      vTaskDelay(pdMS_TO_TICKS(20));
+      continue;
+    }
+    double sum = 0;
+    int peak = 0;
+    for (size_t i = 0; i < want / 2; i++) {
+      const int s = rb[i];
+      sum += (double)s * s;
+      if (abs(s) > peak) peak = abs(s);
+    }
+    micdet::Window w;
+    w.rms = (uint16_t)sqrt(sum / (want / 2));
+    w.peak = (uint16_t)(peak > 65535 ? 65535 : peak);
+    xQueueSend(gMicQ, &w, 0);  // a full queue drops it: the loop is behind
+  }
+}
+
+void micBegin() {
+  if (!gReady) return;
+  Wire.beginTransmission(MIC_ADDR);
+  gMicFound = Wire.endTransmission() == 0;
+  if (!gMicFound) {
+    Serial.println("ES7210 no responde (sin microfono)");
+    return;
+  }
+  micPowerDown();
+  gMicQ = xQueueCreate(8, sizeof(micdet::Window));
+  xTaskCreatePinnedToCore(micTask, "mic", 3072, nullptr, 1, &gMicTask, 0);
+}
+
+bool micAvailable() { return gMicFound && gMicQ; }
+
+void micSetActive(bool on) {
+  if (!micAvailable() || on == gMicOn) return;
+  if (on) {
+    if (!micPowerUp()) return;
+    xQueueReset(gMicQ);
+    gMicOn = true;
+    xTaskNotifyGive(gMicTask);
+  } else {
+    gMicOn = false;
+    micPowerDown();
+  }
+}
+
+bool micActive() { return gMicOn; }
+
+bool micTake(micdet::Window &w) { return gMicOn && gMicQ && xQueueReceive(gMicQ, &w, 0) == pdTRUE; }
+
 // Now and then the ES8389 drops its analog settings (the bias in 0x64 and the
 // registers next to it go back to their defaults) and stays silent while the I2S
 // stream runs on, until a restart. The bias register tells: set it up again.
@@ -313,6 +439,11 @@ void audioCheckCodec() {
 }
 #else
 void audioCheckCodec() {}
+void micBegin() {}
+bool micAvailable() { return false; }
+void micSetActive(bool) {}
+bool micActive() { return false; }
+bool micTake(micdet::Window &) { return false; }
 #endif
 
 #else
@@ -332,4 +463,10 @@ void audioSetIdle(bool) {}
 void audioPause() {}
 void audioResume() {}
 void audioCheckCodec() {}
+bool audioPlaying() { return false; }
+void micBegin() {}
+bool micAvailable() { return false; }
+void micSetActive(bool) {}
+bool micActive() { return false; }
+bool micTake(micdet::Window &) { return false; }
 #endif

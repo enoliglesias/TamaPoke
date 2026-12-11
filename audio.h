@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "micdetect.h"
 
 // Efectos de sonido del juego (cola, no bloqueante). El orden coincide con la
 // tabla SFX de audio.cpp.
@@ -33,3 +34,12 @@ void audioSetIdle(bool idle);          // sin uso reciente: amplificador apagado
 void audioPause();                     // stop the I2S stream before a light sleep...
 void audioResume();                    // ...and start it again after
 void audioCheckCodec();                // set the codec up again if it lost its settings
+bool audioPlaying();                   // a sound effect is playing or just ended (the microphones hear it)
+
+// The microphones (P4 Knob: an ES7210 on the same I2S stream). Powered down
+// unless listening; while active, a task queues the level of each 50 ms.
+void micBegin();                       // after audioBegin(): finds the ES7210
+bool micAvailable();
+void micSetActive(bool on);
+bool micActive();
+bool micTake(micdet::Window &w);       // the next 50 ms, false if none is waiting
