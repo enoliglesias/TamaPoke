@@ -6719,9 +6719,9 @@ void renderCardLeague() {
   printT(b);
   const bool can = league::canChallenge(pet.badges, nx, pet.level()) && !pet.isEgg() && !pet.sleeping &&
                    !pet.away() && pet.energy >= 20;
-  gfx->fillRoundRect(CX - 100, 288, 200, 54, 14, can ? deepen(LEAGUE_COL[nx], UI_WHITE, 4.5f) : UI_TRACK);
+  gfx->fillRoundRect(CX - 100, 288, 200, 54, 14, can ? UI_BAR_WARN : UI_TRACK);  // as the battle page's FIGHT
   const uint8_t sz = textW(T(S_CHALLENGE), 2) <= 190 ? 2 : 1;
-  gfx->setTextColor(can ? UI_WHITE : UI_MUTED);
+  gfx->setTextColor(can ? UI_INK : UI_MUTED);
   setSize(sz);
   setCur(centerX(T(S_CHALLENGE), sz), 315 - (sz == 2 ? 8 : 4));
   printT(T(S_CHALLENGE));

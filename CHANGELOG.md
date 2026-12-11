@@ -133,7 +133,7 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   number of wins over a FIGHT button of its own.
 - **League badges by type (P4 Knob).** Each badge shows its leader's type as a
   glyph: filled once won, a ring for the next leader, grey for those still
-  locked.
+  locked. CHALLENGE is orange, as FIGHT on the battle page.
 - **The Pokédex detail.** The sprite is bigger, with the biome where it lives,
   what it evolves into and its base attack, defence and speed as bars.
 - **Lives as hearts.** The fruit, balloon and shield games show lives as
