@@ -70,6 +70,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Cumpli\242 %u d\241as",
     // the expedition, called home early
     "HACER VOLVER", "Llamar a %s?", "Vuelve ya, con menos", "de lo que encuentre",
+    // the first birthday, which has no plural
+    "Cumple 1 d\241a!", "Cumpli\242 1 d\241a",
   },
   // ---------------- EN ----------------
   {
@@ -131,6 +133,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "+JOY +BOND", "BLOW", "Blow to rise", "Expedition: %s", "Turned %u days",
     // the expedition, called home early
     "BRING BACK", "Call %s home?", "Back now, with less", "of what it finds",
+    // the first birthday, which has no plural
+    "1 day old!", "Turned 1 day",
   },
   // ---------------- FR ----------------
   {
@@ -194,6 +198,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "A eu %u jours",
     // the expedition, called home early
     "FAIRE REVENIR", "Rappeler %s?", "Il revient, avec moins", "de ce qu\'il trouve",
+    // the first birthday, which has no plural
+    "1 jour!", "A eu 1 jour",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -261,6 +267,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Alles Gute!", "+FREUDE +BAND", "PUSTEN", "Puste zum Steigen", "Expedition: %s", "Wurde %u Tage alt",
     // the expedition, called home early
     "ZUR\201CKHOLEN", "%s zur\201ckrufen?", "Kommt jetzt, mit weniger", "von dem, was es findet",
+    // the first birthday, which has no plural
+    "1 Tag alt!", "Wurde 1 Tag alt",
   },
   // ---------------- IT ----------------
   {
@@ -324,6 +332,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Ha compiuto %u giorni",
     // the expedition, called home early
     "FAI TORNARE", "Richiamare %s?", "Torna ora, con meno", "di quel che trova",
+    // the first birthday, which has no plural
+    "1 giorno!", "Ha compiuto 1 giorno",
   },
   // ---------------- PT ----------------
   {
@@ -386,6 +396,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Parab\202ns!", "+ALE +LA\200O", "SOPRA", "Sopra para subir", "Expedi\207ao: %s", "Fez %u dias",
     // the expedition, called home early
     "FAZER VOLTAR", "Chamar %s?", "Volta j\240, com menos", "do que encontrar",
+    // the first birthday, which has no plural
+    "1 dia!", "Fez 1 dia",
   },
   // ---------------- JA ----------------
   {
@@ -466,6 +478,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "%uにちめの たんじょうび",
     // the expedition, called home early
     "よびもどす", "%sを よびもどす？", "すぐ もどるけど", "みつけるものが へる",
+    // the first birthday, which has no plural
+    "1にちめ！", "1にちめの たんじょうび",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -526,6 +540,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "생일 축하해!", "+기분 +유대", "불기", "불어서 올라가요", "탐험: %s", "%u일째 생일",
     // the expedition, called home early
     "돌아오게 하기", "%s 부를까요?", "바로 돌아오지만", "찾는 것이 줄어요",
+    // the first birthday, which has no plural
+    "1일째!", "1일째 생일",
   },
   // ---------------- NL ----------------
   {
@@ -588,6 +604,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Gefeliciteerd!", "+PLEZIER +BAND", "BLAZEN", "Blaas om te stijgen", "Expeditie: %s", "Werd %u dagen",
     // the expedition, called home early
     "TERUGROEPEN", "%s terugroepen?", "Nu terug, met minder", "van wat het vindt",
+    // the first birthday, which has no plural
+    "1 dag oud!", "Werd 1 dag",
   },
 };
 

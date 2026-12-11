@@ -6242,7 +6242,10 @@ static void diaryLine(const DiaryEntry &e, char *out, size_t cap) {
     case DK_BERRY: snprintf(line, sizeof(line), T(S_D_BERRY), T((StrId)(S_BERRY_RED + (e.arg % 3)))); break;
     case DK_WIN: snprintf(line, sizeof(line), T(S_D_WIN), dex ? dexName(dex) : "?"); break;
     case DK_TRIP: snprintf(line, sizeof(line), T(S_D_TRIP), T((StrId)(S_BIOME_0 + (e.arg % 6)))); break;
-    case DK_BIRTHDAY: snprintf(line, sizeof(line), T(S_D_BDAY), e.arg); break;
+    case DK_BIRTHDAY:
+      if (e.arg == 1) snprintf(line, sizeof(line), "%s", T(S_D_BDAY_ONE));
+      else snprintf(line, sizeof(line), T(S_D_BDAY), e.arg);
+      break;
     case DK_WEATHER:
       snprintf(line, sizeof(line), "%s", T(e.arg == 3 ? S_D_SNOW : e.arg == 4 ? S_D_STORM : S_D_RAIN));
       break;
@@ -7280,6 +7283,7 @@ const char *statusMsg() {
   static char bday[32];
   if (timeLeft(bdayDoneUntil)) return T(S_HAPPY_BDAY);
   if (micActive() && pet.birthdayDue()) {
+    if (pet.ageDays() == 1) return T(S_BIRTHDAY_ONE);
     snprintf(bday, sizeof(bday), T(S_BIRTHDAY_FMT), pet.ageDays());
     return bday;
   }

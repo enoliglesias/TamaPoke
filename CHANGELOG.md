@@ -131,6 +131,8 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Fixed
 
+- **"1 days old!" on the first birthday (P4 Knob).** The birthday line and
+  its diary entry now say "1 day" in every language.
 - **Sound lost until a restart (P4 Knob).** Now and then the ES8389 codec drops
   its analog settings and stays silent while the game keeps sending it sound.
   The loop checks one of its registers every 3 s and sets the codec up again
