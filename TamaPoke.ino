@@ -515,7 +515,11 @@ struct Btn {
 };
 Btn buttons[4] = {
   { 140 + UI_DX, 390, SPR_ICON_FOOD },   // comer
+#if HAS_GAME_MENU
+  { 202 + UI_DX, 404, SPR_ICON_GAMES },  // play: the minigame menu
+#else
   { 202 + UI_DX, 404, SPR_ICON_PLAY },   // jugar
+#endif
   { 264 + UI_DX, 404, SPR_ICON_SLEEP },  // luz: cama despierto, sol dormido
   { 326 + UI_DX, 390, SPR_ICON_CLEAN },  // bano
 };

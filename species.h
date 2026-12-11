@@ -413,6 +413,27 @@ static const char* const SPR_ICON_FOOD[16] = {  // 16x16, cherries: the feed but
   ".........kkkk...",
 };
 
+// The play button with the minigame menu (HAS_GAME_MENU): a gamepad, since the ball
+// stands for the old ball game
+static const char* const SPR_ICON_GAMES[16] = {  // 16x16
+  "................",
+  "................",
+  "................",
+  "...kkk....kkk...",
+  "..kllkkkkkkllk..",
+  ".kllllllllllllk.",
+  ".kllkllllllrllk.",
+  ".klkkkllllbllgk.",
+  ".kllkllllllfllk.",
+  ".kllllllllllllk.",
+  ".kLllllllllllLk.",
+  ".kLLllkkkkllLLk.",
+  "..kLLLk..kLLLk..",
+  "...kkk....kkk...",
+  "................",
+  "................",
+};
+
 static const char* const SPR_ICON_PLAY[16] = {  // 16x16
   "................",
   "................",

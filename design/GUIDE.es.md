@@ -15,7 +15,7 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 | Encender la pantalla | Tócala, gira la rueda o pulsa el botón de encendido. Si nadie la toca en 90 s, la escena se atenúa al **reloj de mesa** (la hora grande, el pet pequeño); con batería, la pantalla se apaga a los 5 minutos y la placa duerme hasta un toque, la rueda o un botón. |
 | Ver cómo está | Cuatro barras bajo la escena: **COM** (comida), **FEL** (felicidad), **ENE** (energía) y **LIM** (limpieza). La línea bajo el nombre dice qué quiere o cómo se siente. Una barra en 10 o menos cuenta como descuido, y cada descuido retrasa su evolución un nivel. |
 | Darle de comer | El botón de las **cerezas** abre la comida: cerezas, plátano, sandía (una de ellas es su favorita secreta) y una piruleta (felicidad, pero engorda). Toca una, o gira la rueda para marcarla y toca en cualquier sitio. |
-| Jugar | El botón de la **pelota** abre el menú de juegos: **CARRERA**, **DIGLETT**, **FRUTAS**, **GLOBO**, **RESCATE** y **EXPEDICION**. Toca uno, o gira la rueda y toca. Se cierra solo a los 6 s. |
+| Jugar | El botón del **mando** abre el menú de juegos: **CARRERA**, **DIGLETT**, **FRUTAS**, **GLOBO**, **RESCATE** y **EXPEDICION**. Toca uno, o gira la rueda y toca. Se cierra solo a los 6 s. |
 | Acostarlo | El botón de la **cama**. Dormido, la pantalla se atenúa, recupera energía y sus necesidades bajan mucho más despacio; el botón muestra un **sol**, que lo despierta. Si lo acuestas de noche, se levanta solo por la mañana (de 7:00 a 11:00) cuando ha descansado. |
 | Limpiar | El botón de las **burbujas**: un baño que quita las cacas y llena LIM. |
 | Acariciarlo | Toca al Pokémon: un corazón, un poco de felicidad y vínculo. |

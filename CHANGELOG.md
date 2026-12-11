@@ -112,6 +112,8 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   instead of 25 (of 255), and 25 instead of 10 after a minute and a half
   untouched, so its breathing and Zzz show. After five minutes it still goes
   dark as before.
+- **A gamepad on the play button (P4 Knob).** It opens the game menu, and the
+  Poké Ball looked like catching more than playing.
 - **Easier to read and to leave.** Hints, diary dates, locked medals, greyed
   buttons and the card's page arrows were drawn in the colour of an empty bar
   and could hardly be read; they now use a darker grey with five times the

@@ -15,7 +15,7 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 | Wake the screen | Tap it, turn the knob or press the power key. Untouched for 90 s the scene dims to the **desk clock** (the time large, the pet small); on battery the screen switches off after 5 minutes and the board sleeps until a touch, the knob or a key. |
 | Read how it is | Four bars under the scene: **FOOD**, **JOY**, **ENE** (energy) and **HYG** (hygiene). The line under the name says what it wants or how it feels. A bar that sits at 10 or less counts as a slip-up, and each slip-up delays its evolution by a level. |
 | Feed it | The **cherries** button opens the food: cherries, banana, watermelon (one of them is its hidden favourite) and a lollipop (joy, but it gains weight). Tap one, or turn the knob to highlight it and tap anywhere. |
-| Play | The **ball** button opens the game menu: **RACE**, **DIGLETT**, **FRUIT**, **BALLOON**, **RESCUE** and **EXPEDITION**. Tap one, or turn the knob and tap. It closes by itself after 6 s. |
+| Play | The **gamepad** button opens the game menu: **RACE**, **DIGLETT**, **FRUIT**, **BALLOON**, **RESCUE** and **EXPEDITION**. Tap one, or turn the knob and tap. It closes by itself after 6 s. |
 | Put it to bed | The **bed** button. Asleep, the screen dims, energy comes back and its needs drop much slower; the button shows a **sun**, which wakes it. Put to bed at night, it gets up by itself in the morning (7:00 to 11:00) once rested. |
 | Clean up | The **bubbles** button: a bath that clears the poops and fills HYG. |
 | Pet it | Tap the Pokémon: a heart, a little joy and bond. |
