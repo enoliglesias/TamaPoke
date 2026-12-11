@@ -59,7 +59,7 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 | To | Do this |
 | --- | --- |
 | Call its attention | Clap twice, quickly (clap-clap): it looks up with hearts and a "!". Now and then that gives it joy. One clap, knocks and other bangs do nothing. |
-| Make it dance | Play music near the board for about 5 seconds: it dances under coloured lights, with a little joy up to 5 times a day. Talking or a TV show does not make it dance. |
+| Make it dance | Play music near the board for about 5 seconds (heavy metal can take up to 10): it dances under coloured lights, with a little joy up to 5 times a day. Talking or a TV show does not make it dance. |
 | Celebrate its birthday | Each day of life brings a cake. Blow at the board to put the candles out: joy, bond and a line in the diary. |
 | Know when it listens | Only with the screen on, on the main scene, the pet awake and at home, or in the balloon game. Its own sounds and the motor are ignored, and so is the moment after a turn of the knob or a touch. |
 

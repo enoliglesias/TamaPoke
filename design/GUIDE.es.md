@@ -59,7 +59,7 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 | Para | Haz esto |
 | --- | --- |
 | Llamar su atención | Da dos palmadas seguidas (clap-clap): levanta la vista con corazones y un "!". A veces eso le da felicidad. Una sola palmada, un golpe en la mesa u otros ruidos secos no hacen nada. |
-| Hacerlo bailar | Pon música cerca de la placa unos 5 segundos: baila bajo luces de colores, con algo de felicidad hasta 5 veces al día. Hablar o la tele no lo hacen bailar. |
+| Hacerlo bailar | Pon música cerca de la placa unos 5 segundos (el heavy metal puede tardar hasta 10): baila bajo luces de colores, con algo de felicidad hasta 5 veces al día. Hablar o la tele no lo hacen bailar. |
 | Celebrar su cumpleaños | Cada día de vida trae una tarta. Sopla a la placa para apagar las velas: felicidad, vínculo y una línea en el diario. |
 | Saber cuándo escucha | Solo con la pantalla encendida, en la escena principal, con el pet despierto y en casa, o en el juego del globo. No hace caso de sus propios sonidos ni del motor, ni del momento justo después de girar la rueda o tocar la pantalla. |
 

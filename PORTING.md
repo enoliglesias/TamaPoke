@@ -294,7 +294,7 @@ also works.
 | `sky.h` / `sky.cpp` / `skymath.h` | **New.** The scene's sky (below): `skymath.h` works out the colours, the sun's and the moon's paths, the moon's phase and the weather, and is covered by `test/test_skymath.cpp`; `sky.cpp` draws them. `drawScene()` uses it when `HAS_SKY_DETAIL` is set and keeps the old sky otherwise. |
 | `battle.h` | **New.** Battle rules (below): health, damage, type advantages, who strikes first, the wild Pokémon's level, training and species. Pure, covered by `test/test_battle.cpp`. |
 | `minigames.h` | **New.** Rules of the race, Diglett, fruit and balloon games (below), and the score each needs for a stone. Pure, covered by `test/test_minigames.cpp`. |
-| `micdetect.h` | **New.** Turns the microphone's level into claps, blowing and music (below). Pure, covered by `test/test_micdetect.cpp`. |
+| `micdetect.h` | **New.** Turns the microphone's level into double claps, blowing and music (below). Pure, covered by `test/test_micdetect.cpp`. |
 | `shield.h` | **New.** Shield game rules (below): the angle a finger or the knob gives, what blocks, the next rock. Pure, covered by `test/test_shield.cpp`. |
 | `pet.h` / `pet.cpp` | Nature, the diary, `battleEnd`, `trainDefense`, the Pokédex "seen" bits, how the weather feels, the save as text for the backup (`exportSave` / `importSave` / `peekSave`), stones, expeditions, birthdays and the dance reward. Shared by every board; only the P4 sketch calls the battle, shield, weather, backup, stone, expedition and dance parts. |
 | `species.h` | The five stone icons (`SPR_STONES`), the sleep button's bed and sun (`SPR_ICON_SLEEP`, `SPR_ICON_WAKE`) and `UI_MUTED` for secondary text. Shared by every board. |
@@ -562,9 +562,9 @@ blowing 1500–6800 for over a second.
 - **Music:** over the last 4 s, a median above 150 RMS, at most 8 windows
   whose quietest 10 ms falls under half of it and at most 10 that jump by over
   half between two 10 ms. Voices and TV give 19 or more of the first and 13 or
-  more of the second; heavy metal can take some 10 s to pass. It ends after a 1.5 s gap. The pet dances under coloured
-  lights with notes; after 4 s it counts, for 6 joy and a point of bond, up to
-  5 times a day (`dance`, `dday`).
+  more of the second; heavy metal can take some 10 s to pass. It ends after a
+  1.5 s gap. The pet dances under coloured lights with notes; after 4 s it
+  counts, for 6 joy and a point of bond, up to 5 times a day (`dance`, `dday`).
 - **Blowing:** 1000 RMS for 600 ms. On the main screen it blows out the
   birthday candles; in the balloon game its level is the lift.
 
