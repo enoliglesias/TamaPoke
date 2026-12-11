@@ -381,8 +381,8 @@ above). `pack_pmd.py` also takes individual dex numbers, e.g. `pack_pmd.py 7 25`
 
 ## How to play
 
-On the P4 Knob, [`design/guide.html`](design/guide.html) walks through every screen with
-captures from the board, in English or Spanish. Open it in a browser.
+On the P4 Knob, [`design/GUIDE.md`](design/GUIDE.md) walks through every screen with
+captures from the board ([en español](design/GUIDE.es.md)).
 
 On first run you **choose a starter** (Bulbasaur / Charmander / Squirtle). After
 that you start with an **egg**. Tap it 3 times or wait and it hatches. From then
