@@ -19,7 +19,7 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 | Acostarlo | El botón de la **cama**. Dormido, la pantalla se atenúa, recupera energía y sus necesidades bajan mucho más despacio; el botón muestra un **sol**, que lo despierta. Si lo acuestas de noche, se levanta solo por la mañana (de 7:00 a 11:00) cuando ha descansado. |
 | Limpiar | El botón de las **burbujas**: un baño que quita las cacas y llena LIM. |
 | Acariciarlo | Toca al Pokémon: un corazón, un poco de felicidad y vínculo. |
-| Mantener la racha | Cuídalo al menos una vez cada día real. La llama de arriba a la izquierda cuenta los días; saltarte uno la rompe. Racha y vínculo mejoran las probabilidades del siguiente huevo. |
+| Mantener la racha | Cuídalo al menos una vez cada día real. La llama junto a la batería cuenta los días; saltarte uno la rompe. Racha y vínculo mejoran las probabilidades del siguiente huevo. |
 
 ### Crecer
 
@@ -71,9 +71,9 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 
 | Para | Haz esto |
 | --- | --- |
-| Cambiar la hora o la fecha | Desliza hacia abajo. Toca horas, minutos, día, mes o año y cámbialo con − / + o con la rueda. **OK** lo guarda y **✕** lo descarta. Corregir la fecha mantiene la racha y no envejece al pet. |
-| Sonido, vibración, brillo, idioma | En la misma pantalla, las cuatro píldoras: cada toque pasa al siguiente nivel (tres, o apagado) y el idioma recorre nueve. Se aplican al momento. |
-| Hacer una copia | Ajustes, **Copia de seguridad**: **COPIAR AHORA** guarda la partida en la microSD y **RESTAURAR** (dos toques) la recupera. También se hace una copia al día con la pantalla atenuada, y una placa borrada la ofrece en la primera pantalla. |
+| Cambiar la hora o la fecha | Desliza hacia abajo para los ajustes y toca **FECHA Y HORA**. Toca horas, minutos, día, mes o año y cámbialo con − / + o con la rueda. **OK** lo guarda y **✕** lo descarta; los dos vuelven a los ajustes. Corregir la fecha mantiene la racha y no envejece al pet. |
+| Sonido, vibración, brillo, idioma | En la página de ajustes, las cuatro casillas: cada toque pasa al siguiente nivel (tres, o apagado), que se ve en barras, y el idioma recorre nueve. Se aplican al momento. La rueda resalta una casilla o fila y un toque fuera de ellas la elige. |
+| Hacer una copia | Ajustes, la fila **Copia de seguridad**: **COPIAR AHORA** guarda la partida en la microSD y **RESTAURAR** (dos toques) la recupera. También se hace una copia al día con la pantalla atenuada, y una placa borrada la ofrece en la primera pantalla. |
 | Botón de encendido | Una pulsación corta enciende o apaga la pantalla. Mantenlo 4 s para apagar la placa; el reloj sigue y el pet envejece mientras (hasta dos semanas). Tres pulsaciones rápidas bloquean la pantalla contra toques en el bolsillo. |
 | Silenciarlo | El botón BOOT. |
 | Volver al launcher | Apaga y enciende la placa: el orb launcher pregunta qué app abrir. |
@@ -94,10 +94,10 @@ Arriba, nombre y nivel con lo que quiere; debajo, las cuatro barras y los cuatro
 <tr>
 <td valign="top" width="256"><img src="img/es/main.png" width="240" alt="Pantalla principal"><br><b>Pantalla principal</b><br>Comer, jugar, cama y baño. La llama es la racha.</td>
 <td valign="top" width="256"><img src="img/es/feed.png" width="240" alt="Comida"><br><b>Comida</b><br>Tres frutas y una piruleta. La rueda marca una; un toque fuera del menú la elige.</td>
-<td valign="top" width="256"><img src="img/es/gamemenu.png" width="240" alt="Menú de juegos"><br><b>Menú de juegos</b><br>Cinco juegos y la expedición.</td>
+<td valign="top" width="256"><img src="img/es/gamemenu.png" width="240" alt="Menú de juegos"><br><b>Menú de juegos</b><br>Cinco juegos y la expedición; cada juego con su récord bajo la copa.</td>
 </tr>
 <tr>
-<td valign="top" width="256"><img src="img/es/asleep.png" width="240" alt="Dormido"><br><b>Dormido</b><br>Solo funciona el botón del sol: lo despierta.</td>
+<td valign="top" width="256"><img src="img/es/asleep.png" width="240" alt="Dormido"><br><b>Dormido</b><br>Solo queda el botón del sol: lo despierta.</td>
 </tr>
 </table>
 
@@ -109,7 +109,7 @@ Una buena partida puede dar una piedra, una vez por juego al día. Cada juego gu
 <tr>
 <td valign="top" width="256"><img src="img/es/race.png" width="240" alt="Carrera"><br><b>Carrera</b><br>Marchas con la rueda (las dos rojas lo agotan); un toque salta.</td>
 <td valign="top" width="256"><img src="img/es/mole.png" width="240" alt="Diglett"><br><b>Diglett</b><br>Tócalos al asomar; a Voltorb, ni tocarlo.</td>
-<td valign="top" width="256"><img src="img/es/fruit.png" width="240" alt="Frutas"><br><b>Frutas</b><br>Coge la fruta con la rueda o con el dedo.</td>
+<td valign="top" width="256"><img src="img/es/fruit.png" width="240" alt="Frutas"><br><b>Frutas</b><br>Coge la fruta con la rueda o con el dedo. Los corazones son las vidas que quedan.</td>
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/es/balloon.png" width="240" alt="Globo"><br><b>Globo</b><br>Sopla para subir; la barra marca la fuerza. Las estrellas puntúan y los pájaros quitan una vida.</td>
@@ -166,12 +166,12 @@ Desliza hacia arriba. Desliza o toca los lados para pasar de página; ✕ la cie
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/es/card_profile.png" width="240" alt="Perfil"><br><b>Perfil</b><br>Racha, vínculo, fruta favorita (cuando la descubres), edad y carácter. Toca el nombre para cambiarlo.</td>
-<td valign="top" width="256"><img src="img/es/card_battle.png" width="240" alt="Combate"><br><b>Combate</b><br>FUE, DEF, VEL y peso, las victorias y el entrenamiento: el saco, el escudo y un combate de práctica.</td>
+<td valign="top" width="256"><img src="img/es/card_battle.png" width="240" alt="Combate"><br><b>Combate</b><br>FUE, DEF, VEL y peso. ENTRENAR: FUE abre el saco y DEF el escudo. LUCHAR empieza un combate de práctica; las victorias van encima.</td>
 <td valign="top" width="256"><img src="img/es/card_medals.png" width="240" alt="Medallas"><br><b>Medallas</b><br>Ocho, en verde cuando las consigue.</td>
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/es/card_progress.png" width="240" alt="Progreso"><br><b>Progreso</b><br>Minutos para el siguiente nivel, cuánto le falta para evolucionar y los descuidos.</td>
-<td valign="top" width="256"><img src="img/es/card_league.png" width="240" alt="Liga"><br><b>Liga</b><br>Tu rango, las insignias ganadas en su color y el siguiente líder, con RETAR.</td>
+<td valign="top" width="256"><img src="img/es/card_league.png" width="240" alt="Liga"><br><b>Liga</b><br>Tu rango, las insignias por tipo (rellenas al ganarlas, con aro la siguiente) y el siguiente líder, con RETAR.</td>
 <td valign="top" width="256"><img src="img/es/card_fame.png" width="240" alt="Salón de la fama"><br><b>Salón de la fama</b><br>Los pets que se fueron, el más reciente primero, con cómo terminaron y su generación.</td>
 </tr>
 <tr>
@@ -186,7 +186,7 @@ Desliza hacia un lado desde la escena. 151 especies y sus shinies.
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/es/dex.png" width="240" alt="La cuadrícula"><br><b>La cuadrícula</b><br>Criadas en color, vistas en libertad con un punto azul (VISTOS cuenta las dos) y el resto como sombras. Diez páginas.</td>
-<td valign="top" width="256"><img src="img/es/dex_detail.png" width="240" alt="Una especie"><br><b>Una especie</b><br>Animada si la criaste o la viste. ✕ vuelve a la cuadrícula.</td>
+<td valign="top" width="256"><img src="img/es/dex_detail.png" width="240" alt="Una especie"><br><b>Una especie</b><br>Animada si la criaste o la viste, con su bioma, en qué evoluciona y sus estadísticas base. ✕ vuelve a la cuadrícula.</td>
 </tr>
 </table>
 
@@ -196,7 +196,8 @@ Desliza hacia abajo desde la escena.
 
 <table>
 <tr>
-<td valign="top" width="256"><img src="img/es/settings.png" width="240" alt="Fecha, hora y lo demás"><br><b>Fecha, hora y lo demás</b><br>Toca un campo y usa − / + o la rueda; OK lo guarda y ✕ lo descarta. Sonido, vibración, brillo e idioma se aplican al momento.</td>
+<td valign="top" width="256"><img src="img/es/settings.png" width="240" alt="La página de ajustes"><br><b>La página de ajustes</b><br>Sonido, vibración, brillo e idioma se aplican al momento; las filas abren la fecha y hora y la copia. ✕ sale.</td>
+<td valign="top" width="256"><img src="img/es/clock.png" width="240" alt="Fecha y hora"><br><b>Fecha y hora</b><br>Toca un campo y usa − / + o la rueda; OK lo guarda y ✕ lo descarta.</td>
 <td valign="top" width="256"><img src="img/es/backup.png" width="240" alt="Copia de seguridad"><br><b>Copia de seguridad</b><br>De quién es la copia de la tarjeta y cuándo se hizo. Restaurar pide confirmación.</td>
 </tr>
 </table>

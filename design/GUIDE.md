@@ -19,7 +19,7 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 | Put it to bed | The **bed** button. Asleep, the screen dims, energy comes back and its needs drop much slower; the button shows a **sun**, which wakes it. Put to bed at night, it gets up by itself in the morning (7:00 to 11:00) once rested. |
 | Clean up | The **bubbles** button: a bath that clears the poops and fills HYG. |
 | Pet it | Tap the Pokémon: a heart, a little joy and bond. |
-| Keep a streak | Care for it at least once every real day. The flame at the top left counts the days; skipping one breaks it. Streak and bond improve the odds of the next egg. |
+| Keep a streak | Care for it at least once every real day. The flame next to the battery counts the days; skipping one breaks it. Streak and bond improve the odds of the next egg. |
 
 ### Growing up
 
@@ -71,9 +71,9 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 
 | To | Do this |
 | --- | --- |
-| Change the time or date | Swipe down. Tap the hours, minutes, day, month or year and change it with − / + or the knob. **OK** keeps it, **✕** drops it. Correcting the date keeps the streak and does not age the pet. |
-| Sound, vibration, brightness, language | On the same screen, the four pills: each tap moves to the next level (three, or off), the language goes through nine. They apply at once. |
-| Back it up | Settings, **Backup**: **BACK UP NOW** copies the save to the microSD card, **RESTORE** (tapped twice) brings it back. A copy is also made once a day while the screen is dimmed, and a wiped board offers it on the first screen. |
+| Change the time or date | Swipe down for the settings and tap **DATE & TIME**. Tap the hours, minutes, day, month or year and change it with − / + or the knob. **OK** keeps it, **✕** drops it; both go back to the settings. Correcting the date keeps the streak and does not age the pet. |
+| Sound, vibration, brightness, language | On the settings page, the four tiles: each tap moves to the next level (three, or off), shown as bars; the language goes through nine. They apply at once. The knob highlights a tile or row, and a tap off them picks it. |
+| Back it up | Settings, the **Backup** row: **BACK UP NOW** copies the save to the microSD card, **RESTORE** (tapped twice) brings it back. A copy is also made once a day while the screen is dimmed, and a wiped board offers it on the first screen. |
 | Power key | A short press switches the screen on or off. Hold it 4 s to switch the board off; the clock keeps running and the pet ages meanwhile (up to two weeks). Three quick presses lock the screen against pocket touches. |
 | Mute it | The BOOT key. |
 | Go back to the launcher | Switch the board off and on: the orb launcher asks which app to open. |
@@ -94,10 +94,10 @@ Name and level at the top with what it wants, the four bars and the four buttons
 <tr>
 <td valign="top" width="256"><img src="img/en/main.png" width="240" alt="Main screen"><br><b>Main screen</b><br>Feed, play, bed and bath. The flame is the streak.</td>
 <td valign="top" width="256"><img src="img/en/feed.png" width="240" alt="Food"><br><b>Food</b><br>Three fruits and a lollipop. The knob highlights one; a tap off the menu picks it.</td>
-<td valign="top" width="256"><img src="img/en/gamemenu.png" width="240" alt="Game menu"><br><b>Game menu</b><br>Five games and the expedition.</td>
+<td valign="top" width="256"><img src="img/en/gamemenu.png" width="240" alt="Game menu"><br><b>Game menu</b><br>Five games and the expedition, each game with its record under the cup.</td>
 </tr>
 <tr>
-<td valign="top" width="256"><img src="img/en/asleep.png" width="240" alt="Asleep"><br><b>Asleep</b><br>Only the sun button works: it wakes it.</td>
+<td valign="top" width="256"><img src="img/en/asleep.png" width="240" alt="Asleep"><br><b>Asleep</b><br>Only the sun button shows: it wakes it.</td>
 </tr>
 </table>
 
@@ -109,7 +109,7 @@ A good round can give a stone, once per game a day. Every game keeps its own rec
 <tr>
 <td valign="top" width="256"><img src="img/en/race.png" width="240" alt="Race"><br><b>Race</b><br>Gears on the knob (the two red ones overheat), a tap jumps.</td>
 <td valign="top" width="256"><img src="img/en/mole.png" width="240" alt="Diglett"><br><b>Diglett</b><br>Tap them as they pop out; leave Voltorb alone.</td>
-<td valign="top" width="256"><img src="img/en/fruit.png" width="240" alt="Fruit"><br><b>Fruit</b><br>Catch the fruit with the knob or a finger.</td>
+<td valign="top" width="256"><img src="img/en/fruit.png" width="240" alt="Fruit"><br><b>Fruit</b><br>Catch the fruit with the knob or a finger. The hearts are the lives left.</td>
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/en/balloon.png" width="240" alt="Balloon"><br><b>Balloon</b><br>Blow to lift it; the bar shows how hard. Stars score, birds cost a life.</td>
@@ -161,17 +161,17 @@ The board's microphones listen while the pet is on screen and awake.
 
 ## 6. The card
 
-Swipe up. Swipe or tap the sides to turn the page; ✕ closes it.
+Swipe up. Swipe or tap the sides to turn the page; the dots are the sections. ✕ closes it.
 
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/en/card_profile.png" width="240" alt="Profile"><br><b>Profile</b><br>Streak, bond, favourite fruit (once found), age and nature. Tap the name to rename it.</td>
-<td valign="top" width="256"><img src="img/en/card_battle.png" width="240" alt="Battle"><br><b>Battle</b><br>ATK, DEF, SPEED and weight, the wins, and training: the bag, the shield and a sparring match.</td>
+<td valign="top" width="256"><img src="img/en/card_battle.png" width="240" alt="Battle"><br><b>Battle</b><br>ATK, DEF, SPEED and weight. TRAIN: ATK opens the bag, DEF the shield. FIGHT starts a sparring match; the wins sit above it.</td>
 <td valign="top" width="256"><img src="img/en/card_medals.png" width="240" alt="Medals"><br><b>Medals</b><br>Eight, in green once earned.</td>
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/en/card_progress.png" width="240" alt="Progress"><br><b>Progress</b><br>Minutes to the next level, how far its evolution is and the slip-ups.</td>
-<td valign="top" width="256"><img src="img/en/card_league.png" width="240" alt="League"><br><b>League</b><br>Your rank, the badges won in their colours and the next leader, with CHALLENGE.</td>
+<td valign="top" width="256"><img src="img/en/card_league.png" width="240" alt="League"><br><b>League</b><br>Your rank, the badges by type (filled once won, a ring for the next one) and the next leader, with CHALLENGE.</td>
 <td valign="top" width="256"><img src="img/en/card_fame.png" width="240" alt="Hall of fame"><br><b>Hall of fame</b><br>The pets that left, newest first, with how they ended and their line.</td>
 </tr>
 <tr>
@@ -186,7 +186,7 @@ Swipe sideways from the scene. 151 species and their shinies.
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/en/dex.png" width="240" alt="The grid"><br><b>The grid</b><br>Raised in colour, met in the wild with a blue dot (SEEN counts both), the rest as shadows. Ten pages.</td>
-<td valign="top" width="256"><img src="img/en/dex_detail.png" width="240" alt="A species"><br><b>A species</b><br>Animated if raised or met. ✕ goes back to the grid.</td>
+<td valign="top" width="256"><img src="img/en/dex_detail.png" width="240" alt="A species"><br><b>A species</b><br>Animated if raised or met, with its biome, what it evolves into and its base stats. ✕ goes back to the grid.</td>
 </tr>
 </table>
 
@@ -196,7 +196,8 @@ Swipe down from the scene.
 
 <table>
 <tr>
-<td valign="top" width="256"><img src="img/en/settings.png" width="240" alt="Date, time and the rest"><br><b>Date, time and the rest</b><br>Tap a field, − / + or the knob; OK keeps it, ✕ drops it. Sound, vibration, brightness and language apply at once.</td>
+<td valign="top" width="256"><img src="img/en/settings.png" width="240" alt="The settings page"><br><b>The settings page</b><br>Sound, vibration, brightness and language apply at once; the rows open the date and time and the backup. ✕ leaves.</td>
+<td valign="top" width="256"><img src="img/en/clock.png" width="240" alt="Date and time"><br><b>Date and time</b><br>Tap a field, − / + or the knob; OK keeps it, ✕ drops it.</td>
 <td valign="top" width="256"><img src="img/en/backup.png" width="240" alt="Backup"><br><b>Backup</b><br>Whose the copy on the card is and when it was made. Restore asks twice.</td>
 </tr>
 </table>
