@@ -5,11 +5,24 @@
 using namespace battle;
 
 TEST(Battle, TypesMatter) {
-  CHECK_EQ(typeQuarters(T_WATER, T_FIRE), (uint8_t)8);
-  CHECK_EQ(typeQuarters(T_FIRE, T_WATER), (uint8_t)2);
-  CHECK_EQ(typeQuarters(T_ELECTRIC, T_WATER), (uint8_t)8);
-  CHECK_EQ(typeQuarters(T_ELECTRIC, T_GROUND), (uint8_t)2);  // weak, never nothing
+  CHECK_EQ(typeQuarters(T_WATER, T_FIRE), (uint8_t)6);
+  CHECK_EQ(typeQuarters(T_FIRE, T_WATER), (uint8_t)3);
+  CHECK_EQ(typeQuarters(T_ELECTRIC, T_WATER), (uint8_t)6);
+  CHECK_EQ(typeQuarters(T_ELECTRIC, T_GROUND), (uint8_t)3);  // weak, never nothing
   CHECK_EQ(typeQuarters(T_NORMAL, T_NORMAL), (uint8_t)4);
+}
+
+TEST(Battle, TheLevelGapCounts) {
+  CHECK_EQ(levelThirtieths(20, 20), (uint16_t)30);
+  CHECK_EQ(levelThirtieths(35, 20), (uint16_t)45);
+  CHECK_EQ(levelThirtieths(50, 20), (uint16_t)60);
+  CHECK_EQ(levelThirtieths(99, 20), (uint16_t)60);  // never more than double
+  CHECK_EQ(levelThirtieths(20, 30), (uint16_t)20);
+  CHECK_EQ(levelThirtieths(2, 99), (uint16_t)15);   // never less than half
+  // the same stats, one fighter well above the other
+  Fighter hi = make(19, 17, 100, 8, 8, 8), lo = hi;
+  hi.lv = 40;
+  CHECK(damage(hi, lo, false, false, 8) > damage(lo, hi, false, false, 8));
 }
 
 TEST(Battle, GuardingTakesTheEdgeOffAndChargesTheNextBlow) {
@@ -80,7 +93,7 @@ TEST(Battle, EvolvedOnesOnlyPastTheirLevel) {
 
 TEST(Battle, TheWildLevelIsCloseToThePets) {
   for (uint32_t r = 0; r < 100; r++) {
-    CHECK_RANGE((int)wildLevel(20, r), 16, 22);
+    CHECK_RANGE((int)wildLevel(20, r), 17, 23);
     CHECK(wildLevel(1, r) >= 2);
     CHECK(wildTraining(20, r) <= 20);
   }
@@ -150,8 +163,43 @@ TEST(League, EachLeaderIsTougherThanTheLast) {
     CHECK(league::foeLevel(i) > league::foeLevel(i - 1));
     CHECK(league::training(i) >= league::training(i - 1));
   }
-  CHECK(league::foeLevel(0) > league::leader(0).lv);  // a little above the pet it lets in
+  CHECK_EQ((int)league::foeLevel(0), (int)league::leader(0).lv);  // the level it lets the pet in at
   CHECK(league::training(league::kLeaders - 1) <= 100);
+}
+
+// Blows of an average roll it takes `a` to beat `d`.
+static int blowsToBeat(const Fighter &a, const Fighter &d) {
+  const uint16_t dmg = damage(a, d, false, false, 8);
+  return (d.maxHp + dmg - 1) / dmg;
+}
+
+static Fighter leaderFoe(uint8_t i) {
+  const uint8_t tr = league::training(i);
+  return make(league::leader(i).ace, league::foeLevel(i), 100, tr, tr, tr);
+}
+
+TEST(League, APetAtTheLeadersLevelHasAMatch) {
+  for (uint8_t i = 0; i < league::kLeaders; i++) {
+    const league::Leader &l = league::leader(i);
+    uint8_t t = 0;  // a type neither strong nor weak against the leader's
+    while (typeQuarters(t, l.type) != 4 || typeQuarters(l.type, t) != 4) t++;
+    Fighter pet = make(16, l.lv, 100, 50, 50, 50);  // a Pidgey's line: average stats
+    pet.atk = pet.def = pet.spe = 60 + l.lv + 50;
+    pet.maxHp = pet.hp = maxHpOf(60, l.lv);
+    pet.type = t;
+    const Fighter foe = leaderFoe(i);
+    CHECK(blowsToBeat(pet, foe) >= 2);                       // never a walkover
+    CHECK(blowsToBeat(pet, foe) <= blowsToBeat(foe, pet) + 2);  // but it can be won
+    pet.lv = l.lv + 5;  // and a few levels more tell
+    CHECK(blowsToBeat(pet, foe) <= blowsToBeat(foe, pet));
+  }
+}
+
+TEST(League, APetFarAboveWinsEvenAgainstTheTypes) {
+  // an untrained Charmander at 42 against the rock leader's Omastar
+  const Fighter pet = make(4, 42, 100, 0, 0, 0), foe = leaderFoe(0);
+  CHECK(typeQuarters(foe.type, pet.type) > 4);
+  CHECK(blowsToBeat(pet, foe) < blowsToBeat(foe, pet));
 }
 
 TEST(League, TheRankGrowsWithTheBadges) {

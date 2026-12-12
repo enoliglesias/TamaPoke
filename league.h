@@ -4,8 +4,8 @@
 
 // The league (HAS_ENCOUNTERS): eight leaders, one per type, beaten in order
 // for their badges, the player's trainer rank. Each one lets a pet in from its
-// own level and fields one Pokemon of its type, a little above that level and
-// well trained. Pure rules, covered by test/test_battle.cpp; the sketch runs the
+// own level and fields one Pokemon of its type at that level, trained more for
+// each leader. Pure rules, covered by test/test_battle.cpp; the sketch runs the
 // match with the battle (battle.h) and the badges live in the Pet.
 
 namespace league {
@@ -40,10 +40,12 @@ inline bool canChallenge(uint8_t badges, uint8_t i, uint16_t petLv) {
   return i < kLeaders && i == next(badges) && petLv >= leader(i).lv;
 }
 
-// Its Pokemon's level and training (each of ATK, DEF and SPE).
-inline uint16_t foeLevel(uint8_t i) { return leader(i).lv + 3; }
+// Its Pokemon's level and training (each of ATK, DEF and SPE). The level is the
+// one it asks for: its Pokemon is already a final form, so a pet that has just
+// reached it has a fair match, and each level it gains on top tells.
+inline uint16_t foeLevel(uint8_t i) { return leader(i).lv; }
 inline uint8_t training(uint8_t i) {
-  const uint16_t t = 30 + 9 * (i < kLeaders ? i : kLeaders - 1);
+  const uint16_t t = 20 + 8 * (i < kLeaders ? i : kLeaders - 1);
   return t > 100 ? 100 : (uint8_t)t;
 }
 

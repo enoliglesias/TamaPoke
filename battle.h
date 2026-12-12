@@ -27,8 +27,11 @@ inline uint16_t maxHpOf(uint8_t baseHp, uint16_t lv) {
   return hp > 999 ? 999 : (uint16_t)hp;
 }
 
-// How well a move of type `a` lands on type `d`, in quarters: 8 is double, 2
-// half, 4 normal. A small first-generation chart: only the well-known pairs.
+// How well a move of type `a` lands on type `d`, in quarters: 6 is strong (half
+// as much again), 3 weak (three quarters), 4 normal. Softer than the games'
+// double and half: a pet has only its own type to fight with, and a chart that
+// swung four times either way left some leaders out of reach whatever the
+// level. A small first-generation chart: only the well-known pairs.
 inline uint8_t typeQuarters(uint8_t a, uint8_t d) {
   struct Pair { uint8_t a, d, q; };
   static const Pair P[] = {
@@ -53,17 +56,30 @@ inline uint8_t typeQuarters(uint8_t a, uint8_t d) {
     {T_NORMAL, T_ROCK, 2},   {T_DRAGON, T_DRAGON, 8},
   };
   for (const Pair &p : P)
-    if (p.a == a && p.d == d) return p.q == 1 ? 2 : p.q;  // "no effect" is only weak here: no dead turns
+    if (p.a == a && p.d == d) return p.q == 8 ? 6 : 3;  // "no effect" is only weak here: no dead turns
   return 4;
 }
 
-// The damage of one blow. `roll` 0..15 gives the usual spread (85..100 %);
+// How much a level gap changes a blow, in thirtieths: a thirtieth more for each
+// level the attacker is above, up to double at 30, and a thirtieth less for
+// each one below, down to half at 15. The level has to show: a pet far above
+// a foe should win even when the types are against it.
+inline uint16_t levelThirtieths(uint16_t atkLv, uint16_t defLv) {
+  int gap = (int)atkLv - (int)defLv;
+  if (gap > 30) gap = 30;
+  if (gap < -15) gap = -15;
+  return (uint16_t)(30 + gap);
+}
+
+// The damage of one blow, scaled by the level gap and the types. `roll` 0..15
+// gives the usual spread (85..100 %);
 // `guarded` the defender is guarding (a quarter gets through), `charged` the
 // attacker guarded last turn (half as much again), `crit` a critical blow (half
 // as much again, on top). At least 1.
 inline uint16_t damage(const Fighter &a, const Fighter &d, bool guarded, bool charged, uint8_t roll,
                        bool crit = false) {
   uint32_t dmg = (uint32_t)a.atk * 14u / ((uint32_t)d.def + 30u) + 3u + a.lv / 8u;
+  dmg = dmg * levelThirtieths(a.lv, d.lv) / 30u;
   dmg = dmg * typeQuarters(a.type, d.type) / 4u;
   dmg = dmg * (85u + (roll & 15u)) / 100u;
   if (charged) dmg = dmg * 3u / 2u;
@@ -84,8 +100,10 @@ inline bool wildGuards(bool guardedLast, uint32_t rnd) {
 }
 
 // The wild one's level: a little under the pet's to a little over, at least 2.
+// Centred a touch above the pet so that, with the level gap counting, a wild
+// battle is still about even.
 inline uint16_t wildLevel(uint16_t petLv, uint32_t rnd) {
-  const int lv = (int)petLv * (80 + (int)(rnd % 31)) / 100;  // 80..110 %
+  const int lv = (int)petLv * (85 + (int)(rnd % 31)) / 100;  // 85..115 %
   return lv < 2 ? 2 : (lv > 999 ? 999 : (uint16_t)lv);
 }
 

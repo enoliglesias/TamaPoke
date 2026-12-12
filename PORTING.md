@@ -423,12 +423,14 @@ With `HAS_ENCOUNTERS`, once a minute while someone looks at a happy pet with
 energy to spare there is a 1 in 8 chance that a wild Pokémon of the biome walks
 in. It stays about 45 s; after it leaves, none comes for 8 minutes. Base forms
 only, no legendaries, and now and then an evolved one once the pet is past its
-level. Its level is 80-110 % of the pet's.
+level. Its level is 85-115 % of the pet's.
 
 A tap on it starts a battle; a pet with energy under 20 is too tired. Each turn
 the player picks attack, guard or run. Guards go first, then the blows, the
-quicker one first. Damage is ATK against DEF, scaled by level and by type
-(double or half; no immunities). A guard quarters the blow it takes and makes
+quicker one first. Damage is ATK against DEF, scaled by the level gap (a
+thirtieth more for each level the attacker is above, up to double; a
+thirtieth less for each level below, down to half) and by type (half as much
+again or three quarters; no immunities). A guard quarters the blow it takes and makes
 the guard's next blow half as strong again. One blow in sixteen is critical,
 half as strong again on top. The wild one guards one turn in five, never two
 in a row. A battle tires the pet (energy −8, food −4); a win adds 1 to each
@@ -510,7 +512,9 @@ trial (also with the pet asleep, and with no rewards, records or stones),
 
 `league.h` and the card's league page (after the bag): eight leaders, one per
 type, to beat in order. Each lets a pet in from its level and fields one
-Pokémon three levels above it, trained 30 + 9 per leader in each stat:
+Pokémon at that level, trained 20 + 8 per leader in each stat. Its Pokémon is a
+final form, so the match is fair for a pet that has just reached the level, and
+each level the pet gains on top helps, even against the types:
 
 | # | Type | From level | Pokémon |
 |---|---|---|---|

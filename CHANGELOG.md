@@ -108,6 +108,14 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Changed
 
+- **The league can be won (P4 Knob).** A pet far above a leader still lost
+  every match: levels hardly counted, a type against the pet swung the blows
+  four times, and the first leader's Omastar beat a level 42 Charmander every
+  time. Now each level of gap changes a blow by a thirtieth (up to double, down
+  to half), types are half as much again or three quarters, and the leaders
+  field their Pokémon at the level they ask for, trained 20 + 8 per leader.
+  Wild Pokémon come at 85-115 % of the pet's level, so those battles stay
+  about even.
 - **A sleeping pet you can watch (P4 Knob).** Asleep, the screen stays at 60
   instead of 25 (of 255), and 25 instead of 10 after a minute and a half
   untouched, so its breathing and Zzz show. After five minutes it still goes

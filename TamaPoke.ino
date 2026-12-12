@@ -4143,8 +4143,8 @@ static void stepBattle(uint32_t now) {
       if (a.byPet && bt.cur == 0 && !bt.acts[1].guard && bt.firsts < 255) bt.firsts++;  // struck first
       if (!a.byPet && guarded && bt.guards < 255) bt.guards++;
       if (bt.lastCrit) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_CRIT));
-      else if (bt.lastQuarters >= 8) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_SUPER));
-      else if (bt.lastQuarters <= 2) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_WEAK));
+      else if (bt.lastQuarters > 4) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_SUPER));
+      else if (bt.lastQuarters < 4) snprintf(btLine, sizeof(btLine), "%s", T(S_BT_WEAK));
       sfxPlay(SFX_PLAY);
       hapticPlay(guarded ? HFX_TICK : bt.lastCrit ? HFX_HATCH : HFX_TAP);
     }
@@ -4331,8 +4331,8 @@ void sparStart() {
   bt.spar = true;
 }
 
-// The next league leader, from its page on the card: its Pokemon, a few levels
-// above the one it asks of the pet and well trained. Not before that level, nor
+// The next league leader, from its page on the card: its Pokemon, at the level
+// it asks of the pet and trained more for each leader. Not before that level, nor
 // asleep or too tired (energy under 20).
 void leagueStart() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony || pet.away() || battleOpen || !pmd.loaded) return;
@@ -4360,7 +4360,7 @@ void leagueStart() {
   cardOpen = false;
   battleStart(now);
   const uint8_t tr = league::training(i);
-  bt.foe = battle::make(l.ace, wildLv, 110, tr, tr, tr);
+  bt.foe = battle::make(l.ace, wildLv, 100, tr, tr, tr);
   bt.foeFrom = bt.foe.hp;
   bt.spar = true;
   bt.leader = (int8_t)i;
