@@ -64,7 +64,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "GLOBO", "EXPEDICION", "FUEGO", "AGUA", "TRUENO", "HOJA", "LUNAR", "MOCHILA", "%s la puede usar",
     "Con piedra: desde Nv.%u", "%s no usa piedras", "Con piedra: en %s", "USAR PIEDRA", "Usar piedra %s?", "Qu\202 piedra le das?", "PIEDRA %s!",
     "PRADERA", "PLAYA", "BOSQUE", "VOLCAN", "MONTA\245A", "NIEVE", "Vuelve a las %02u:%02u", "EN MARCHA!",
-    "Necesita comer y descansar", "De expedici\242n", "Ha vuelto: %s!", "Esta vez sin piedra", "Visto: %s",
+    "Necesita comer y descansar", "De expedici\242n", "Ha vuelto: %s!", "Esta vez sin piedra", "piedra %u%%", "piedra segura", "Visto: %s",
     "Toca para seguir", "Te ha o\241do!", "Est\240 bailando!", "+FEL %u/%u", "Sopla las velas!",
     "Cumple %u d\241as!", "Feliz cumple!", "+FEL +VIN", "SOPLA", "Sopla para subir", "Expedici\242n: %s",
     "Cumpli\242 %u d\241as",
@@ -138,7 +138,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BALLOON", "EXPEDITION", "FIRE", "WATER", "THUNDER", "LEAF", "MOON", "BAG", "%s can use it",
     "Stone: from Lv.%u", "%s doesn't use stones", "Stone: in %s", "USE STONE", "Use the %s stone?", "Which stone?", "%s STONE!", "MEADOW", "BEACH",
     "FOREST", "VOLCANO", "MOUNTAIN", "SNOW", "Back at %02u:%02u", "OFF WE GO!", "Needs food and rest",
-    "On an expedition", "Back from the %s!", "No stone this time", "Seen: %s", "Tap to go on",
+    "On an expedition", "Back from the %s!", "No stone this time", "stone %u%%", "sure stone", "Seen: %s", "Tap to go on",
     "It heard you!", "It's dancing!", "+JOY %u/%u", "Blow the candles!", "%u days old!", "Happy birthday!",
     "+JOY +BOND", "BLOW", "Blow to rise", "Expedition: %s", "Turned %u days",
     // the expedition, called home early
@@ -212,7 +212,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BALLON", "EXP\220DITION", "FEU", "EAU", "FOUDRE", "PLANTE", "LUNE", "SAC", "%s peut l'utiliser",
     "Pierre: d\212s Niv.%u", "Pas de pierre pour %s", "Pierre: dans %s", "UTILISER", "Pierre %s?", "Quelle pierre?", "PIERRE %s!", "PRAIRIE", "PLAGE",
     "FORET", "VOLCAN", "MONTAGNE", "NEIGE", "Retour \205 %02u:%02u", "EN ROUTE!", "Doit manger et dormir",
-    "En exp\202dition", "De retour: %s!", "Pas de pierre cette fois", "Vu: %s", "Touche pour continuer",
+    "En exp\202dition", "De retour: %s!", "Pas de pierre cette fois", "pierre %u%%", "pierre assur\202e", "Vu: %s", "Touche pour continuer",
     "Il t'a entendu!", "Il danse!", "+JOIE %u/%u", "Souffle les bougies!", "%u jours!",
     "Joyeux anniversaire!", "+JOIE +LIEN", "SOUFFLE", "Souffle pour monter", "Exp\202dition: %s",
     "A eu %u jours",
@@ -292,7 +292,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BALLON", "EXPEDITION", "FEUER", "WASSER", "DONNER", "BLATT", "MOND", "BEUTEL", "%s kann ihn nutzen",
     "Stein: ab Lv.%u", "%s nutzt keine Steine", "Stein: in %s", "STEIN NUTZEN", "Stein %s nutzen?", "Welcher Stein?", "STEIN: %s!", "WIESE", "STRAND",
     "WALD", "VULKAN", "BERG", "SCHNEE", "Zur\201ck um %02u:%02u", "LOS GEHT'S!", "Braucht Futter und Ruhe",
-    "Auf Expedition", "Zur\201ck: %s!", "Diesmal kein Stein", "Gesehen: %s", "Tippen: weiter",
+    "Auf Expedition", "Zur\201ck: %s!", "Diesmal kein Stein", "Stein %u%%", "Stein sicher", "Gesehen: %s", "Tippen: weiter",
     "Es hat dich geh\224rt!", "Es tanzt!", "+FREUDE %u/%u", "Puste die Kerzen aus!", "%u Tage alt!",
     "Alles Gute!", "+FREUDE +BAND", "PUSTEN", "Puste zum Steigen", "Expedition: %s", "Wurde %u Tage alt",
     // the expedition, called home early
@@ -366,7 +366,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "PALLONE", "SPEDIZIONE", "FUOCO", "ACQUA", "TUONO", "FOGLIA", "LUNARE", "ZAINO", "%s pu\225 usarla",
     "Pietra: dal Lv.%u", "%s non usa pietre", "Pietra: tra %s", "USA PIETRA", "Usare pietra %s?", "Quale pietra?", "PIETRA %s!", "PRATERIA",
     "SPIAGGIA", "BOSCO", "VULCANO", "MONTAGNA", "NEVE", "Torna alle %02u:%02u", "SI PARTE!",
-    "Deve mangiare e riposare", "In spedizione", "Tornato: %s!", "Niente pietra stavolta", "Visto: %s",
+    "Deve mangiare e riposare", "In spedizione", "Tornato: %s!", "Niente pietra stavolta", "pietra %u%%", "pietra sicura", "Visto: %s",
     "Tocca per continuare", "Ti ha sentito!", "Sta ballando!", "+GIOIA %u/%u", "Soffia le candeline!",
     "%u giorni!", "Buon compleanno!", "+GIOIA +LEGAME", "SOFFIA", "Soffia per salire", "Spedizione: %s",
     "Ha compiuto %u giorni",
@@ -441,7 +441,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BALAO", "EXPEDI\200AO", "FOGO", "AGUA", "TROVAO", "FOLHA", "LUNAR", "MOCHILA", "%s pode us\240-la",
     "Pedra: desde Niv.%u", "%s nao usa pedras", "Pedra: em %s", "USAR PEDRA", "Usar pedra %s?", "Que pedra lhe d\240s?", "PEDRA %s!", "PRADO",
     "PRAIA", "FLORESTA", "VULCAO", "MONTANHA", "NEVE", "Volta \205s %02u:%02u", "A CAMINHO!",
-    "Precisa comer e descansar", "Em expedi\207ao", "Voltou: %s!", "Desta vez sem pedra", "Visto: %s",
+    "Precisa comer e descansar", "Em expedi\207ao", "Voltou: %s!", "Desta vez sem pedra", "pedra %u%%", "pedra certa", "Visto: %s",
     "Toca para seguir", "Ouviu-te!", "Est\240 a dan\207ar!", "+ALE %u/%u", "Sopra as velas!", "%u dias!",
     "Parab\202ns!", "+ALE +LA\200O", "SOPRA", "Sopra para subir", "Expedi\207ao: %s", "Fez %u dias",
     // the expedition, called home early
@@ -533,7 +533,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // stones, the expedition, the balloon, the microphone's reactions, birthdays
     "ふうせん", "たんけん", "ほのお", "みず", "かみなり", "リーフ", "つき", "バッグ", "%sが つかえる", "いし: Lv.%uから", "%sは いしを つかわない", "いし: あと %s", "いしを つかう",
     "%sのいしを つかう？", "どの いし？", "%sのいし！", "そうげん", "はまべ", "もり", "かざん", "やま", "ゆきやま", "%02u:%02uに かえる", "しゅっぱつ！",
-    "ごはんと やすみが ひつよう", "たんけんちゅう", "%sから かえった！", "こんかいは いしなし", "みた: %s", "タッチで つづける", "きこえた！", "おどってる！",
+    "ごはんと やすみが ひつよう", "たんけんちゅう", "%sから かえった！", "こんかいは いしなし", "いし %u%%", "いし かくじつ", "みた: %s", "タッチで つづける", "きこえた！", "おどってる！",
     "+きぶん %u/%u", "ろうそくを ふいて！", "%uにちめ！", "おたんじょうび おめでとう！", "+きぶん +きずな", "ふいて", "ふいて あがる", "たんけん: %s",
     "%uにちめの たんじょうび",
     // the expedition, called home early
@@ -605,7 +605,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // stones, the expedition, the balloon, the microphone's reactions, birthdays
     "풍선", "탐험", "불꽃", "물", "천둥", "리프", "달", "가방", "%s가 쓸 수 있어요", "돌: Lv.%u부터", "%s는 돌을 쓰지 않아요", "돌: %s 후", "돌 사용", "%s의 돌을 쓸까요?", "어떤 돌?",
     "%s의 돌!", "초원", "해변", "숲", "화산", "산", "설원", "%02u:%02u에 돌아와요", "출발!", "밥과 휴식이 필요해요", "탐험 중",
-    "%s에서 돌아왔어요!", "이번엔 돌이 없어요", "본 것: %s", "터치해서 계속", "들었어요!", "춤추고 있어요!", "+기분 %u/%u", "촛불을 불어요!", "%u일째!",
+    "%s에서 돌아왔어요!", "이번엔 돌이 없어요", "돌 %u%%", "돌 확정", "본 것: %s", "터치해서 계속", "들었어요!", "춤추고 있어요!", "+기분 %u/%u", "촛불을 불어요!", "%u일째!",
     "생일 축하해!", "+기분 +유대", "불기", "불어서 올라가요", "탐험: %s", "%u일째 생일",
     // the expedition, called home early
     "돌아오게 하기", "%s 부를까요?", "바로 돌아오지만", "찾는 것이 줄어요",
@@ -677,7 +677,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "BALLON", "EXPEDITIE", "VUUR", "WATER", "DONDER", "BLAD", "MAAN", "TAS", "%s kan hem gebruiken",
     "Steen: vanaf Lv.%u", "%s gebruikt geen stenen", "Steen: over %s", "GEBRUIK STEEN", "Steen %s gebruiken?", "Welke steen?", "STEEN: %s!", "WEIDE",
     "STRAND", "BOS", "VULKAAN", "BERG", "SNEEUW", "Terug om %02u:%02u", "OP PAD!", "Moet eten en rusten",
-    "Op expeditie", "Terug van %s!", "Geen steen deze keer", "Gezien: %s", "Tik om door te gaan",
+    "Op expeditie", "Terug van %s!", "Geen steen deze keer", "steen %u%%", "steen zeker", "Gezien: %s", "Tik om door te gaan",
     "Hij hoorde je!", "Hij danst!", "+PLEZIER %u/%u", "Blaas de kaarsjes uit!", "%u dagen oud!",
     "Gefeliciteerd!", "+PLEZIER +BAND", "BLAZEN", "Blaas om te stijgen", "Expeditie: %s", "Werd %u dagen",
     // the expedition, called home early

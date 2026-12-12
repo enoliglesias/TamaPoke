@@ -576,19 +576,22 @@ comes three days after the final form, not three days of life.
 
 ## Expeditions
 
-The game menu's last entry picks one of the six biomes (arrows or the knob) and
-1, 3 or 8 hours, and shows when it will be back; ✕ under the start button
+The game menu's last entry picks one of the six biomes (the arrows) and the
+hours, 3 to begin with, from 1 to 24 with - and +. The knob turns whichever was
+touched last, the hours at first, with the orange highlight on it. A line shows
+when it will be back and its chance of a stone; ✕ under the start button
 leaves without sending it. It needs energy 50 and food
 40, awake and with no ceremony. While it is away (`tback`) it only ages: no
 needs drop, nothing can be done with it, encounters stay away and the scene
 shows a sign with where it went and an arc of how far along it is. It is back
-when the clock passes that time, also counted while the board was off:
+when the clock passes that time, also counted while the board was off. What
+it brings grows in steps (`tripStonePct`):
 
 | Hours | Stone | Seen | SPEED | Energy | Food |
 |---|---|---|---|---|---|
-| 1 | 30% | 1 species | +1 | -20 | -15 |
-| 3 | 70% | 2 species | +3 | -30 | -25 |
-| 8 | always | 3 species | +6 | -40 | -35 |
+| 1-2 | 30% | 1 species | +1 | -20 | -15 |
+| 3-7 | 70% | 2 species | +3 | -30 | -25 |
+| 8-24 | always | 3 species | +6 | -40 | -35 |
 
 The species come from that biome's wild ones and count as seen in the
 Pokédex. A report shows what it brought until it is tapped (`trep`, `tloot`),

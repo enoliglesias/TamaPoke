@@ -111,11 +111,16 @@ enum Stone : uint8_t { ST_FIRE, ST_WATER, ST_THUNDER, ST_LEAF, ST_MOON, ST_COUNT
 // What `dex` becomes with stone `st`, or 0 if it does not take that stone.
 int16_t stoneEvolution(int16_t dex, uint8_t st);
 
-// Expeditions: the pet goes off to a biome for one of these many hours. Its
-// needs wait while it is away (it still ages), and it comes back with what it
-// found once the real clock reaches its return.
-#define TRIP_CHOICES 3
-static const uint8_t TRIP_HOURS[TRIP_CHOICES] = { 1, 3, 8 };
+// Expeditions: the pet goes off to a biome for the hours the player sets, from
+// TRIP_MIN_HOURS to TRIP_MAX_HOURS (TRIP_DEFAULT_HOURS to begin with). Its needs
+// wait while it is away (it still ages), and it comes back with what it found
+// once the real clock reaches its return. What it brings grows in steps: from
+// 3 hours and from 8.
+#define TRIP_MIN_HOURS 1
+#define TRIP_MAX_HOURS 24
+#define TRIP_DEFAULT_HOURS 3
+// The chance, in percent, that a whole trip of `hours` brings a stone.
+inline uint8_t tripStonePct(uint8_t hours) { return hours >= 8 ? 100 : hours >= 3 ? 70 : 30; }
 struct TripLoot {
   uint8_t place = 0, hours = 0;
   int8_t stone = -1;              // a Stone, or -1
@@ -226,8 +231,8 @@ public:
   // Expeditions. It can go when awake, fed (fullness >= 40), rested (energy
   // >= 50), with the clock set and not in the middle of something else.
   bool canTrip() const;
-  // Sends it to biome `place` (0-5) for TRIP_HOURS[choice] hours.
-  bool startTrip(uint8_t place, uint8_t choice);
+  // Sends it to biome `place` (0-5) for `hours` (TRIP_MIN_HOURS..TRIP_MAX_HOURS).
+  bool startTrip(uint8_t place, uint8_t hours);
   bool away() const { return tripBack != 0; }
   // Calls it home before its time: back at once with the share of the loot,
   // the training and the tiredness that its time away earned. False if home.

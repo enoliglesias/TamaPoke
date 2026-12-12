@@ -1674,12 +1674,30 @@ TEST(trip, it_goes_only_fed_rested_awake_and_with_a_clock) {
   p.toggleLight();
   CHECK(!p.canTrip());
   p.toggleLight();
-  CHECK(!p.startTrip(6, 0));  // no such place
-  CHECK(!p.startTrip(2, TRIP_CHOICES));
-  CHECK(p.startTrip(2, 1));
+  CHECK(!p.startTrip(6, 3));  // no such place
+  CHECK(!p.startTrip(2, TRIP_MIN_HOURS - 1));  // never under an hour
+  CHECK(!p.startTrip(2, TRIP_MAX_HOURS + 1));
+  CHECK(p.startTrip(2, 3));
   CHECK(p.away());
   CHECK_EQ(p.tripBack, T0 + 3u * 3600);
   CHECK(!p.canTrip());  // already away
+}
+
+TEST(trip, any_length_from_one_hour_to_a_day) {
+  Pet p;
+  makePet(p, 25);
+  setStats(p, 80, 80, 80, 80);
+  p.setClock(T0);
+  CHECK(p.startTrip(1, 5));
+  CHECK_EQ(p.tripHours, (uint8_t)5);
+  CHECK_EQ(p.tripBack, T0 + 5u * 3600);
+  // what it may bring grows in steps
+  CHECK_EQ(tripStonePct(1), (uint8_t)30);
+  CHECK_EQ(tripStonePct(2), (uint8_t)30);
+  CHECK_EQ(tripStonePct(3), (uint8_t)70);
+  CHECK_EQ(tripStonePct(7), (uint8_t)70);
+  CHECK_EQ(tripStonePct(8), (uint8_t)100);
+  CHECK_EQ(tripStonePct(TRIP_MAX_HOURS), (uint8_t)100);
 }
 
 TEST(trip, away_its_needs_wait_and_nothing_reaches_it) {
@@ -1687,7 +1705,7 @@ TEST(trip, away_its_needs_wait_and_nothing_reaches_it) {
   makePet(p, 25);
   setStats(p, 80, 80, 80, 80);
   p.setClock(T0);
-  p.startTrip(0, 0);
+  p.startTrip(0, 1);
   const uint32_t age = p.ageMinutes;
   advance(p, 30);
   CHECK_EQ(p.ageMinutes, age + 30);  // it still grows
@@ -1712,7 +1730,7 @@ TEST(trip, it_comes_home_at_its_time_with_loot) {
     makePet(p, 25);
     setStats(p, 80, 80, 80, 80);
     p.setClock(T0);
-    p.startTrip(2, 2);  // the forest, 8 h: a stone for sure
+    p.startTrip(2, 8);  // the forest, 8 h: a stone for sure
     p.lastSeenEpoch = T0 + 8u * 3600 - 60;
     p.update(millis());
     CHECK(p.away());
@@ -1742,7 +1760,7 @@ TEST(trip, called_home_early_it_brings_its_share) {
   setStats(p, 80, 80, 80, 80);
   p.setClock(T0);
   CHECK(!p.recallTrip());  // not away
-  p.startTrip(2, 2);       // the forest, 8 h
+  p.startTrip(2, 8);       // the forest, 8 h
   p.lastSeenEpoch = T0 + 4u * 3600;  // half of it
   CHECK(p.recallTrip());
   CHECK(!p.away());
@@ -1765,7 +1783,7 @@ TEST(trip, called_back_at_once_it_brings_nothing) {
     makePet(p, 25);
     setStats(p, 80, 80, 80, 80);
     p.setClock(T0);
-    p.startTrip(2, 2);
+    p.startTrip(2, 8);
     CHECK(p.recallTrip());
     CHECK_EQ(p.tripLoot.stone, (int8_t)-1);
     CHECK_EQ(p.tripLoot.seen[0], (int16_t)0);
@@ -1780,7 +1798,7 @@ TEST(trip, switched_off_the_trip_minutes_only_age_it) {
   makePet(p, 25);
   setStats(p, 80, 80, 80, 80);
   p.setClock(T0);
-  p.startTrip(0, 0);  // 1 h
+  p.startTrip(0, 1);  // 1 h
   const uint32_t age = p.ageMinutes;
   p.syncClock(T0 + 3 * 3600);  // off for 3 h: 1 away, 2 at home
   CHECK(!p.away());
@@ -1794,7 +1812,7 @@ TEST(trip, the_trip_survives_a_restart) {
   makePet(p, 25);
   setStats(p, 80, 80, 80, 80);
   p.setClock(T0);
-  p.startTrip(4, 1);
+  p.startTrip(4, 3);
   Pet q;
   q.begin();
   CHECK(q.away());

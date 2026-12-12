@@ -414,12 +414,13 @@ static const uint8_t EEVEE_STONES[3] = { ST_WATER, ST_THUNDER, ST_FIRE };  // Va
 
 // The expedition's setup screen (from the play menu): where and for how long.
 bool tripOpen = false;
-uint8_t tripPlace = 0, tripDur = 1;
+uint8_t tripPlace = 0, tripLen = TRIP_DEFAULT_HOURS;  // where and how many hours
+bool tripKnobHours = true;  // the knob sets the hours; false: the place
 // Evolving with a stone: Eevee's picker (the others ask in the choice dialog).
 bool stonePick = false;
 #define TRIP_WIN_Y 80           // the window on the place
 #define TRIP_WIN_H 116
-#define TRIP_DUR_Y 250          // the three lengths
+#define TRIP_DUR_Y 250          // - hours +
 #define TRIP_GO_Y 336           // the button
 #define TRIP_GO_H 52
 #define TRIP_CLOSE_Y 420        // and the close button under it
@@ -2071,7 +2072,10 @@ void handleKnob() {
       break;
     case KC_TRIP:
 #if HAS_GAME_MENU
-      {
+      if (tripKnobHours) {
+        const int h = (int)tripLen + steps;
+        tripLen = (uint8_t)(h < TRIP_MIN_HOURS ? TRIP_MIN_HOURS : h > TRIP_MAX_HOURS ? TRIP_MAX_HOURS : h);
+      } else {
         const int p = (int)tripPlace + steps;
         tripPlace = (uint8_t)(p < 0 ? 0 : p > 5 ? 5 : p);
       }
@@ -5275,11 +5279,23 @@ static void drawBiomeWindow(uint8_t b, int x, int y, int w, int h) {
   }
 }
 
-// The expedition's setup: the place (knob or the arrows), the length and off it goes.
+// The expedition's setup: the place (the arrows), the hours (- and +) and off it
+// goes. The knob turns whichever was touched last, the hours to begin with.
 void openTrip() {
   tripOpen = true;
   tripPlace = pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome;
-  tripDur = 1;
+  tripLen = TRIP_DEFAULT_HOURS;
+  tripKnobHours = true;
+}
+
+// A - or + beside the hours, greyed at its end
+static void tripStepBtn(int x, const char *l, bool can) {
+  gfx->fillRoundRect(x, TRIP_DUR_Y - 6, 84, 54, 14, UI_WHITE);
+  gfx->drawRoundRect(x, TRIP_DUR_Y - 6, 84, 54, 14, can ? UI_INK : UI_TRACK);
+  gfx->setTextColor(can ? UI_INK : UI_TRACK);
+  setSize(4);
+  setCur(x + 30, TRIP_DUR_Y + 7);
+  printT(l);
 }
 
 void renderTripSetup() {
@@ -5289,8 +5305,10 @@ void renderTripSetup() {
   setSize(3);
   setCur(centerX(T(S_GM_TRIP), 3), 34);
   printT(T(S_GM_TRIP));
+  if (!tripKnobHours) drawKnobFocus(CX - 156, TRIP_WIN_Y - 6, 312, TRIP_WIN_H + 12, 22, true);
   drawBiomeWindow(tripPlace, CX - 150, TRIP_WIN_Y, 300, TRIP_WIN_H);
   gfx->drawRoundRect(CX - 150, TRIP_WIN_Y, 300, TRIP_WIN_H, 18, UI_INK);
+  if (!tripKnobHours) drawKnobFocus(CX - 156, TRIP_WIN_Y - 6, 312, TRIP_WIN_H + 12, 22, false);
   setSize(3);
   gfx->setTextColor(tripPlace > 0 ? UI_INK : UI_TRACK);
   setCur(CX - 194, TRIP_WIN_Y + TRIP_WIN_H / 2 - 11);
@@ -5302,24 +5320,32 @@ void renderTripSetup() {
   gfx->setTextColor(UI_INK);
   setCur(centerX(place, 3), TRIP_WIN_Y + TRIP_WIN_H + 14);
   printT(place);
-  for (int i = 0; i < TRIP_CHOICES; i++) {
-    const int x = CX - 150 + i * 104;
-    const bool sel = i == tripDur;
-    gfx->fillRoundRect(x, TRIP_DUR_Y, 92, 46, 12, sel ? C565(0x3a, 0x6f, 0xa0) : UI_TRACK);
-    char d[8];
-    snprintf(d, sizeof(d), "%u h", TRIP_HOURS[i]);
-    gfx->setTextColor(sel ? UI_WHITE : UI_INK);
-    setCur(x + 46 - textW(d, 3) / 2, TRIP_DUR_Y + 12);
-    printT(d);
-  }
-  struct tm back = {};
-  char b[40] = "";
-  if (pet.lastSeenEpoch && clockLocalTime(pet.lastSeenEpoch + TRIP_HOURS[tripDur] * 3600UL, back))
-    snprintf(b, sizeof(b), T(S_TRIP_BACK_FMT), (unsigned)back.tm_hour, (unsigned)back.tm_min);
+  tripStepBtn(CX - 150, "-", tripLen > TRIP_MIN_HOURS);
+  tripStepBtn(CX + 66, "+", tripLen < TRIP_MAX_HOURS);
+  char d[8];
+  snprintf(d, sizeof(d), "%u h", tripLen);
+  if (tripKnobHours) drawKnobFocus(CX - 58, TRIP_DUR_Y - 8, 116, 58, 12, true);
   gfx->setTextColor(UI_INK);
-  setSize(2);
-  setCur(centerX(b, 2), TRIP_DUR_Y + 60);
+  setSize(4);
+  setCur(CX - textW(d, 4) / 2, TRIP_DUR_Y + 6);
+  printT(d);
+  if (tripKnobHours) drawKnobFocus(CX - 58, TRIP_DUR_Y - 8, 116, 58, 12, false);
+  // when it comes back, and its chance of a stone
+  struct tm back = {};
+  char b[72] = "", st[24];
+  if (pet.lastSeenEpoch && clockLocalTime(pet.lastSeenEpoch + tripLen * 3600UL, back))
+    snprintf(b, sizeof(b), T(S_TRIP_BACK_FMT), (unsigned)back.tm_hour, (unsigned)back.tm_min);
+  const uint8_t pct = tripStonePct(tripLen);
+  if (pct >= 100) snprintf(st, sizeof(st), "%s", T(S_TRIP_STONE_SURE));
+  else snprintf(st, sizeof(st), T(S_TRIP_STONE_FMT), pct);
+  if (b[0]) strncat(b, "  ", sizeof(b) - strlen(b) - 1);
+  strncat(b, st, sizeof(b) - strlen(b) - 1);
+  const uint8_t bs = textW(b, 2) <= 400 ? 2 : 1;
+  gfx->setTextColor(UI_INK);
+  setSize(bs);
+  setCur(centerX(b, bs), TRIP_DUR_Y + 60);
   printT(b);
+  setSize(2);
   if (pet.canTrip()) {
     gfx->fillRoundRect(CX - 110, TRIP_GO_Y, 220, TRIP_GO_H, 16, UI_BTN_OK);
     gfx->setTextColor(UI_WHITE);
@@ -5339,15 +5365,17 @@ void tripTap(int16_t x, int16_t y) {
     tripOpen = false;
     return;
   }
-  if (y <= TRIP_WIN_Y + TRIP_WIN_H + 40) {  // the window, its arrows and its name
+  if (y <= TRIP_WIN_Y + TRIP_WIN_H + 40) {  // the window, its arrows and its name: the knob turns the place
     if (x < CX - 60 && tripPlace > 0) tripPlace--;
     else if (x > CX + 60 && tripPlace < 5) tripPlace++;
+    tripKnobHours = false;
     hapticPlay(HFX_TICK);
     return;
   }
-  if (y >= TRIP_DUR_Y - 6 && y <= TRIP_DUR_Y + 52) {
-    const int i = (x - (CX - 150) + 6) / 104;
-    tripDur = (uint8_t)(i < 0 ? 0 : i >= TRIP_CHOICES ? TRIP_CHOICES - 1 : i);
+  if (y >= TRIP_DUR_Y - 10 && y <= TRIP_DUR_Y + 54) {  // - hours +: the knob turns the hours
+    if (x < CX - 60 && tripLen > TRIP_MIN_HOURS) tripLen--;
+    else if (x > CX + 60 && tripLen < TRIP_MAX_HOURS) tripLen++;
+    tripKnobHours = true;
     hapticPlay(HFX_TICK);
     return;
   }
@@ -5357,7 +5385,7 @@ void tripTap(int16_t x, int16_t y) {
     return;
   }
   if (y >= TRIP_GO_Y - 6 && abs(x - CX) <= 116) {
-    if (pet.startTrip(tripPlace, tripDur)) {
+    if (pet.startTrip(tripPlace, tripLen)) {
       tripOpen = false;
       sfxPlay(SFX_PLAY);
       hapticPlay(HFX_HEART);

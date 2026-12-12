@@ -53,7 +53,7 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 
 | To | Do this |
 | --- | --- |
-| Send it away | Game menu, **EXPEDITION**. Pick one of six places with the arrows or the knob and 1, 3 or 8 hours, then **OFF WE GO!**. It needs energy and food; the screen says when not. **✕** leaves without sending it. |
+| Send it away | Game menu, **EXPEDITION**. Pick one of six places with the arrows and the hours with **-** and **+** (3 to begin with, from 1 to 24; the knob turns whichever you touched last), then **OFF WE GO!**. The screen says when it comes back and its chance of a stone. It needs energy and food; the screen says when not. **✕** leaves without sending it. |
 | While it is away | A sign says where it went and when it comes back, and the rim fills as the time goes by. Its needs do not drop. It comes back on time even with the board off. |
 | Bring it back early | **BRING BACK**, then **YES**. It comes back at once with the share of the trip it was away for: of the stone's chance, the species, the training, and the tiredness and hunger. |
 | See what it brought | On its return a card shows the place, the stone, the species seen (now in the Pokédex) and the SPEED trained. Tap to go on. |
@@ -119,11 +119,11 @@ A good round can give a stone, once per game a day. Every game keeps its own rec
 
 ## 3. Expeditions
 
-1, 3 or 8 hours in one of six places. The longer, the more it brings back, and the more tired and hungry it comes home.
+From 1 to 24 hours in one of six places. The longer, the more it brings back (more from 3 hours and from 8), and the more tired and hungry it comes home.
 
 <table>
 <tr>
-<td valign="top" width="256"><img src="img/en/trip.png" width="240" alt="Setting off"><br><b>Setting off</b><br>Place, length and when it will be back. ✕ leaves without sending it.</td>
+<td valign="top" width="256"><img src="img/en/trip.png" width="240" alt="Setting off"><br><b>Setting off</b><br>Place, hours with - and +, when it will be back and its chance of a stone. ✕ leaves without sending it.</td>
 <td valign="top" width="256"><img src="img/en/away.png" width="240" alt="Away"><br><b>Away</b><br>The sign, the rim filling up, and BRING BACK in place of the buttons.</td>
 <td valign="top" width="256"><img src="img/en/recall.png" width="240" alt="Bring it back"><br><b>Bring it back</b><br>It asks first: back now, with less.</td>
 </tr>

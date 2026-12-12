@@ -53,7 +53,7 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 
 | Para | Haz esto |
 | --- | --- |
-| Mandarlo de expedición | Menú de juegos, **EXPEDICION**. Elige uno de seis lugares con las flechas o la rueda y 1, 3 u 8 horas, y luego **EN MARCHA!**. Necesita energía y comida; la pantalla avisa si no. **✕** sale sin mandarlo. |
+| Mandarlo de expedición | Menú de juegos, **EXPEDICION**. Elige uno de seis lugares con las flechas y las horas con **-** y **+** (3 para empezar, de 1 a 24; la rueda cambia lo último que tocaste), y luego **EN MARCHA!**. La pantalla dice cuándo vuelve y su probabilidad de piedra. Necesita energía y comida; la pantalla avisa si no. **✕** sale sin mandarlo. |
 | Mientras está fuera | Un cartel dice adónde fue y cuándo vuelve, y el borde se llena según pasa el tiempo. Sus necesidades no bajan. Vuelve a su hora aunque la placa esté apagada. |
 | Hacerlo volver antes | **HACER VOLVER** y luego **SI**. Vuelve en el acto con la parte del viaje que ha hecho: de la probabilidad de piedra, las especies, el entrenamiento, y el cansancio y el hambre. |
 | Ver lo que trae | Al volver, una tarjeta muestra el lugar, la piedra, la especie vista (ya en la Pokédex) y la VELOCIDAD entrenada. Toca para seguir. |
@@ -119,11 +119,11 @@ Una buena partida puede dar una piedra, una vez por juego al día. Cada juego gu
 
 ## 3. Expediciones
 
-1, 3 u 8 horas en uno de seis lugares. Cuanto más largas, más trae, y más cansado y hambriento vuelve.
+De 1 a 24 horas en uno de seis lugares. Cuanto más largas, más trae (más desde 3 horas y desde 8), y más cansado y hambriento vuelve.
 
 <table>
 <tr>
-<td valign="top" width="256"><img src="img/es/trip.png" width="240" alt="Salida"><br><b>Salida</b><br>Lugar, duración y hora de vuelta. ✕ sale sin mandarlo.</td>
+<td valign="top" width="256"><img src="img/es/trip.png" width="240" alt="Salida"><br><b>Salida</b><br>Lugar, horas con - y +, hora de vuelta y probabilidad de piedra. ✕ sale sin mandarlo.</td>
 <td valign="top" width="256"><img src="img/es/away.png" width="240" alt="Fuera"><br><b>Fuera</b><br>El cartel, el borde que se llena y HACER VOLVER en lugar de los botones.</td>
 <td valign="top" width="256"><img src="img/es/recall.png" width="240" alt="Hacerlo volver"><br><b>Hacerlo volver</b><br>Primero pregunta: vuelve ya, con menos.</td>
 </tr>

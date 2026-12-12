@@ -652,10 +652,10 @@ bool Pet::canTrip() const {
          energy >= 50 && fullness >= 40;
 }
 
-bool Pet::startTrip(uint8_t place, uint8_t choice) {
-  if (!canTrip() || place > 5 || choice >= TRIP_CHOICES) return false;
+bool Pet::startTrip(uint8_t place, uint8_t hours) {
+  if (!canTrip() || place > 5 || hours < TRIP_MIN_HOURS || hours > TRIP_MAX_HOURS) return false;
   tripPlace = place;
-  tripHours = TRIP_HOURS[choice];
+  tripHours = hours;
   tripBack = lastSeenEpoch + tripHours * 3600UL;
   poops = 0;  // it leaves its corner clean behind
   registerCare();
@@ -675,13 +675,13 @@ bool Pet::recallTrip() {
 
 void Pet::endTrip(uint16_t share) {
   const uint8_t k = tripHours >= 8 ? 2 : tripHours >= 3 ? 1 : 0;
-  static const uint8_t STONE_PCT[3] = { 30, 70, 100 }, TRAIN[3] = { 1, 3, 6 }, TIRE[3] = { 20, 30, 40 };
+  static const uint8_t TRAIN[3] = { 1, 3, 6 }, TIRE[3] = { 20, 30, 40 };
   if (share > 1000) share = 1000;
   const auto part = [share](uint8_t full) { return (uint8_t)(full * share / 1000); };
   TripLoot l;
   l.place = tripPlace;
   l.hours = tripHours;
-  if ((uint8_t)random(100) < part(STONE_PCT[k])) {
+  if ((uint8_t)random(100) < part(tripStonePct(tripHours))) {
     uint8_t room[ST_COUNT], n = 0;
     for (uint8_t st = 0; st < ST_COUNT; st++)
       if (stones[st] < STONE_MAX) room[n++] = st;

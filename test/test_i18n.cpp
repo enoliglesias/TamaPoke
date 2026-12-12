@@ -91,6 +91,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_NEW_STONE_FMT,   "%s" },
   { S_TRIP_BACK_FMT,   "%u,%u" },
   { S_TRIP_HOME_FMT,   "%s" },
+  { S_TRIP_STONE_FMT,  "%u" },
   { S_TRIP_SEEN_FMT,   "%s" },
   { S_DANCE_FMT,       "%u,%u" },
   { S_BIRTHDAY_FMT,    "%u" },

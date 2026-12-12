@@ -108,6 +108,12 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Changed
 
+- **Expeditions of any length (P4 Knob).** Instead of 1, 3 or 8 hours, the
+  expedition starts at 3 and - and + set it from 1 to 24 hours, as the clock's
+  fields are set. The knob turns the hours, or the place once the window is
+  touched, with the orange highlight on whichever it turns. Beside the return
+  time the screen says the chance of a stone: 30 % under 3 hours, 70 % from 3,
+  sure from 8.
 - **Each stage lasts three days.** A level is a play hour, so most pets reached
   their next form within a day and the small one was gone. Now every form waits
   at least three days of play before it can evolve, and each slip-up made in
