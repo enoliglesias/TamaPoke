@@ -390,40 +390,48 @@ above). `pack_pmd.py` also takes individual dex numbers, e.g. `pack_pmd.py 7 25`
 
 ## How to play
 
-On the P4 Knob, [`design/GUIDE.md`](design/GUIDE.md) walks through every screen with
-captures from the board ([en español](design/GUIDE.es.md)).
+On the P4 Knob, the [player guide](design/GUIDE.md) ([en español](design/GUIDE.es.md))
+covers everything with captures from the board: first steps, controls, daily care,
+each minigame, training and battles, the league, expeditions, evolution and
+stones, endings, and common questions. What follows is the short version for
+every board.
 
-On first run you **choose a starter** (Bulbasaur / Charmander / Squirtle). After
-that you start with an **egg**. Tap it 3 times or wait and it hatches. From then
-on, care for your companion:
+On first run you choose a starter (Bulbasaur, Charmander or Squirtle), which
+comes as an egg: tap it 3 times or wait and it hatches. From then on the game
+runs on the real clock, a level an hour, and the pet needs looking after every
+day.
 
-**Four stats** that decay: **FOOD**, **JOY**, **ENE** (energy), **HYG** (hygiene).
-If one bottoms out it counts as a *slip-up*.
+Four bars drop over time: FOOD, JOY, ENE (energy) and HYG (hygiene). Letting one
+reach 10 counts as a slip-up, and each slip-up in the current stage delays its
+next evolution by half a day.
 
-**Buttons (bottom arc, icons):**
-- 🍒 **Feed** → food menu: cherries, banana and watermelon (each species has a
-  hidden favourite that gives a bonus) and a lollipop (+happiness but it fattens;
-  weight makes it sluggish).
-- ⚽ **Play** → the pokeball minigame (trains SPEED).
-- 🛏️ **Sleep** → to bed / wake up (recovers energy, dims the screen); the
-  button shows a bed, or a sun while it sleeps. While asleep, needs decay much
-  slower (rest).
-- 🫧 **Bath** → a foam scene that cleans up the poops.
+The four buttons along the bottom:
 
-**Touch gestures:**
-- Tap the creature = pet it (+happiness, bond).
-- Horizontal swipe = open the **Pokédex / gallery**.
-- Vertical swipe up = open the **stat card** (4 pages: Profile / Battle / Medals /
-  Progress; swipe between them; tap the name on Profile to rename; on Battle the
-  "Train strength" button opens the bag). The round ✕ at the bottom closes
-  the card and the Pokédex.
-- Swipe down = **settings**: tiles for sound, vibration, brightness and
-  language, which apply at once, and rows for the date and time (its own
-  screen: kept with OK, dropped with ✕) and, on the P4, the backup.
-- Long press (3 s) on the creature = **release** dialog.
+- Feed opens the food: cherries, banana and watermelon (one of them is its
+  hidden favourite, which gives a bonus) and a lollipop (joy, but it fattens,
+  and weight makes it sluggish).
+- Play starts the pokéball minigame, which trains SPEED. On the P4 Knob it
+  opens a menu of five minigames and the expedition instead.
+- Sleep puts it to bed or wakes it. Asleep, it recovers energy, the screen dims
+  and its needs drop much slower; the button shows a sun until it wakes.
+- Bath cleans up the poops and fills HYG.
 
-**Physical PWR button:** short = screen on/off · long (4 s) = full power-off
-(the RTC stays alive, so time passes even while it's off).
+On the touch screen:
+
+- Tap the creature to pet it (joy and bond).
+- Swipe sideways for the Pokédex.
+- Swipe up for the card: profile (tap the name to rename it), battle stats with
+  the training bag, medals and progress. The P4 Knob adds the bag of stones,
+  the league, the hall of fame and the diary.
+- Swipe down for the settings: sound, vibration, brightness and language apply
+  at once, and the date and time has its own screen (and, on the P4 Knob, the
+  backup).
+- Hold the creature for 3 s to let it go.
+- The round ✕ at the bottom closes the card and the Pokédex.
+
+The power button switches the screen on or off with a short press and the whole
+board off with a 4 s hold. The RTC keeps running, so the pet ages while it is
+off, up to two weeks.
 
 ### Start over or change Pokémon
 
