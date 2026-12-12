@@ -4,7 +4,7 @@
 
 TamaPoke es una mascota virtual: crías un Pokémon desde el huevo, lo cuidas cada día, juega contigo, entrena, combate y, cuando llega al final de su vida, se despide y deja un huevo nuevo. Esta guía explica cómo se juega en la Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75, la placa redonda con rueda.
 
-Todas las imágenes son capturas de la pantalla real de 466x466 con el firmware actual y la placa en español. Algunas escenas (una expedición, un cumpleaños, una doble palmada, el salón de la fama y las insignias) se prepararon solo en memoria para poder capturarlas. Los números exactos de cada regla están en el [manual del README](../README.md#game-manual-the-actual-numbers), en inglés, y cómo está hecha cada parte, en [PORTING.md](../PORTING.md).
+Todas las imágenes son capturas de la pantalla real de 466x466 con el firmware actual y la placa en español. Las escenas que no se pueden provocar sin cambiar la partida (una expedición, una evolución, los finales, el huevo, el baño, los entrenamientos, un combate, un cumpleaños, una palmada, el salón de la fama y las insignias) se prepararon solo en memoria para poder capturarlas. Los números exactos de cada regla están en el [manual del README](../README.md#game-manual-the-actual-numbers), en inglés, y cómo está hecha cada parte, en [PORTING.md](../PORTING.md).
 
 ## Contenido
 
@@ -39,6 +39,13 @@ Para el primer día basta con esto:
 
 Lo demás (juegos, combates, expediciones, la liga) se va abriendo a medida que crece, y lo explican las secciones siguientes.
 
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/es/starter.png" width="240" alt="Elegir inicial"><br><b>Elegir inicial</b><br>Solo la primera vez. Si la tarjeta microSD tiene una copia de seguridad, debajo sale también un botón para recuperarla.</td>
+<td valign="top" width="256"><img src="img/es/egg.png" width="240" alt="El huevo"><br><b>El huevo</b><br>Tócalo tres veces para que eclosione. Cada toque lo agrieta un poco más.</td>
+</tr>
+</table>
+
 ## 2. Controles
 
 La placa tiene una pantalla táctil redonda, una rueda que gira a clics alrededor de ella y dos botones: el de encendido y BOOT.
@@ -64,6 +71,12 @@ En los menús y pantallas con varias opciones, la rueda resalta una en naranja y
 | BOOT | Silencia el sonido. |
 
 Si nadie toca la placa en 90 segundos, la escena pasa al reloj de mesa: la hora en grande sobre fondo negro y el pet pequeño. Con batería, la pantalla se apaga a los 5 minutos y la placa se duerme hasta que la tocas, giras la rueda o pulsas un botón.
+
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/es/desk_clock.png" width="240" alt="Reloj de mesa"><br><b>Reloj de mesa</b><br>La hora, la fecha y el pet. En la AMOLED el negro es luz apagada, así que puede quedarse encendido en la mesa.</td>
+</tr>
+</table>
 
 ## 3. Cuidarlo cada día
 
@@ -97,6 +110,7 @@ La racha cuenta los días reales seguidos en que lo has cuidado al menos una vez
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/es/asleep.png" width="240" alt="Dormido"><br><b>Dormido</b><br>La escena se oscurece y solo queda el sol, que lo despierta.</td>
+<td valign="top" width="256"><img src="img/es/bath.png" width="240" alt="El baño"><br><b>El baño</b><br>Una bañera sube del suelo y una esponja lo frota durante unos segundos. Al terminar, las cacas desaparecen y LIM queda al máximo.</td>
 </tr>
 </table>
 
@@ -147,6 +161,12 @@ LUCHAR y RETAR salen en gris cuando el pet no puede combatir: si duerme o si tie
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/es/card_battle.png" width="240" alt="Página Combate"><br><b>Página Combate</b><br>FUE, DEF, VEL y peso. Debajo, los botones para entrenar FUE (el saco) y DEF (el escudo), y LUCHAR para un combate de práctica, con las victorias seguidas encima.</td>
+<td valign="top" width="256"><img src="img/es/sack.png" width="240" alt="El saco"><br><b>El saco</b><br>Los golpes de la sesión y la barra de tiempo. Mantén el botón de abajo para salir antes.</td>
+<td valign="top" width="256"><img src="img/es/shield.png" width="240" alt="El escudo"><br><b>El escudo</b><br>El arco azul es el escudo y la piedra viene hacia el pet. Arriba, las paradas; abajo, las vidas.</td>
+</tr>
+<tr>
+<td valign="top" width="256"><img src="img/es/wild.png" width="240" alt="Un salvaje de visita"><br><b>Un salvaje de visita</b><br>Aparece junto a tu pet con su nombre arriba. Tócalo para luchar.</td>
+<td valign="top" width="256"><img src="img/es/battle.png" width="240" alt="Un combate"><br><b>Un combate</b><br>El nivel y la vida de cada uno, y los tres botones del turno.</td>
 </tr>
 </table>
 
@@ -220,6 +240,12 @@ El nivel sube solo, uno por hora, y sirve para la liga y los combates. La evoluc
 Entonces aparece un botón rojo EVOLUCIONAR; tócalo para ver la evolución. Nunca evoluciona sin que lo veas. Si prefieres que siga pequeño, puedes mantener su forma y volverá a preguntarte un día después. El último día antes de poder evolucionar brilla de vez en cuando y la página Progreso muestra el tiempo que le falta en naranja.
 
 Una línea de tres formas dura unos 9 días: 3 de pequeño, 3 de mediano y 3 en su forma final antes de la despedida. Eevee evoluciona hacia la forma que te falte por criar, y las especies que usan piedra pueden evolucionar antes con ella (ver la sección siguiente).
+
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/es/evolve.png" width="240" alt="Lista para evolucionar"><br><b>Lista para evolucionar</b><br>El botón rojo sale en la escena. Tócalo para ver la evolución o para mantener su forma.</td>
+</tr>
+</table>
 
 Al llegar a ciertos hitos gana medallas, que se ven en la ficha: nivel 10, 25 y 50, descubrir su fruta favorita, una racha de 7 días, el vínculo máximo, llegar a su forma final y estar en forma (peso 0 y sin descuidos).
 
@@ -342,6 +368,13 @@ Un pet puede irse de tres maneras, y ninguna ocurre sin que la veas:
 | Despedida | Tras 3 días en su forma final aparece un botón dorado. Puedes dejarlo para otro día. | Es el final bueno: el siguiente huevo tiene más probabilidades de ser raro o shiny, y hereda parte de él. |
 | Escapada | Con las cuatro barras a 0 durante una hora se siente abandonado y aparece un botón oscuro. Cualquier cuidado lo anula. | Si tocas el botón, se va y el siguiente huevo es común. |
 | Soltarlo | Mantén pulsado al Pokémon 3 segundos; pregunta antes de soltarlo. | Un final neutro. |
+
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/es/farewell.png" width="240" alt="La despedida"><br><b>La despedida</b><br>El botón dorado de un pet que lleva 3 días en su forma final. Tocarlo abre la despedida, que también se puede aplazar.</td>
+<td valign="top" width="256"><img src="img/es/runaway.png" width="240" alt="A punto de escaparse"><br><b>A punto de escaparse</b><br>El botón oscuro, con las cuatro barras vacías. Cualquier cuidado lo quita.</td>
+</tr>
+</table>
 
 Después de cualquier final llega un huevo nuevo. La especie sale por rareza (común, rara o legendaria), y prefiere las líneas evolutivas que aún no has completado, así que la Pokédex se puede llenar entera. Los legendarios solo empiezan a salir cuando has registrado 25 especies.
 

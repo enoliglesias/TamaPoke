@@ -4,7 +4,7 @@
 
 TamaPoke is a virtual pet: you raise a Pokémon from an egg, look after it every day, play with it, train it and battle, and at the end of its life it says goodbye and leaves a new egg. This guide covers playing it on the Waveshare ESP32-P4-Knob-Touch-AMOLED-1.75, the round board with a knob.
 
-Every picture is a capture of the real 466x466 screen running the current firmware, with the board set to English. A few scenes (an expedition, a birthday, a double clap, the hall of fame and the badges) were set up in memory only so they could be captured. The exact numbers behind each rule are in the [README's game manual](../README.md#game-manual-the-actual-numbers), and how each part is built is in [PORTING.md](../PORTING.md).
+Every picture is a capture of the real 466x466 screen running the current firmware, with the board set to English. Scenes that can't be brought about without changing the game (an expedition, an evolution, the endings, the egg, the bath, training, a battle, a birthday, a clap, the hall of fame and the badges) were set up in memory only so they could be captured. The exact numbers behind each rule are in the [README's game manual](../README.md#game-manual-the-actual-numbers), and how each part is built is in [PORTING.md](../PORTING.md).
 
 ## Contents
 
@@ -39,6 +39,13 @@ For the first day this is enough:
 
 Everything else (games, battles, expeditions, the league) opens up as it grows, and the sections below explain it.
 
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/en/starter.png" width="240" alt="Pick a starter"><br><b>Pick a starter</b><br>Only the first time. If the microSD card holds a backup, a button below offers to bring it back.</td>
+<td valign="top" width="256"><img src="img/en/egg.png" width="240" alt="The egg"><br><b>The egg</b><br>Tap it three times to hatch it. Each tap cracks it a little more.</td>
+</tr>
+</table>
+
 ## 2. Controls
 
 The board has a round touch screen, a knob that turns in clicks around it, and two keys: power and BOOT.
@@ -64,6 +71,12 @@ On menus and screens with several options, the knob highlights one in orange and
 | BOOT | Mutes the sound. |
 
 Untouched for 90 seconds, the scene turns into the desk clock: the time large on black, with the pet small. On battery the screen goes off after 5 minutes and the board sleeps until you touch it, turn the knob or press a key.
+
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/en/desk_clock.png" width="240" alt="Desk clock"><br><b>Desk clock</b><br>The time, the date and the pet. On the AMOLED black is light off, so it can stay on a desk.</td>
+</tr>
+</table>
 
 ## 3. Daily care
 
@@ -97,6 +110,7 @@ The streak counts the real days in a row you cared for it at least once; skippin
 </tr>
 <tr>
 <td valign="top" width="256"><img src="img/en/asleep.png" width="240" alt="Asleep"><br><b>Asleep</b><br>The scene dims and only the sun is left, which wakes it.</td>
+<td valign="top" width="256"><img src="img/en/bath.png" width="240" alt="The bath"><br><b>The bath</b><br>A tub rises from the ground and a sponge scrubs it for a few seconds. Then the poops are gone and HYG is full.</td>
 </tr>
 </table>
 
@@ -147,6 +161,12 @@ FIGHT and CHALLENGE are greyed out when the pet can't battle: asleep or with les
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/en/card_battle.png" width="240" alt="Battle page"><br><b>Battle page</b><br>ATK, DEF, SPEED and weight. Below, the buttons to train ATK (the bag) and DEF (the shield), and FIGHT for a sparring match, with the wins in a row above it.</td>
+<td valign="top" width="256"><img src="img/en/sack.png" width="240" alt="The punching bag"><br><b>The punching bag</b><br>The session's hits and the time bar. Hold the button at the bottom to leave early.</td>
+<td valign="top" width="256"><img src="img/en/shield.png" width="240" alt="The shield"><br><b>The shield</b><br>The blue arc is the shield and the rock is flying at the pet. The blocks at the top, the lives at the bottom.</td>
+</tr>
+<tr>
+<td valign="top" width="256"><img src="img/en/wild.png" width="240" alt="A wild visitor"><br><b>A wild visitor</b><br>It turns up next to your pet with its name at the top. Tap it to battle.</td>
+<td valign="top" width="256"><img src="img/en/battle.png" width="240" alt="A battle"><br><b>A battle</b><br>Each side's level and HP, and the three buttons for the turn.</td>
 </tr>
 </table>
 
@@ -220,6 +240,12 @@ The level goes up by itself, one an hour, and matters for the league and battles
 Then a red EVOLVE! button appears; tap it to watch the evolution. It never evolves without you watching. If you'd rather keep it small, you can keep its form and it asks again a day later. On its last day before it can evolve it sparkles now and then, and the Progress page shows the time left in orange.
 
 A line of three forms lasts about 9 days: 3 small, 3 middle and 3 in its final form before the farewell. Eevee evolves into whichever form you haven't raised yet, and species that take a stone can evolve sooner with one (see the next section).
+
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/en/evolve.png" width="240" alt="Ready to evolve"><br><b>Ready to evolve</b><br>The red button shows on the scene. Tap it to watch the evolution or to keep its form.</td>
+</tr>
+</table>
 
 At some milestones it earns medals, shown on the card: level 10, 25 and 50, finding its favourite fruit, a 7-day streak, the top bond, reaching its final form, and being fit (weight 0 and no slip-ups).
 
@@ -342,6 +368,13 @@ A pet can leave in three ways, and none happens without you watching:
 | Farewell | After 3 days in its final form a golden button appears. You can put it off a day. | The good ending: the next egg has better odds of being rare or shiny, and inherits part of it. |
 | Running away | With all four bars at 0 for an hour it feels abandoned and a dark button appears. Any care at all cancels it. | If you tap the button it leaves, and the next egg is common. |
 | Letting it go | Hold the Pokémon for 3 seconds; it asks before releasing it. | A neutral ending. |
+
+<table>
+<tr>
+<td valign="top" width="256"><img src="img/en/farewell.png" width="240" alt="The farewell"><br><b>The farewell</b><br>The golden button of a pet that has spent 3 days in its final form. Tapping it opens the farewell, which can also be put off.</td>
+<td valign="top" width="256"><img src="img/en/runaway.png" width="240" alt="About to run away"><br><b>About to run away</b><br>The dark button, with all four bars empty. Any care removes it.</td>
+</tr>
+</table>
 
 After any ending a new egg arrives. Its species is rolled by rarity (common, rare or legendary) and favours evolution lines you haven't finished, so the whole Pokédex can be filled. Legendaries only start to appear once you have registered 25 species.
 
