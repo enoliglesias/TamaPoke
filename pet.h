@@ -6,14 +6,21 @@
 // 1 tick = 1 minuto de juego. Baja este valor para probar mas rapido
 // (p. ej. 5000UL = las estadisticas caen 12x mas rapido).
 #define PET_TICK_MS 60000UL
-// Minutos de juego por nivel. Con 60, CHARMANDER evoluciona a las ~16 h
-// de juego con cuidado perfecto. Baja a 1 para ver evoluciones al momento.
+// Minutos de juego por nivel. Baja a 1 para ver subir de nivel al momento.
 #define MINUTES_PER_LEVEL 60
+// Each stage lasts at least STAGE_MIN_MINUTES of play before it can evolve,
+// even once its level is reached, so the small forms stay a while; each
+// slip-up made in the stage adds MISTAKE_DELAY_MIN, up to MISTAKE_DELAY_MAX.
+#define STAGE_MIN_MINUTES (3UL * 24 * 60)
+#define MISTAKE_DELAY_MIN (12UL * 60)
+#define MISTAKE_DELAY_MAX (3UL * 24 * 60)
+// The last day before it can evolve it shows it: sparkles now and then.
+#define EVOLVE_SOON_MIN (24UL * 60)
 #define EAT_ANIM_MS 2500UL
 #define HEART_MS 1500UL
 #define EVOLVE_ANIM_MS 5200UL              // animacion de evolucion (mas larga = mas epica)
 #define CEREMONY_MS 10000UL                // duracion de la despedida en pantalla
-#define FAREWELL_AGE_MIN (3UL * 24 * 60)   // se despide a los 3 dias de juego (en forma final)
+#define FAREWELL_AGE_MIN (3UL * 24 * 60)   // se despide tras 3 dias de juego en su forma final
 #define RUNAWAY_TICKS 60                   // se escapa tras 1 h con TODO a cero
 
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
@@ -94,10 +101,12 @@ enum WeatherFeel : int8_t { WF_DISLIKES = -1, WF_NONE = 0, WF_LIKES = 1 };
 
 // Evolution stones: the player's, kept from one pet to the next, up to
 // STONE_MAX of each. A stone evolves a species that takes it from
-// STONE_MIN_LEVEL on, well cared for, instead of waiting for its usual level;
-// Eevee's picks its branch.
+// STONE_MIN_LEVEL on, well cared for and once half its stage has passed
+// (STONE_STAGE_MINUTES), instead of waiting for the whole stage; Eevee's picks
+// its branch.
 enum Stone : uint8_t { ST_FIRE, ST_WATER, ST_THUNDER, ST_LEAF, ST_MOON, ST_COUNT };
 #define STONE_MIN_LEVEL 16
+#define STONE_STAGE_MINUTES (STAGE_MIN_MINUTES / 2)
 #define STONE_MAX 9
 // What `dex` becomes with stone `st`, or 0 if it does not take that stone.
 int16_t stoneEvolution(int16_t dex, uint8_t st);
@@ -134,7 +143,9 @@ public:
   uint32_t ageMinutes = 0;
   int16_t speciesId = -1;      // numero de Pokedex (1-151), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion
-  uint8_t careMistakes = 0;   // descuidos: cada uno retrasa la evolucion 1 nivel
+  uint8_t careMistakes = 0;   // descuidos: los de la etapa retrasan la evolucion
+  uint32_t stageStartMin = 0; // ageMinutes when the current form began (hatch or evolution)
+  uint8_t stageMistakes = 0;  // careMistakes when it began: the stage's own are the rest
   bool sleeping = false;
   uint32_t lastSeenEpoch = 0;   // ultima hora RTC vista (para progresion offline)
   uint8_t ceremony = CER_NONE;  // despedida/escapada/liberacion en curso
@@ -294,14 +305,24 @@ public:
   float evolveT() const {     // progreso de la animacion de evolucion 0..1
     return 1.0f - (float)timeLeft(evolveUntil) / (float)EVOLVE_ANIM_MS;
   }
+  // Play time in the current form, and how much more it needs before it may
+  // evolve (0 once it has lasted long enough): `base` is the stage's minimum,
+  // STONE_STAGE_MINUTES for a stone, and the stage's slip-ups add to it.
+  uint32_t stageMinutes() const { return ageMinutes - stageStartMin; }
+  uint32_t stageLeftMinutes(uint32_t base = STAGE_MIN_MINUTES) const;
+  // Minutes until the usual evolution is possible by level and stage time
+  // (0 when both are met), and whether that is within the last day: the
+  // sparkles that say it is coming. Neither looks at the bars.
+  uint32_t evolveLeftMinutes() const;
+  bool evolvingSoon() const;
   bool canEvolveNow() const;  // condiciones de evolucion cumplidas (lista)
   void evolve();              // dispara la transformacion (la llama un toque del usuario)
-  bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
+  bool canFarewellNow() const;  // forma final + 3 dias en ella: lista para despedirse (boton)
   bool canRunawayNow() const;   // abandono total 1h: lista para escaparse (boton triste)
   // el usuario decide en un dialogo; "mantener/quedaros" pospone y re-ofrece luego
   bool wantEvolveButton() const { return canEvolveNow() && level() > evoDeclinedLv; }
   bool wantFarewellButton() const { return canFarewellNow() && ageMinutes >= farDeclinedAge; }
-  void declineEvolve() { evoDeclinedLv = level(); }              // re-ofrece al subir de nivel
+  void declineEvolve() { evoDeclinedLv = level() + 1440 / MINUTES_PER_LEVEL - 1; }  // re-ofrece dentro de 1 dia
   void declineFarewell() { farDeclinedAge = ageMinutes + 1440; } // re-ofrece dentro de 1 dia
   // primera partida: el jugador elige inicial (Bulbasaur/Charmander/Squirtle)
   bool awaitingStarter() const { return starterPick; }
@@ -378,7 +399,7 @@ private:
   uint8_t mistakeCooldown = 0;
   uint8_t ticksSinceSave = 0;
   bool pendingSave = false;     // guardado periodico pendiente de volcar
-  uint16_t evoDeclinedLv = 0;   // "mantener forma": no ofrecer evolucion hasta subir de nivel
+  uint16_t evoDeclinedLv = 0;   // "mantener forma": no ofrecer evolucion hasta pasar este nivel (un dia)
   uint32_t farDeclinedAge = 0;  // "quedaros juntos": no ofrecer despedida hasta esta edad
   bool starterPick = false;     // primera partida: esperando que el jugador elija inicial
   uint8_t neglectTicks = 0;

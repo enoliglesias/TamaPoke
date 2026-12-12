@@ -15,7 +15,7 @@ enum Lang : uint8_t { LANG_ES = 0, LANG_EN, LANG_FR, LANG_DE, LANG_IT, LANG_PT,
 extern Lang gLang;  // idioma activo (definido en i18n.cpp)
 
 // IDs de cadena. El orden debe coincidir con la tabla STRINGS de i18n.cpp.
-enum StrId : uint8_t {
+enum StrId : uint16_t {
   // estado del bicho (statusMsg)
   S_EVOLVING, S_EATING, S_LIKES, S_HUNGRY, S_NEEDS_BATH,
   S_EXHAUSTED, S_SAD, S_CHUBBY, S_IS_SHINY, S_HAPPY,
@@ -94,7 +94,7 @@ enum StrId : uint8_t {
   S_ADOPT, S_ADOPT_FMT, S_ADOPT_NOTE_FMT,
   // evolution stones and the bag; expeditions; the balloon game; the microphone; birthdays
   S_GM_BALLOON, S_GM_TRIP, S_STONE_FIRE, S_STONE_WATER, S_STONE_THUNDER, S_STONE_LEAF, S_STONE_MOON,
-  S_BAG, S_STONE_FITS_FMT, S_STONE_HINT_FMT, S_STONE_NONE_FMT, S_USE_STONE, S_STONE_ASK_FMT, S_WHICH_STONE,
+  S_BAG, S_STONE_FITS_FMT, S_STONE_HINT_FMT, S_STONE_NONE_FMT, S_STONE_WAIT_FMT, S_USE_STONE, S_STONE_ASK_FMT, S_WHICH_STONE,
   S_NEW_STONE_FMT, S_BIOME_0, S_BIOME_1, S_BIOME_2, S_BIOME_3, S_BIOME_4, S_BIOME_5,
   S_TRIP_BACK_FMT, S_TRIP_GO, S_TRIP_NOT_NOW, S_AWAY, S_TRIP_HOME_FMT, S_TRIP_NO_STONE,
   S_TRIP_SEEN_FMT, S_TAP_ON, S_HEARD_YOU, S_DANCING, S_DANCE_FMT, S_BLOW_CANDLES, S_BIRTHDAY_FMT,

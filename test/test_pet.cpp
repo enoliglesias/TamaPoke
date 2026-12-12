@@ -300,42 +300,75 @@ TEST(level, no_desborda_con_mascotas_longevas) {
 }
 
 // ---------------------------------------------------------------- evolucion
-TEST(evolve, requiere_nivel_y_buen_cuidado) {
+TEST(evolve, requiere_tiempo_de_etapa_y_buen_cuidado) {
   Pet p;
-  makePet(p, 4);  // CHARMANDER evoluciona a nivel 16
-  p.ageMinutes = 14 * 60;  // nivel 15
+  makePet(p, 4);  // CHARMANDER: nivel 16, pero su etapa dura 3 dias
+  p.ageMinutes = 15 * 60;  // nivel 16: ya no basta
   CHECK(!p.canEvolveNow());
-  p.ageMinutes = 15 * 60;  // nivel 16
+  CHECK_EQ(p.evolveLeftMinutes(), STAGE_MIN_MINUTES - 15 * 60);
+  p.ageMinutes = STAGE_MIN_MINUTES - 1;
+  CHECK(!p.canEvolveNow());
+  p.ageMinutes = STAGE_MIN_MINUTES;
   CHECK(p.canEvolveNow());
+  CHECK_EQ(p.evolveLeftMinutes(), (uint32_t)0);
   p.fullness = 39;  // una barra por debajo de 40 lo bloquea
   CHECK(!p.canEvolveNow());
   p.fullness = 40;
   CHECK(p.canEvolveNow());
 }
 
-TEST(evolve, cada_descuido_retrasa_un_nivel) {
+TEST(evolve, cada_descuido_de_la_etapa_retrasa_medio_dia) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 15 * 60;  // nivel 16
+  p.ageMinutes = STAGE_MIN_MINUTES;
   p.careMistakes = 1;
   CHECK(!p.canEvolveNow());
-  p.ageMinutes = 16 * 60;  // nivel 17
+  CHECK_EQ(p.stageLeftMinutes(), MISTAKE_DELAY_MIN);
+  p.ageMinutes = STAGE_MIN_MINUTES + MISTAKE_DELAY_MIN;
+  CHECK(p.canEvolveNow());
+  // the slip-ups of an earlier stage do not count again
+  p.ageMinutes = STAGE_MIN_MINUTES;
+  p.careMistakes = 5;
+  p.stageMistakes = 5;
   CHECK(p.canEvolveNow());
 }
 
-// Arreglado en v1.8: el cast a uint8_t de (evolveLevel + careMistakes) desbordaba
-TEST(evolve, muchos_descuidos_no_adelantan_la_evolucion) {
+// Arreglado en v1.8: el cast a uint8_t de (evolveLevel + careMistakes) desbordaba;
+// ahora el retraso por descuidos tiene tope
+TEST(evolve, muchos_descuidos_retrasan_con_tope) {
   Pet p;
-  makePet(p, 4);       // CHARMANDER: evoluciona a nivel 16
-  p.careMistakes = 250;  // 250 descuidos: deberia estar lejisimos de evolucionar
-  p.ageMinutes = 9 * 60;  // nivel 10
+  makePet(p, 4);
+  p.careMistakes = 250;
+  p.ageMinutes = 9 * 60;
   CHECK_MSG(!p.canEvolveNow(), "con 250 descuidos no puede evolucionar a nivel 10");
+  p.ageMinutes = STAGE_MIN_MINUTES;
+  CHECK_EQ(p.stageLeftMinutes(), MISTAKE_DELAY_MAX);
+  p.ageMinutes = STAGE_MIN_MINUTES + MISTAKE_DELAY_MAX;
+  CHECK(p.canEvolveNow());
+}
+
+TEST(evolve, su_ultimo_dia_se_nota) {
+  Pet p;
+  makePet(p, 4);
+  p.ageMinutes = STAGE_MIN_MINUTES - EVOLVE_SOON_MIN - 1;
+  CHECK(!p.evolvingSoon());
+  p.ageMinutes = STAGE_MIN_MINUTES - EVOLVE_SOON_MIN;
+  CHECK(p.evolvingSoon());
+  p.toggleLight();
+  CHECK_MSG(!p.evolvingSoon(), "dormido no brilla");
+  p.toggleLight();
+  p.ageMinutes = STAGE_MIN_MINUTES;
+  CHECK_MSG(!p.evolvingSoon(), "ya puede evolucionar: el aviso es el boton");
+  Pet f;
+  makePet(f, 6);  // CHARIZARD: no evoluciona
+  f.ageMinutes = STAGE_MIN_MINUTES - EVOLVE_SOON_MIN;
+  CHECK(!f.evolvingSoon());
 }
 
 TEST(evolve, no_evoluciona_dormido_ni_de_huevo_ni_en_ceremonia) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 20 * 60;
+  p.ageMinutes = STAGE_MIN_MINUTES;
   CHECK(p.canEvolveNow());
   p.toggleLight();
   CHECK(!p.canEvolveNow());
@@ -352,10 +385,16 @@ TEST(evolve, no_evoluciona_dormido_ni_de_huevo_ni_en_ceremonia) {
 TEST(evolve, transforma_registra_y_anima) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 20 * 60;
+  p.ageMinutes = STAGE_MIN_MINUTES;
+  p.careMistakes = 2;
+  p.ageMinutes += 2 * MISTAKE_DELAY_MIN;
   p.evolve();
   CHECK_EQ(p.speciesId, (int16_t)5);
   CHECK_EQ(p.prevSpeciesId, (int16_t)4);
+  // a new stage starts: Charmeleon waits its own three days
+  CHECK_EQ(p.stageStartMin, p.ageMinutes);
+  CHECK_EQ(p.stageMistakes, (uint8_t)2);
+  CHECK(!p.canEvolveNow());
   CHECK(p.isRegistered(5));
   CHECK(p.evolving());
   CHECK_RANGE(p.evolveT(), 0.0f, 1.0f);
@@ -377,7 +416,7 @@ TEST(evolve, eevee_se_ramifica_en_134_136) {
     randomSeed(seed);
     Pet p;
     makePet(p, DEX_EEVEE);
-    p.ageMinutes = 40 * 60;
+    p.ageMinutes = STAGE_MIN_MINUTES;
     CHECK(p.canEvolveNow());
     p.evolve();
     CHECK_RANGE(p.speciesId, (int16_t)134, (int16_t)136);
@@ -388,12 +427,14 @@ TEST(evolve, eevee_se_ramifica_en_134_136) {
 TEST(evolve, boton_de_evolucion_se_pospone_al_declinar) {
   Pet p;
   makePet(p, 4);
-  p.ageMinutes = 15 * 60;  // nivel 16
+  p.ageMinutes = STAGE_MIN_MINUTES;
   CHECK(p.wantEvolveButton());
   p.declineEvolve();
   CHECK_MSG(!p.wantEvolveButton(), "'mantener forma' quita el boton");
   CHECK_MSG(p.canEvolveNow(), "pero la evolucion sigue disponible");
-  p.ageMinutes = 16 * 60;  // sube de nivel: se re-ofrece
+  p.ageMinutes += 23 * 60;  // sigue pequeno el resto del dia
+  CHECK(!p.wantEvolveButton());
+  p.ageMinutes += 60;  // un dia despues: se re-ofrece
   CHECK(p.wantEvolveButton());
 }
 
@@ -802,6 +843,18 @@ TEST(ceremony, despedida_solo_en_forma_final_y_a_los_3_dias) {
   CHECK(!q.canFarewellNow());
 }
 
+TEST(ceremony, la_despedida_cuenta_desde_la_forma_final) {
+  Pet p;
+  makePet(p, 5);  // CHARMELEON
+  p.ageMinutes = STAGE_MIN_MINUTES;
+  p.evolve();     // CHARIZARD a los 3 dias de vida
+  CHECK_EQ(p.speciesId, (int16_t)6);
+  p.ageMinutes += FAREWELL_AGE_MIN - 1;
+  CHECK_MSG(!p.canFarewellNow(), "3 dias en su forma final, no de vida");
+  p.ageMinutes += 1;
+  CHECK(p.canFarewellNow());
+}
+
 TEST(ceremony, la_despedida_deja_un_huevo_nuevo) {
   Pet p;
   makePet(p, 6);
@@ -1061,6 +1114,9 @@ TEST(save, el_estado_sobrevive_a_un_reinicio) {
   a.trAtk = 17;
   a.weight = 33;
   a.gameHi = 21;
+  a.stageStartMin = 1000;
+  a.stageMistakes = 3;
+  a.careMistakes = 4;
   a.rename("SPARKY");  // rename persiste todo el estado
 
   Pet b;
@@ -1073,6 +1129,8 @@ TEST(save, el_estado_sobrevive_a_un_reinicio) {
   CHECK_EQ(b.trAtk, (uint8_t)17);
   CHECK_EQ(b.weight, (uint8_t)33);
   CHECK_EQ(b.gameHi, (uint16_t)21);
+  CHECK_EQ(b.stageStartMin, (uint32_t)1000);
+  CHECK_EQ(b.stageMistakes, (uint8_t)3);
   CHECK_STREQ(b.nick, "SPARKY");
   CHECK(b.isRegistered(25));
   CHECK(!b.awaitingStarter());
@@ -1142,6 +1200,17 @@ TEST(copy, export_then_import_gives_back_the_same_pet) {
   CHECK_EQ(c.speciesId, (int16_t)25);
   CHECK_EQ(c.ageMinutes, a.ageMinutes);
   CHECK_STREQ(c.nick, "PIKA");
+}
+
+TEST(copy, a_copy_from_before_stages_starts_the_stage_then) {
+  Pet p;
+  makePet(p, 4);
+  p.careMistakes = 7;
+  p.stageStartMin = 5;
+  CHECK(p.importSave("TamaPoke save 1\ndexn=4\nage=6000\nmist=2\n"));
+  CHECK_EQ(p.ageMinutes, (uint32_t)6000);
+  CHECK_EQ(p.stageStartMin, (uint32_t)6000);
+  CHECK_EQ(p.stageMistakes, (uint8_t)2);
 }
 
 TEST(copy, names_every_key_the_save_writes) {
@@ -1307,7 +1376,7 @@ TEST(diary, hatching_and_evolving_are_written_down) {
   p.setClock(100u * 86400);
   CHECK_EQ(p.diaryAt(0)->kind, (uint8_t)DK_HATCH);
   CHECK_EQ(p.diaryAt(0)->arg, (uint16_t)4);
-  p.ageMinutes = 20 * 60;
+  p.ageMinutes = STAGE_MIN_MINUTES;
   p.evolve();
   const DiaryEntry *last = p.diaryAt(p.diaryCount() - 1);
   CHECK_EQ(last->kind, (uint8_t)DK_EVOLVE);
@@ -1481,7 +1550,7 @@ TEST(stones, the_table_matches_the_dex) {
   CHECK_EQ(stoneEvolution(25, ST_COUNT), (int16_t)0);
 }
 
-TEST(stones, a_stone_evolves_from_level_16_when_well_cared_for) {
+TEST(stones, a_stone_evolves_from_half_its_stage_when_well_cared_for) {
   Pet p;
   makePet(p, 25);  // Pikachu, thunder stone
   p.ageMinutes = 14 * 60;  // level 15
@@ -1489,11 +1558,16 @@ TEST(stones, a_stone_evolves_from_level_16_when_well_cared_for) {
   p.stones[ST_THUNDER] = 1;
   p.stones[ST_FIRE] = 1;
   CHECK(!p.canStoneEvolve(ST_THUNDER));  // too young
-  p.ageMinutes = 15 * 60;  // level 16
+  p.ageMinutes = 15 * 60;  // level 16, but not half its stage yet
+  CHECK(!p.canStoneEvolve(ST_THUNDER));
+  p.ageMinutes = STONE_STAGE_MINUTES - 1;
+  CHECK(!p.canStoneEvolve(ST_THUNDER));
+  p.ageMinutes = STONE_STAGE_MINUTES;  // half the wait of its usual evolution
   CHECK(p.canStoneEvolve(ST_THUNDER));
+  CHECK(!p.canEvolveNow());
   CHECK(!p.canStoneEvolve(ST_FIRE));  // the wrong stone
   CHECK_EQ(p.stoneToOffer(), (int8_t)ST_THUNDER);
-  p.careMistakes = 1;  // each slip-up holds it back a level, as by level
+  p.careMistakes = 1;  // a slip-up in the stage holds it back, as by level
   CHECK(!p.canStoneEvolve());
   p.careMistakes = 0;
   p.fullness = 39;
@@ -1515,7 +1589,7 @@ TEST(stones, eevee_takes_the_branch_of_its_stone) {
   for (int i = 0; i < 3; i++) {
     Pet p;
     makePet(p, 133);
-    p.ageMinutes = 20 * 60;
+    p.ageMinutes = STONE_STAGE_MINUTES;
     p.stones[st[i]] = 1;
     CHECK(p.evolveWithStone(st[i]));
     CHECK_EQ(p.speciesId, (int16_t)(134 + i));
@@ -1526,13 +1600,13 @@ TEST(stones, the_button_waits_for_the_level_only_with_eevee) {
   Pet p;
   makePet(p, 25);
   p.stones[ST_THUNDER] = 1;
-  p.ageMinutes = 40 * 60;  // past Pikachu's level: it evolves for free, the stone is kept
+  p.ageMinutes = STAGE_MIN_MINUTES;  // its whole stage: it evolves for free, the stone is kept
   CHECK(p.canEvolveNow());
   CHECK(!p.wantStoneButton());
   Pet e;
   makePet(e, 133);
   e.stones[ST_WATER] = 1;
-  e.ageMinutes = 40 * 60;  // Eevee: the stone picks the branch, so it is offered anyway
+  e.ageMinutes = STAGE_MIN_MINUTES;  // Eevee: the stone picks the branch, so it is offered anyway
   CHECK(e.wantStoneButton());
   e.declineEvolve();
   CHECK(!e.wantStoneButton());

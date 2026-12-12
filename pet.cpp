@@ -48,6 +48,8 @@ void Pet::newEgg() {
   poops = 0;
   ageMinutes = 0;
   careMistakes = 0;
+  stageStartMin = 0;
+  stageMistakes = 0;
   mistakeCooldown = 0;
   sleeping = false;
   save();
@@ -409,7 +411,7 @@ uint16_t Pet::registeredCount() const {
 // despedida la dispara el usuario con el boton (no salta sola, para que la vea)
 bool Pet::canFarewellNow() const {
   return !isEgg() && !sleeping && ceremony == CER_NONE && !away() &&
-         DEX_TBL[speciesId].evolvesTo == 0 && ageMinutes >= FAREWELL_AGE_MIN;
+         DEX_TBL[speciesId].evolvesTo == 0 && stageMinutes() >= FAREWELL_AGE_MIN;
 }
 
 // abandono total durante 1h: lista para escaparse. La dispara el usuario con el
@@ -487,6 +489,8 @@ bool Pet::adopt(int16_t dex) {
 
 void Pet::hatch() {
   speciesId = eggTarget;
+  stageStartMin = ageMinutes;
+  stageMistakes = careMistakes;
   shiny = eggShiny;
   // genes del individuo: 90-110% por stat (cada crianza es unica)
   geneAtk = 90 + random(21);
@@ -524,15 +528,37 @@ void Pet::hatch() {
   save();
 }
 
-// ¿se dan ya las condiciones para evolucionar? Cada descuido retrasa la
-// evolucion 1 nivel, y ademas tiene que estar bien cuidado en ese momento
-// (ninguna estadistica por debajo de 40). NO evoluciona sola: la dispara el
-// usuario tocando al bicho (evolve()), para que vea la transformacion.
+uint32_t Pet::stageLeftMinutes(uint32_t base) const {
+  const uint8_t slips = careMistakes > stageMistakes ? careMistakes - stageMistakes : 0;
+  uint32_t delay = (uint32_t)slips * MISTAKE_DELAY_MIN;
+  if (delay > MISTAKE_DELAY_MAX) delay = MISTAKE_DELAY_MAX;
+  const uint32_t need = base + delay, have = stageMinutes();
+  return have >= need ? 0 : need - have;
+}
+
+uint32_t Pet::evolveLeftMinutes() const {
+  if (isEgg() || DEX_TBL[speciesId].evolvesTo == 0) return 0;
+  const uint32_t lvAt = (uint32_t)(DEX_TBL[speciesId].evolveLevel - 1) * MINUTES_PER_LEVEL;  // age at its level
+  const uint32_t byLevel = ageMinutes >= lvAt ? 0 : lvAt - ageMinutes, byStage = stageLeftMinutes();
+  return byLevel > byStage ? byLevel : byStage;
+}
+
+bool Pet::evolvingSoon() const {
+  if (isEgg() || sleeping || away() || DEX_TBL[speciesId].evolvesTo == 0) return false;
+  const uint32_t left = evolveLeftMinutes();
+  return left > 0 && left <= EVOLVE_SOON_MIN;
+}
+
+// ¿se dan ya las condiciones para evolucionar? Su nivel, que la etapa haya
+// durado lo suyo (STAGE_MIN_MINUTES, mas medio dia por descuido de la etapa) y
+// que este bien cuidado en ese momento (ninguna estadistica por debajo de 40).
+// NO evoluciona sola: la dispara el usuario tocando al bicho (evolve()), para
+// que vea la transformacion.
 bool Pet::canEvolveNow() const {
   if (isEgg() || sleeping || ceremony != CER_NONE || away()) return false;
   const DexEntry &d = DEX_TBL[speciesId];
   if (d.evolvesTo == 0) return false;
-  return level() >= (uint16_t)d.evolveLevel + careMistakes && lowestStat() >= 40;
+  return level() >= (uint16_t)d.evolveLevel && stageLeftMinutes() == 0 && lowestStat() >= 40;
 }
 
 void Pet::evolve() {
@@ -554,6 +580,8 @@ void Pet::evolve() {
 void Pet::becomes(int16_t next) {
   prevSpeciesId = speciesId;
   speciesId = next;
+  stageStartMin = ageMinutes;
+  stageMistakes = careMistakes;
   registerSpecies(speciesId);
   diaryAdd(DK_EVOLVE, (uint16_t)speciesId);
   sfxPlay(SFX_EVOLVE);
@@ -578,7 +606,7 @@ int16_t stoneEvolution(int16_t dex, uint8_t st) {
 bool Pet::canStoneEvolve(uint8_t st) const {
   if (isEgg() || sleeping || ceremony != CER_NONE || away() || st >= ST_COUNT || !stones[st]) return false;
   if (!stoneEvolution(speciesId, st)) return false;
-  return level() >= (uint16_t)STONE_MIN_LEVEL + careMistakes && lowestStat() >= 40;
+  return level() >= (uint16_t)STONE_MIN_LEVEL && stageLeftMinutes(STONE_STAGE_MINUTES) == 0 && lowestStat() >= 40;
 }
 
 bool Pet::canStoneEvolve() const { return stoneToOffer() >= 0; }
@@ -1017,6 +1045,8 @@ void Pet::save() {
   prefs.putShort("eggT2", eggTarget);
   prefs.putUChar("crack", eggTaps);
   prefs.putUChar("mist", careMistakes);
+  prefs.putUInt("stst", stageStartMin);
+  prefs.putUChar("stmi", stageMistakes);
   prefs.putBool("sleep", sleeping);
   prefs.putUChar("lend", lastEnd);
   if (lastSeenEpoch) prefs.putUInt("seen", lastSeenEpoch);
@@ -1096,6 +1126,10 @@ void Pet::load() {
   }
   eggTaps = prefs.getUChar("crack", 0);
   careMistakes = prefs.getUChar("mist", 0);
+  // a save from before stages: the current form starts its stage now
+  stageStartMin = prefs.getUInt("stst", ageMinutes);
+  stageMistakes = prefs.getUChar("stmi", careMistakes);
+  if (stageStartMin > ageMinutes) stageStartMin = ageMinutes;
   sleeping = prefs.getBool("sleep", false);
   lastEnd = prefs.getUChar("lend", CER_NONE);
   prefs.getBytes("dexreg", dexReg, sizeof(dexReg));
@@ -1176,6 +1210,8 @@ template <class V> void Pet::saveFields(V &v) {
   v.num("eggT2", eggTarget);
   v.num("crack", eggTaps);
   v.num("mist", careMistakes);
+  v.num("stst", stageStartMin);
+  v.num("stmi", stageMistakes);
   v.num("sleep", sleeping);
   v.num("lend", lastEnd);
   v.bytes("dexreg", dexReg, sizeof(dexReg));
@@ -1371,6 +1407,9 @@ bool Pet::importSave(const char *text) {
   check.apply = true;  // the checks passed: now the values go in
   saveFields(check);
   if (speciesId < -1 || speciesId == 0 || speciesId > 151) speciesId = -1;
+  // a copy from before stages: the current form starts its stage now
+  if (!check.find("stst", n) || stageStartMin > ageMinutes) stageStartMin = ageMinutes;
+  if (!check.find("stmi", n) || stageMistakes > careMistakes) stageMistakes = careMistakes;
   if (nature >= NAT_COUNT) nature = NAT_CALM;
   // whatever was on screen belonged to the pet being replaced
   ceremony = CER_NONE;

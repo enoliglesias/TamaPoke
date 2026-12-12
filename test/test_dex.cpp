@@ -124,10 +124,10 @@ TEST(dex, toda_especie_es_alcanzable) {
     CHECK_MSG(reach[d], std::string("inalcanzable: ") + DEX_TBL[d].name);
 }
 
-// con la despedida a los 3 dias (nivel 72), toda linea tiene que poder llegar a
-// su forma final antes de que la mascota cumpla el ciclo
-TEST(dex, toda_linea_se_completa_antes_de_la_despedida) {
-  const uint32_t maxLevel = FAREWELL_AGE_MIN / MINUTES_PER_LEVEL;
+// cada etapa dura al menos STAGE_MIN_MINUTES (nivel 73): ninguna linea pide un
+// nivel mayor, asi que ninguna espera a su nivel despues de cumplir su etapa
+TEST(dex, ninguna_evolucion_espera_a_su_nivel_tras_la_etapa) {
+  const uint32_t maxLevel = STAGE_MIN_MINUTES / MINUTES_PER_LEVEL + 1;
   for (int d = 1; d <= N; d++) {
     if (DEX_TBL[d].rarity == R_EVO) continue;
     int cur = d, guard = 0;

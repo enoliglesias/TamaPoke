@@ -13,7 +13,7 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 | To | Do this |
 | --- | --- |
 | Wake the screen | Tap it, turn the knob or press the power key. Untouched for 90 s the scene dims to the **desk clock** (the time large, the pet small); on battery the screen switches off after 5 minutes and the board sleeps until a touch, the knob or a key. |
-| Read how it is | Four bars under the scene: **FOOD**, **JOY**, **ENE** (energy) and **HYG** (hygiene). The line under the name says what it wants or how it feels. A bar that sits at 10 or less counts as a slip-up, and each slip-up delays its evolution by a level. |
+| Read how it is | Four bars under the scene: **FOOD**, **JOY**, **ENE** (energy) and **HYG** (hygiene). The line under the name says what it wants or how it feels. A bar that sits at 10 or less counts as a slip-up, and each slip-up delays its next evolution by half a day. |
 | Feed it | The **cherries** button opens the food: cherries, banana, watermelon (one of them is its hidden favourite) and a lollipop (joy, but it gains weight). Tap one, or turn the knob to highlight it and tap anywhere. |
 | Play | The **gamepad** button opens the game menu: **RACE**, **DIGLETT**, **FRUIT**, **BALLOON**, **RESCUE** and **EXPEDITION**. Tap one, or turn the knob and tap. It closes by itself after 6 s. |
 | Put it to bed | The **bed** button. Asleep, the screen dims, energy comes back and its needs drop much slower; the button shows a **sun**, which wakes it. Put to bed at night, it gets up by itself in the morning (7:00 to 11:00) once rested. |
@@ -25,8 +25,8 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 
 | To | Do this |
 | --- | --- |
-| Evolve | When it reaches its level with every bar at 40 or more, a red **EVOLVE!** button appears; tap it to watch. You can keep its form instead; it asks again a level later. |
-| Evolve with a stone | Pikachu, Clefairy, Vulpix, Eevee and the other species that use a stone show **USE STONE** from level 16 (plus its slip-ups) with every bar at 40, if the stone is in the bag. Eevee asks which: water, thunder or fire. Without a stone they still evolve at level 30. |
+| Evolve | Each form lasts at least 3 days of play. Once they pass, with every bar at 40 or more, a red **EVOLVE!** button appears; tap it to watch. Its last day it sparkles now and then. You can keep its form instead; it asks again a day later. |
+| Evolve with a stone | Pikachu, Clefairy, Vulpix, Eevee and the other species that use a stone show **USE STONE** halfway through their stage (a day and a half, plus their slip-ups) with every bar at 40, if the stone is in the bag. Eevee asks which: water, thunder or fire. Without a stone they still evolve when the stage ends. |
 | Win stones | A good round gives a random one: winning the race, 25 in Diglett, 20 fruits, 10 stars in the balloon or a rescue. One per game a day, up to 9 of each. Expeditions bring them too. |
 | See everything about it | Swipe up: the **card**, with its profile, battle stats, medals, progress, the bag of stones, the league, the hall of fame and the diary. Swipe or tap the sides to turn the page; the round **✕**, a tap in the middle or a swipe up closes it. |
 | Rename it | On the card's profile, tap the name. |
@@ -82,7 +82,7 @@ The numbers behind each rule (how fast needs drop, evolution levels, odds) are i
 
 | To | Do this |
 | --- | --- |
-| Say goodbye | A final form that has lived 3 days shows a golden button: its farewell, which blesses the next egg. You can put it off a day. |
+| Say goodbye | After 3 days in its final form it shows a golden button: its farewell, which blesses the next egg. You can put it off a day. |
 | Avoid a run-away | With all four bars at 0 for an hour it feels abandoned and a dark button appears. Any care at all cancels it; tapping it lets it go and the next egg is common. |
 | Let it go | Hold the Pokémon 3 s: it asks before releasing it. Every ending is followed by a new egg. |
 
@@ -139,7 +139,7 @@ Fire, water, thunder, leaf and moon, won in the games or on expeditions.
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/en/card_bag.png" width="240" alt="The bag"><br><b>The bag</b><br>On the card. The stone its species takes shows in green.</td>
-<td valign="top" width="256"><img src="img/en/stone_button.png" width="240" alt="Use a stone"><br><b>Use a stone</b><br>From level 16 (plus slip-ups) with every bar at 40.</td>
+<td valign="top" width="256"><img src="img/en/stone_button.png" width="240" alt="Use a stone"><br><b>Use a stone</b><br>Halfway through its stage (plus slip-ups) with every bar at 40.</td>
 <td valign="top" width="256"><img src="img/en/stone_pick.png" width="240" alt="Eevee's choice"><br><b>Eevee's choice</b><br>Water, thunder or fire; stones not in the bag are greyed out.</td>
 </tr>
 </table>
@@ -170,7 +170,7 @@ Swipe up. Swipe or tap the sides to turn the page; the dots are the sections. �
 <td valign="top" width="256"><img src="img/en/card_medals.png" width="240" alt="Medals"><br><b>Medals</b><br>Eight, in green once earned.</td>
 </tr>
 <tr>
-<td valign="top" width="256"><img src="img/en/card_progress.png" width="240" alt="Progress"><br><b>Progress</b><br>Minutes to the next level, how far its evolution is and the slip-ups.</td>
+<td valign="top" width="256"><img src="img/en/card_progress.png" width="240" alt="Progress"><br><b>Progress</b><br>Minutes to the next level, the time left to evolve and the slip-ups.</td>
 <td valign="top" width="256"><img src="img/en/card_league.png" width="240" alt="League"><br><b>League</b><br>Your rank, the badges by type (filled once won, a ring for the next one) and the next leader, with CHALLENGE.</td>
 <td valign="top" width="256"><img src="img/en/card_fame.png" width="240" alt="Hall of fame"><br><b>Hall of fame</b><br>The pets that left, newest first, with how they ended and their line.</td>
 </tr>

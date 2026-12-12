@@ -556,10 +556,23 @@ a day (`stg`, `stday`); expeditions bring them too. The card's fourth page is
 the bag (`stones`). Fourteen species take one, as in the games: Pikachu
 (thunder), Nidorina, Nidorino, Clefairy and Jigglypuff (moon), Vulpix and
 Growlithe (fire), Gloom, Weepinbell and Exeggcute (leaf), Poliwhirl, Shellder
-and Staryu (water), and Eevee (water, thunder or fire). From level 16 plus its
-slip-ups, with every stat at 40 or more, a stone it has puts a USE STONE button
-where the evolve one goes; Eevee's opens a picker of its three. A stone is
-spent on evolving. Without one, these species still evolve at level 30.
+and Staryu (water), and Eevee (water, thunder or fire). From level 16 and half
+its stage (a day and a half, plus half a day per slip-up in the stage), with
+every stat at 40 or more, a stone it has puts a USE STONE button where the
+evolve one goes; Eevee's opens a picker of its three. A stone is spent on
+evolving. Without one, these species still evolve when their stage ends.
+
+## Stages
+
+Every form lasts at least three days of play before it can evolve
+(`STAGE_MIN_MINUTES`), whatever its gen-1 level: with a level a play hour, three
+days pass every evolution level anyway. Each slip-up made in the stage adds
+half a day, up to three (`MISTAKE_DELAY_MIN`, `MISTAKE_DELAY_MAX`). The pet keeps
+when its form began and how many slip-ups it had then (`stst`, `stmi`, also in
+the SD copy); a save from before stages starts the stage on loading. Its last
+day it sparkles now and then (`Pet::evolvingSoon`) and the progress page counts
+down in days and hours. Keep form puts the offer off a day, and the farewell
+comes three days after the final form, not three days of life.
 
 ## Expeditions
 

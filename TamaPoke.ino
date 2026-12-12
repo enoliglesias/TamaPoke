@@ -1524,6 +1524,17 @@ void petRoutine(uint32_t now) {
   else if (daylife::drowsyHour(h, sleepyhead)) sleptAtNight = true;
   const bool looking = !screenOff && dimStage == DIM_AWAKE && !pet.awaitingStarter() && !galleryOpen &&
                        !gameOpen && !sackOpen && !kbOpen && !clockOpen && !cardOpen;
+  // its last day before it can evolve: a sparkle now and then, to enjoy the
+  // small form while it lasts
+  static uint32_t nextGlow = 0;
+  bool glowFree = looking;
+#if HAS_ENCOUNTERS
+  glowFree = glowFree && !battleOpen;
+#endif
+  if (glowFree && pet.evolvingSoon() && (int32_t)(now - nextGlow) >= 0) {
+    nextGlow = now + 20000 + (uint32_t)random(10000);
+    fxBurst(FX_WAKE, (int)beh.x, PET_GROUND - 110, now);
+  }
   if (pet.sleeping) {
     if (looking && daylife::wakesUp(h, sleptAtNight, pet.energy, sleepyhead)) {
       sleptAtNight = false;
@@ -5496,6 +5507,14 @@ void drawStonePicker() {
 }
 
 // The card's bag: each stone and how many, the ones its species takes in green.
+// A wait in play minutes, short and the same in every language: "2d 5h",
+// "5h 20m" or "40m".
+static void fmtLeft(uint32_t m, char *out, size_t cap) {
+  if (m >= 1440) snprintf(out, cap, "%ud %uh", (unsigned)(m / 1440), (unsigned)(m % 1440 / 60));
+  else if (m >= 60) snprintf(out, cap, "%uh %um", (unsigned)(m / 60), (unsigned)(m % 60));
+  else snprintf(out, cap, "%um", (unsigned)m);
+}
+
 void renderCardBag() {
   gfx->setTextColor(UI_INK);
   setSize(3);
@@ -5526,9 +5545,25 @@ void renderCardBag() {
     setCur(centerX(b, 2), 266);
     printT(b);
   }
-  // the level its own stone asks for (slip-ups push it back), or that it has none
-  if (fits >= 0 || pet.isEgg()) snprintf(b, sizeof(b), T(S_STONE_HINT_FMT), STONE_MIN_LEVEL + pet.careMistakes);
-  else snprintf(b, sizeof(b), T(S_STONE_NONE_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
+  // when its own stone works: the level it asks for, or the time its stage still
+  // needs; or that it takes none
+  if (fits >= 0 && !pet.isEgg()) {
+    const uint32_t lvAt = (uint32_t)(STONE_MIN_LEVEL - 1) * MINUTES_PER_LEVEL;
+    const uint32_t byLevel = pet.ageMinutes >= lvAt ? 0 : lvAt - pet.ageMinutes,
+                   byStage = pet.stageLeftMinutes(STONE_STAGE_MINUTES);
+    const uint32_t left = byLevel > byStage ? byLevel : byStage;
+    if (left) {
+      char t[16];
+      fmtLeft(left, t, sizeof(t));
+      snprintf(b, sizeof(b), T(S_STONE_WAIT_FMT), t);
+    } else {
+      snprintf(b, sizeof(b), T(S_STONE_HINT_FMT), STONE_MIN_LEVEL);
+    }
+  } else if (pet.isEgg()) {
+    snprintf(b, sizeof(b), T(S_STONE_HINT_FMT), STONE_MIN_LEVEL);
+  } else {
+    snprintf(b, sizeof(b), T(S_STONE_NONE_FMT), pet.nick[0] ? pet.nick : dexName(pet.speciesId));
+  }
   const uint8_t sz = textW(b, 2) <= 400 ? 2 : 1;
   gfx->setTextColor(UI_MUTED);
   setSize(sz);
@@ -6564,13 +6599,17 @@ void renderCardProgress() {
   if (d.evolvesTo == 0) {
     evo = T(S_FINAL_FORM);
   } else {
-    int needed = d.evolveLevel + pet.careMistakes;
-    if (pet.level() >= needed) {
+    // its level and the stage's minimum time (slip-ups in the stage add to it)
+    const uint32_t left = pet.evolveLeftMinutes();
+    if (left == 0) {
       if (pet.lowestStat() >= 40) { evo = T(S_EVO_READY); evoCol = UI_TXT_OK; }
       else { evo = T(S_EVO_BLOCKED); evoCol = UI_TXT_BAD; }
     } else {
-      snprintf(evoBuf, sizeof(evoBuf), T(S_EVO_IN_FMT), needed - pet.level());
+      char t[16];
+      fmtLeft(left, t, sizeof(t));
+      snprintf(evoBuf, sizeof(evoBuf), T(S_EVO_IN_FMT), t);
       evo = evoBuf;
+      if (pet.evolvingSoon()) evoCol = UI_TXT_WARN;  // its last day in this form
     }
   }
   gfx->setTextColor(evoCol);

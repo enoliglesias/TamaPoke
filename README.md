@@ -105,7 +105,8 @@ While **awake**, per minute:
 
 - ~**15 %/min** chance to poop (only if FOOD > 40). Poops tank hygiene fast.
 - **Care slip-up** = letting any stat hit **≤ 10** (30-min cooldown so it counts once).
-  Each slip-up **delays evolution by 1 level** and cools the bond.
+  Each slip-up in the current stage **delays evolution by half a day** (up to 3
+  days) and cools the bond.
 
 ### Actions
 - 🍒 **Fruit** (cherries, banana or watermelon): +25 FOOD. Each species has a
@@ -139,15 +140,19 @@ While **awake**, per minute:
 - Every hatch rolls unique **genes** (90–110 % per stat) — no two are identical.
 
 ### Evolution
-- Triggers when **level ≥ its evolution level** (16 for most base forms; ~30 for
-  stone-style, ~40 for trade-style) **and every stat ≥ 40** at that moment.
+- Each stage lasts at least **3 days of play** (plus **half a day per slip-up**
+  made in it, up to 3 more), so the small forms stay a while. It also needs
+  **level ≥ its evolution level** (16 for most base forms; ~30 for stone-style,
+  ~40 for trade-style), which three days always pass, **and every stat ≥ 40**.
+- Its **last day** before it can evolve it sparkles now and then, and the card's
+  progress page counts the time down.
 - **Never automatic** — a button appears and **you tap to witness it** (with a
-  flicker between the old and new form). Each **slip-up delays it by 1 level**.
-- You can **decline** ("keep form"); it re-offers at the next level.
+  flicker between the old and new form).
+- You can **decline** ("keep form"); it re-offers a day later.
 - *Eevee* branches toward whichever evolution you're still missing.
 
 ### The three endings (you choose & witness each — none auto-fire)
-- 💛 **Farewell** — when it's a **final form** that has lived **3 days**. A button
+- 💛 **Farewell** — when it's been a **final form** for **3 days**. A button
   appears; triggering it **blesses your next egg**. You can **postpone** ("stay
   together", re-offered in a day). The good ending.
 - 💔 **Run-away** — if you let **all four stats sit at 0 for a full hour**. A single
@@ -440,8 +445,8 @@ the conditions are met a button appears and you tap it (so you're present to
 witness it), each opening a two-option dialog:
 
 - **Evolution** (red button): *Evolve* (epic animation: halo, rays, sparkles and
-  a **flicker between the old and new form**) or *Keep form* (re-offered next level).
-- **Farewell** (gold button, final form + 3 days): *Say goodbye* (warm farewell,
+  a **flicker between the old and new form**) or *Keep form* (re-offered a day later).
+- **Farewell** (gold button, 3 days in its final form): *Say goodbye* (warm farewell,
   rising hearts → new egg) or *Stay together* (keep your companion; re-offered in
   a day). Tension: a maxed-out friend vs. completing the Pokédex.
 - **Runaway** (dark button, total neglect for 1 h): a somber "feels abandoned"
@@ -475,8 +480,9 @@ per-language name tables and the `dexName()` accessor). The pet's identity is it
 Pokédex number (persisted in NVS).
 
 - **Evolution** gen-1 style (levels 16/36/…; stones ≈30, trade ≈40; Eevee
-  branches to whichever evolution you're missing). Each slip-up delays it 1
-  level; it won't evolve with any stat < 40 or while asleep.
+  branches to whichever evolution you're missing), with each stage lasting at
+  least 3 days of play. Each slip-up in the stage delays it half a day; it won't
+  evolve with any stat < 40 or while asleep.
 
 ## Battle stats and training
 
@@ -507,8 +513,9 @@ always pays off.
 
 ## Life cycle, eggs by rarity, languages
 
-The life cycle lasts **3 days** of play. Three endings (all leave a new egg):
-**farewell** (final form + 3 days), **release** (long press), **runaway** (all 4
+The life cycle lasts about **3 days per stage** of play: 9 for a three-stage
+line. Three endings (all leave a new egg): **farewell** (3 days in its final
+form), **release** (long press), **runaway** (all 4
 bars at zero for 1 h). Each bred species is recorded in the **bred Pokédex**
 (normal and shiny separately).
 

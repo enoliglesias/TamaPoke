@@ -13,7 +13,7 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 | Para | Haz esto |
 | --- | --- |
 | Encender la pantalla | Tócala, gira la rueda o pulsa el botón de encendido. Si nadie la toca en 90 s, la escena se atenúa al **reloj de mesa** (la hora grande, el pet pequeño); con batería, la pantalla se apaga a los 5 minutos y la placa duerme hasta un toque, la rueda o un botón. |
-| Ver cómo está | Cuatro barras bajo la escena: **COM** (comida), **FEL** (felicidad), **ENE** (energía) y **LIM** (limpieza). La línea bajo el nombre dice qué quiere o cómo se siente. Una barra en 10 o menos cuenta como descuido, y cada descuido retrasa su evolución un nivel. |
+| Ver cómo está | Cuatro barras bajo la escena: **COM** (comida), **FEL** (felicidad), **ENE** (energía) y **LIM** (limpieza). La línea bajo el nombre dice qué quiere o cómo se siente. Una barra en 10 o menos cuenta como descuido, y cada descuido retrasa medio día su siguiente evolución. |
 | Darle de comer | El botón de las **cerezas** abre la comida: cerezas, plátano, sandía (una de ellas es su favorita secreta) y una piruleta (felicidad, pero engorda). Toca una, o gira la rueda para marcarla y toca en cualquier sitio. |
 | Jugar | El botón del **mando** abre el menú de juegos: **CARRERA**, **DIGLETT**, **FRUTAS**, **GLOBO**, **RESCATE** y **EXPEDICION**. Toca uno, o gira la rueda y toca. Se cierra solo a los 6 s. |
 | Acostarlo | El botón de la **cama**. Dormido, la pantalla se atenúa, recupera energía y sus necesidades bajan mucho más despacio; el botón muestra un **sol**, que lo despierta. Si lo acuestas de noche, se levanta solo por la mañana (de 7:00 a 11:00) cuando ha descansado. |
@@ -25,8 +25,8 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 
 | Para | Haz esto |
 | --- | --- |
-| Evolucionar | Cuando llega a su nivel con todas las barras en 40 o más, aparece un botón rojo **EVOLUCIONAR**; tócalo para verlo. También puedes mantener su forma; vuelve a preguntar un nivel después. |
-| Evolucionar con piedra | Pikachu, Clefairy, Vulpix, Eevee y las demás especies que usan piedra muestran **USAR PIEDRA** desde el nivel 16 (más sus descuidos) con todas las barras en 40, si la piedra está en la mochila. Eevee pregunta cuál: agua, trueno o fuego. Sin piedra evolucionan igual en el nivel 30. |
+| Evolucionar | Cada forma dura al menos 3 días de juego. Al cumplirlos, con todas las barras en 40 o más, aparece un botón rojo **EVOLUCIONAR**; tócalo para verlo. Su último día brilla de vez en cuando. También puedes mantener su forma; vuelve a preguntar un día después. |
+| Evolucionar con piedra | Pikachu, Clefairy, Vulpix, Eevee y las demás especies que usan piedra muestran **USAR PIEDRA** a mitad de su etapa (día y medio, más sus descuidos) con todas las barras en 40, si la piedra está en la mochila. Eevee pregunta cuál: agua, trueno o fuego. Sin piedra evolucionan igual al acabar la etapa. |
 | Ganar piedras | Una buena partida da una al azar: ganar la carrera, 25 en Diglett, 20 frutas, 10 estrellas en el globo o un rescate. Una por juego al día, hasta 9 de cada. Las expediciones también traen. |
 | Verlo todo de él | Desliza hacia arriba: la **ficha**, con su perfil, combate, medallas, progreso, la mochila de piedras, la liga, el salón de la fama y el diario. Desliza o toca los lados para pasar de página; la **✕** redonda, un toque en el centro o deslizar arriba la cierra. |
 | Cambiarle el nombre | En el perfil de la ficha, toca el nombre. |
@@ -82,7 +82,7 @@ Los números de cada regla (lo rápido que bajan las necesidades, los niveles de
 
 | Para | Haz esto |
 | --- | --- |
-| Despedirse | Una forma final que ha vivido 3 días muestra un botón dorado: su despedida, que bendice al siguiente huevo. Puedes dejarlo para otro día. |
+| Despedirse | Tras 3 días en su forma final muestra un botón dorado: su despedida, que bendice al siguiente huevo. Puedes dejarlo para otro día. |
 | Evitar que se escape | Con las cuatro barras a 0 durante una hora se siente abandonado y aparece un botón oscuro. Cualquier cuidado lo anula; si lo tocas, se va y el siguiente huevo es común. |
 | Soltarlo | Mantén pulsado al Pokémon 3 s: pregunta antes de soltarlo. Tras cada final llega un huevo nuevo. |
 
@@ -139,7 +139,7 @@ Fuego, agua, trueno, hoja y lunar, ganadas en los juegos o en expediciones.
 <table>
 <tr>
 <td valign="top" width="256"><img src="img/es/card_bag.png" width="240" alt="La mochila"><br><b>La mochila</b><br>En la ficha. La piedra que usa su especie sale en verde.</td>
-<td valign="top" width="256"><img src="img/es/stone_button.png" width="240" alt="Usar una piedra"><br><b>Usar una piedra</b><br>Desde el nivel 16 (más los descuidos) con todas las barras en 40.</td>
+<td valign="top" width="256"><img src="img/es/stone_button.png" width="240" alt="Usar una piedra"><br><b>Usar una piedra</b><br>A mitad de su etapa (más los descuidos) con todas las barras en 40.</td>
 <td valign="top" width="256"><img src="img/es/stone_pick.png" width="240" alt="Eevee elige"><br><b>Eevee elige</b><br>Agua, trueno o fuego; las que no están en la mochila salen en gris.</td>
 </tr>
 </table>
@@ -170,7 +170,7 @@ Desliza hacia arriba. Desliza o toca los lados para pasar de página; ✕ la cie
 <td valign="top" width="256"><img src="img/es/card_medals.png" width="240" alt="Medallas"><br><b>Medallas</b><br>Ocho, en verde cuando las consigue.</td>
 </tr>
 <tr>
-<td valign="top" width="256"><img src="img/es/card_progress.png" width="240" alt="Progreso"><br><b>Progreso</b><br>Minutos para el siguiente nivel, cuánto le falta para evolucionar y los descuidos.</td>
+<td valign="top" width="256"><img src="img/es/card_progress.png" width="240" alt="Progreso"><br><b>Progreso</b><br>Minutos para el siguiente nivel, el tiempo que le falta para evolucionar y los descuidos.</td>
 <td valign="top" width="256"><img src="img/es/card_league.png" width="240" alt="Liga"><br><b>Liga</b><br>Tu rango, las insignias por tipo (rellenas al ganarlas, con aro la siguiente) y el siguiente líder, con RETAR.</td>
 <td valign="top" width="256"><img src="img/es/card_fame.png" width="240" alt="Salón de la fama"><br><b>Salón de la fama</b><br>Los pets que se fueron, el más reciente primero, con cómo terminaron y su generación.</td>
 </tr>

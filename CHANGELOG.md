@@ -108,6 +108,16 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Changed
 
+- **Each stage lasts three days.** A level is a play hour, so most pets reached
+  their next form within a day and the small one was gone. Now every form waits
+  at least three days of play before it can evolve, and each slip-up made in
+  the stage adds half a day (up to three) instead of a level. Its last day it
+  sparkles now and then (P4 Knob) and the progress page counts the time down
+  in days and hours. Keep form puts the offer off a day, not an hour. Stones
+  work from half the stage, a day and a half. The farewell comes three days
+  after the final form instead of at three days of life, so a three-stage line
+  lives about nine days. A pet from an older save starts its stage when the
+  new firmware loads it.
 - **The league can be won (P4 Knob).** A pet far above a leader still lost
   every match: levels hardly counted, a type against the pet swung the blows
   four times, and the first leader's Omastar beat a level 42 Charmander every
