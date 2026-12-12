@@ -599,23 +599,55 @@ static const char* const SPR_ICON_WAKE[16] = {  // 16x16
   "................",
 };
 
+// The bath button: the tub of the bath animation, with bubbles over it
 static const char* const SPR_ICON_CLEAN[16] = {  // 16x16
   "................",
+  "........kk......",
+  ".......kwbk.kk..",
+  "...kk..kbbk.kbk.",
+  "..kwbk..kk...kk.",
+  "..kbbk..........",
+  "...kk...........",
+  "kkkkkkkkkkkkkkkk",
+  "kbbbbbbbbbbbbbbk",
+  ".kwwwwwwwwwwwsk.",
+  ".kwwwwwwwwwwwsk.",
+  "..kwwwwwwwwwsk..",
+  "...kkkkkkkkkk...",
+  "...kk......kk...",
   "................",
   "................",
-  "...kk......kkk..",
-  "...kk.....kwbbk.",
-  "...kk.....kbbbk.",
-  "......kkk..kkk..",
-  "....kkbbbkk.....",
-  "...kbwbbbbbk....",
-  "...kbbwbbbBk....",
-  "...kbbbbbbbk....",
-  "...kbbbbbbBk....",
-  "...kbbbbbbBk....",
-  "....kkBBBkk.....",
-  "......kkk.......",
-  "................",
+};
+
+// The bath (drawn at 4x): the tub that comes up in front of the pet, the sponge
+// that scrubs its head, the suds on the rim and its head, the bubbles rising
+// from the water and the duck afloat
+static const char* const SPR_TUB[11] = {  // 44x11
+  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "kbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbk",
+  "kBBbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBBk",
+  "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  ".kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwsssk.",
+  "..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwsssk..",
+  "...kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwsssk...",
+  "....kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwssssk....",
+  "......kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk......",
+  ".......kSSk......................kSSk.......",
+  ".......kkkk......................kkkk.......",
+};
+static const char* const SPR_SPONGE[8] = {  // 12x8
+  ".kkkkkkkkkk.", "kffffffffffk", "kfYfffffYffk", "kffffYffffYk",
+  "kfYffffffffk", "kffffffYfffk", "kYYYYYYYYYYk", ".kkkkkkkkkk.",
+};
+static const char* const SPR_SUDS[6] = {  // 6x6
+  "..kk..", ".kwwk.", "kwwwbk", "kwwbbk", ".kbbk.", "..kk..",
+};
+static const char* const SPR_BUBBLE[4] = {  // 4x4
+  ".kk.", "kwbk", "kbbk", ".kk.",
+};
+static const char* const SPR_DUCK[9] = {  // 10x9
+  "....kkk...", "...kfffk..", "...kfkfoo.", "...kfffkk.", "kk.kfffk..",
+  "kfkffffffk", "kfffffffYk", ".kYYYYYYk.", "..kkkkkk..",
 };
 
 static const char* const SPR_ICON_BANANA[16] = {  // 16x16

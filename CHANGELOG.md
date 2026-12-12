@@ -140,6 +140,10 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
   outlined hearts, grey once lost, instead of plain circles.
 - **The stone button** is white with a ring in the stone's colour, so its label
   reads on every stone.
+- **A bath in a tub.** Instead of bubbles over the pet, a tub comes up in front
+  of it, a sponge scrubs its head while the suds pile up on the rim and a duck
+  floats by, then the tub sinks and it shines. The pet stands still for it, and
+  the bath button shows the tub.
 - **Easier to read and to leave.** Hints, diary dates, locked medals, greyed
   buttons and the card's page arrows were drawn in the colour of an empty bar
   and could hardly be read; they now use a darker grey with five times the

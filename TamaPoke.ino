@@ -242,7 +242,6 @@ ClockFields clockF = { kClockFirstYear, 1, 1, 12, 0 };  // fecha y hora en edici
 // escena de bano: espuma sobre el bicho y limpieza al reventar
 uint32_t bathUntil = 0;
 bool bathPending = false;
-struct { int16_t x, y; uint8_t r, ph; } bubbles[14];
 uint32_t feedMenuUntil = 0;   // selector de comida abierto hasta este millis
 
 // minijuego "toques": mantener la pokeball en el aire
@@ -7470,17 +7469,23 @@ void drawPet() {
 
 // ---------- escena de bano ----------
 
+#define BATH_MS 3000
+
 void startBath() {
   if (pet.isEgg() || pet.sleeping || pet.ceremony || bathUntil) return;
-  bathUntil = millis() + 3000;
+  bathUntil = millis() + BATH_MS;
   bathPending = true;
-  int cx = (int)beh.x;
-  for (auto &b : bubbles) {
-    b.x = cx - 70 + random(140);
-    b.y = PET_GROUND - random(150);
-    b.r = 8 + random(16);
-    b.ph = random(64);
-  }
+  beh.mode = 0;  // it stands still in the tub
+  beh.targetX = beh.x;
+  beh.until = bathUntil;
+}
+
+// A pixel map of rows x cols at scale s, with nothing drawn below clipY (the
+// tub rises from the ground and sinks back into it).
+static void drawMapClip(const char *const *map, int rows, int cols, int x, int y, int s, int clipY) {
+  for (int r = 0; r < rows && y + (r + 1) * s <= clipY; r++)
+    for (int c = 0; c < cols; c++)
+      if (map[r][c] != '.') gfx->fillRect(x + c * s, y + r * s, s, s, spriteColor(map[r][c]));
 }
 
 void drawBath() {
@@ -7500,26 +7505,37 @@ void drawBath() {
     }
     return;
   }
-  uint32_t left = bathUntil - now;
-  if (left > 800) {
-    // espuma: pompas meciendose y subiendo poco a poco
-    float t = now / 220.0f;
-    for (auto &b : bubbles) {
-      int bx = b.x + (int)(sinf(t + b.ph) * 6);
-      int by = b.y - (int)((3000 - left) / 90);
-      gfx->fillCircle(bx, by, b.r, UI_WHITE);
-      gfx->drawCircle(bx, by, b.r, 0x7E3D);
-      gfx->fillCircle(bx - b.r / 3, by - b.r / 3, b.r / 4, UI_BG_DAY);
-    }
-  } else {
-    // las pompas revientan: destellos
-    for (int i = 0; i < 8; i++) {
-      auto &b = bubbles[i];
-      int sx = b.x + (i % 3) * 6 - 6, sy = b.y - 18;
-      uint16_t col = (i % 2) ? UI_BAR_WARN : UI_WHITE;
+  // A tub comes up in front of it (0.4 s), a sponge scrubs its head while the
+  // suds pile up, and the tub sinks back (the last 0.5 s) leaving it shining.
+  const uint32_t e = BATH_MS - (bathUntil - now);
+  const int cx = (int)beh.x, clip = PET_GROUND + 6;
+  const float up = e < 400 ? e / 400.0f : e > 2500 ? (BATH_MS - e) / 500.0f : 1.0f;
+  const int rim = PET_GROUND + 4 - (int)(44 * up);
+  if (e < 2500)
+    for (int i = 0; i < 5; i++)  // bubbles rising from the water
+      drawMapClip(SPR_BUBBLE, 4, 4, cx - 60 + i * 28 + (i % 2) * 6, rim - 14 - (int)(e * 0.08f + i * 31) % 130,
+                  2 + i % 2, clip);
+  drawMapClip(SPR_TUB, 11, 44, cx - 88, rim, 4, clip);
+  if (e >= 2500) {  // clean: sparkles
+    for (int i = 0; i < 7; i++) {
+      const int sx = cx - 60 + i * 20, sy = rim - 50 - (i % 3) * 22;
+      const uint16_t col = (i % 2) ? UI_BAR_WARN : UI_WHITE;
       gfx->fillRect(sx - 6, sy - 1, 13, 3, col);
       gfx->fillRect(sx - 1, sy - 6, 3, 13, col);
     }
+    return;
+  }
+  static const int8_t SUDS_X[10] = { -84, -20, 52, -62, 28, -40, 70, 4, -6, 40 };
+  const int suds = e < 400 ? 3 : 3 + (int)((e - 400) / 300);
+  for (int k = 0; k < suds && k < 10; k++)  // on the rim, more and more
+    drawMapClip(SPR_SUDS, 6, 6, cx + SUDS_X[k], rim - 16 - (k % 3) * 5, 3 + k % 2, clip);
+  if (e > 1000)  // and on its head
+    for (int k = 0; k < 3 && k < (int)((e - 1000) / 300); k++)
+      drawMapClip(SPR_SUDS, 6, 6, cx - 34 + k * 24, rim - 78 + (k % 2) * 8, 3, clip);
+  drawMapClip(SPR_DUCK, 9, 10, cx + 46, rim - 24 + (int)(sinf(e / 200.0f) * 2), 3, clip);
+  if (e > 400) {
+    const int sx = cx + (int)(sinf(e / 130.0f) * 34), sy = rim - 62 + (int)(cosf(e / 260.0f) * 6);
+    drawMapClip(SPR_SPONGE, 8, 12, sx - 24, sy - 16, 4, clip);
   }
 }
 
